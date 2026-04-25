@@ -272,11 +272,11 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
       <style>{`
         .chat-container { 
-          height: 100vh; height: 100dvh; width: 100vw;
+          height: 100vh; height: 100dvh; width: 100%;
           display: flex; flex-direction: column; background: var(--bg-chat); font-family: 'Inter', sans-serif; position: relative; overflow: hidden; 
         }
         .chat-header { display: flex; align-items: center; padding: 15px 20px; gap: 15px; z-index: 100; color: white; background: rgba(138, 136, 251, 0.4); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
-        .rounded-header { border-bottom-left-radius: 35px; border-bottom-right-radius: 35px; margin: 0 4px; }
+        .rounded-header { border-bottom-left-radius: 35px; border-bottom-right-radius: 35px; margin: 0; }
         .shadow-glow { box-shadow: 0 8px 32px rgba(0,0,0,0.15); }
         .header-btn { background: none; border: none; color: white; cursor: pointer; display: flex; align-items: center; padding: 8px; border-radius: 50%; }
         

@@ -34,6 +34,8 @@ interface Room {
   expiresAt?: number;
   participants?: User[];
   createdBy?: string;
+  lat?: number;
+  lng?: number;
 }
 
 interface RecentInteraction {
@@ -69,7 +71,7 @@ interface EphemeralState {
   leaveRoom: (roomId: string, userId: string) => void;
 }
 
-const SERVER_URL = `http://${window.location.hostname}:3001`;
+const SERVER_URL = window.location.origin;
 
 export const useEphemeralStore = create<EphemeralState>()(
   persist(

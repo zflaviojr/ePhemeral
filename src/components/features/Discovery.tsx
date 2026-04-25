@@ -13,21 +13,94 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user } = useEphemeralStore();
   const [showCreateModal, setShowCreateModal] = React.useState(false);
   const [newRoomName, setNewRoomName] = React.useState('');
+  const [locationError, setLocationError] = React.useState<string | null>(null);
+
+  const requestLocation = React.useCallback(() => {
+    if (!('geolocation' in navigator)) {
+      setLocationError("Não suportada pelo navegador");
+      return;
+    }
+
+    setLocationError('Obtendo sensor GPS do aparelho...');
+
+    // Último recurso: IP (Se o GPS do celular falhar criticamente)
+    const getNetworkIP = (motivo: string) => {
+      setLocationError(`${motivo} - Tentando Rastreador de Rede...`);
+      fetch('https://get.geojs.io/v1/ip/geo.json')
+        .then(res => res.ok ? res.json() : null)
+        .then(data => {
+          if (data && data.latitude) {
+            setLocation({ lat: parseFloat(data.latitude), lng: parseFloat(data.longitude) });
+            setLocationError(null); // Sucesso! Limpa o erro para a tela exibir as coordenadas.
+          } else throw new Error("No IP");
+        })
+        .catch(() => {
+          fetch('https://ipapi.co/json/').then(r => r.json()).then(d => {
+            if (d.latitude) {
+               setLocation({ lat: parseFloat(d.latitude), lng: parseFloat(d.longitude) });
+               setLocationError(null); // Limpa do modo de erro
+            } else throw new Error();
+          }).catch(() => {
+            setLocationError(`GPS Inativo: ${motivo}`);
+            if (!location) setLocation({ lat: -23.5505, lng: -46.6333 }); // Zero break UI
+          });
+        });
+    };
+    
+    // Segunda tentativa: Usar antenas WiFi locais no O.S
+    const getLowAccuracy = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          setLocationError(null);
+        },
+        (err) => {
+          console.error("GPS Baixa Precisão falhou:", err.code, err.message);
+          let errorMsg = err.code === 3 ? "Tempo Esgotado" : err.message;
+          getNetworkIP(errorMsg);
+        },
+        { enableHighAccuracy: false, timeout: 25000, maximumAge: 300000 } // 5 minutos de cache
+      );
+    };
+
+    // Primeira tentativa = Hardware GPS direto
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocationError(null);
+      },
+      (err) => {
+        console.error("GPS Alta Precisão falhou:", err.code, err.message);
+        if (err.code === 1) {
+          getNetworkIP("Permissão Negada");
+        } else {
+          getLowAccuracy(); // Timeout ou falha > recua para Low Accuracy
+        }
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 } // 1 minuto cache no alto
+    );
+  }, [setLocation]);
 
   useEffect(() => {
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        () => setLocation({ lat: -23.5505, lng: -46.6333 }),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-      );
-    }
-  }, [setLocation]);
+    requestLocation();
+  }, [requestLocation]);
 
   useEffect(() => {
     const interval = setInterval(pruneRecentInteractions, 60000);
     return () => clearInterval(interval);
   }, [pruneRecentInteractions]);
+
+  // Calcula a distância em KM usando a fórmula de Haversine
+  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+    const R = 6371; // Raio da terra em km
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = 
+      0.5 - Math.cos(dLat)/2 + 
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+      (1 - Math.cos(dLon))/2;
+    return R * 2 * Math.asin(Math.sqrt(a));
+  };
 
   const handleJoinRoom = (room: any) => {
     if (!room) return;
@@ -43,12 +116,22 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         type: 'adhoc',
         distance: 0,
         expiresAt: Date.now() + 3600000,
-        createdBy: user.name
+        createdBy: user.name,
+        lat: location?.lat,
+        lng: location?.lng
       });
       setNewRoomName('');
       setShowCreateModal(false);
     }
   };
+
+  // Filtra salas que estão num raio de 100m (0.1km)
+  const nearbyAdhocRooms = rooms.filter(r => {
+    if (r.type !== 'adhoc') return false;
+    if (!location || !r.lat || !r.lng) return true; // Se a sala ou user não tiver localização, mostra por padrão (fallback)
+    const dist = calculateDistance(location.lat, location.lng, r.lat, r.lng);
+    return dist <= 0.1; // 100 metros
+  });
 
   return (
     <div className="discovery-container">
@@ -59,9 +142,30 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
              <PlusCircle size={28} />
           </button>
         </div>
-        <div className="location-badge">
-          <MapPin size={16} />
-          <span>{location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : 'Obtendo localização...'}</span>
+        <div className="location-badge" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {locationError && locationError.includes('Obtendo') ? (
+             <MapPin size={15} className="icon-pulse-green" />
+          ) : (
+             <MapPin size={15} style={{ opacity: 0.7 }} />
+          )}
+
+          {locationError ? (
+            locationError.includes('Obtendo') ? (
+              <span className="loc-status info-status">
+                {locationError.replace('Obtendo ', '')}
+              </span>
+            ) : (
+              <span onClick={requestLocation} className="loc-status error-status clickable" title="Tentar Novamente">
+                {locationError.replace('GPS: ', '')} <span className="retry-btn">↺</span>
+              </span>
+            )
+          ) : (
+            <span className="loc-status success-status-pill">
+              {location 
+                ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` 
+                : 'Sincronizando...'}
+            </span>
+          )}
         </div>
       </header>
 
@@ -94,7 +198,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
             <h2>{t('rooms.ephemeral_rooms', 'Salas Efêmeras')}</h2>
           </div>
           <div className="horizontal-scroll">
-            {rooms.filter(r => r.type === 'adhoc').map(room => (
+            {nearbyAdhocRooms.map(room => (
               <Card key={room.id} className="room-card adhoc-type" onClick={() => handleJoinRoom(room)}>
                 <div className="adhoc-icon">T</div>
                 <h3>{room.name}</h3>
@@ -108,7 +212,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                 </div>
               </Card>
             ))}
-            {rooms.filter(r => r.type === 'adhoc').length === 0 && <p className="empty-msg">Nenhuma sala ativa</p>}
+            {nearbyAdhocRooms.length === 0 && <p className="empty-msg">Nenhuma sala ativa no seu raio de 100m</p>}
           </div>
         </section>
 
