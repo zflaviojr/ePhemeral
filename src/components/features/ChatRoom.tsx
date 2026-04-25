@@ -272,7 +272,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
       <style>{`
         .chat-container { 
-          height: 100vh; height: 100dvh; width: 100%;
+          height: 100%; width: 100%; flex: 1; min-height: 0;
           display: flex; flex-direction: column; background: var(--bg-chat); font-family: 'Inter', sans-serif; position: relative; overflow: hidden; 
         }
         .chat-header { display: flex; align-items: center; padding: 15px 20px; gap: 15px; z-index: 100; color: white; background: rgba(138, 136, 251, 0.4); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
@@ -337,20 +337,20 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
         .remove-preview-btn { position: absolute; top: -10px; right: -10px; background: white; border: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary-dark); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
 
         .chat-footer-full { 
-          padding: 15px 20px 35px; 
+          padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); 
           display: flex; 
-          gap: 12px; 
+          gap: 10px; 
           align-items: center; 
           background: white; 
-          border-top-left-radius: 35px; 
-          border-top-right-radius: 35px; 
-          box-shadow: 0 -5px 30px rgba(0,0,0,0.1); 
+          border-top-left-radius: 25px; 
+          border-top-right-radius: 25px; 
+          box-shadow: 0 -5px 20px rgba(0,0,0,0.05); 
           z-index: 10; 
           width: 100%;
           flex-shrink: 0;
         }
-        .chat-input-pill { flex: 1; border: none; background: #f0f2f5; padding: 16px 22px; border-radius: 25px; outline: none; font-size: 1rem; color: #333 !important; font-weight: 500; }
-        .footer-action, .send-action-btn { background: none; border: none; color: var(--primary-color); cursor: pointer; padding: 10px; transition: transform 0.2s; }
+        .chat-input-pill { flex: 1; border: none; background: #f0f2f5; padding: 14px 20px; border-radius: 25px; outline: none; font-size: 1rem; color: #333 !important; font-weight: 500; min-width: 0; }
+        .footer-action, .send-action-btn { background: none; border: none; color: var(--primary-color); cursor: pointer; padding: 8px; display: flex; align-items: center; justify-content: center; height: 100%; transition: transform 0.2s; }
         .send-action-btn:disabled { opacity: 0.3; }
 
         .modal-popup-card { width: 100%; max-width: 320px; background: white; border-radius: 32px; padding: 30px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.3); }
