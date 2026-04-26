@@ -21,6 +21,7 @@ interface Message {
   timestamp: number;
   type: 'text' | 'media';
   mediaUrl?: string;
+  senderAvatar?: string;
 }
 
 interface Room {

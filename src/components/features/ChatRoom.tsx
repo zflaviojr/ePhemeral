@@ -95,6 +95,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
         id: Math.random().toString(36).substr(2, 9),
         senderId: user.id,
         senderName: user.name,
+        senderAvatar: user.avatar,
         text: inputText,
         type: pendingImage ? 'media' : 'text',
         mediaUrl: pendingImage || undefined
@@ -120,6 +121,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
         id: Math.random().toString(36).substr(2, 9),
         senderId: 'system',
         senderName: 'Sistema',
+        senderAvatar: '',
         text: `${user.name} saiu da sala`,
         type: 'text'
       });
@@ -203,18 +205,32 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
               const age = Date.now() - msg.timestamp;
               const isDissolving = age > (10 * 60 * 1000) - 8000;
+              const isOwn = msg.senderId === user?.id;
               
               return (
-                <div key={msg.id} className={`msg-wrapper ${msg.senderId === user?.id ? 'msg-own' : ''} ${isDissolving ? 'msg-dissolve' : ''}`}>
-                  {msg.senderId !== user?.id && <div className="msg-sender">{msg.senderName}</div>}
-                  <div className="msg-bubble shadow-sm">
-                    {msg.type === 'media' && msg.mediaUrl && (
-                      <div className="msg-media">
-                        <img src={msg.mediaUrl} alt="Content" />
-                      </div>
-                    )}
-                    {msg.text && <div className="msg-text">{msg.text}</div>}
-                    <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                <div key={msg.id} className={`msg-row ${isOwn ? 'row-own' : ''}`}>
+                  {!isOwn && (
+                    <div 
+                      className="msg-avatar-pill"
+                      style={{ 
+                        backgroundImage: msg.senderAvatar ? `url(${msg.senderAvatar})` : 'none',
+                        backgroundColor: msg.senderAvatar ? 'transparent' : 'white'
+                      } as any}
+                    >
+                      {!msg.senderAvatar && msg.senderName[0]}
+                    </div>
+                  )}
+                  <div className={`msg-wrapper ${isOwn ? 'msg-own' : ''} ${isDissolving ? 'msg-dissolve' : ''}`}>
+                    {!isOwn && <div className="msg-sender">{msg.senderName}</div>}
+                    <div className="msg-bubble shadow-sm">
+                      {msg.type === 'media' && msg.mediaUrl && (
+                        <div className="msg-media">
+                          <img src={msg.mediaUrl} alt="Content" />
+                        </div>
+                      )}
+                      {msg.text && <div className="msg-text">{msg.text}</div>}
+                      <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                    </div>
                   </div>
                 </div>
               );
@@ -307,13 +323,16 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
         }
 
         .chat-messages-area { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+        .msg-row { display: flex; gap: 10px; align-items: flex-end; align-self: flex-start; max-width: 85%; }
+        .row-own { align-self: flex-end; flex-direction: row-reverse; }
+        .msg-avatar-pill { width: 30px; height: 30px; border-radius: 50%; background-size: cover; background-position: center; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; color: var(--primary-dark); background: white; border: 1px solid rgba(255,255,255,0.5); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         
         .ephemeral-alert-pill { align-self: center; background: rgba(0,0,0,0.2); color: white; padding: 6px 16px; border-radius: 20px; font-size: 0.7rem; display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-weight: 500; }
         .system-msg-center { align-self: center; text-align: center; margin-bottom: 5px; }
         .system-msg-center span { font-size: 0.65rem; color: rgba(255,255,255,0.5); font-weight: 600; padding: 2px 10px; }
 
-        .msg-wrapper { display: flex; flex-direction: column; max-width: 82%; align-self: flex-start; }
-        .msg-own { align-self: flex-end; }
+        .msg-wrapper { display: flex; flex-direction: column; min-width: 0; }
+        .msg-own { align-items: flex-end; }
         .msg-dissolve { animation: smokeEffect 6s forwards ease-in-out; pointer-events: none; }
         
         @keyframes smokeEffect {

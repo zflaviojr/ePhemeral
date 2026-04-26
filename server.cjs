@@ -86,7 +86,7 @@ io.on('connection', (socket) => {
     
     console.log('User socket disconnected (grace period started):', userId);
     
-    // Inicia período de carência de 60 segundos
+    // Inicia período de carência de 120 segundos (2 minutos)
     const timeout = setTimeout(() => {
       console.log('Grace period expired, removing user:', userId);
       
@@ -118,7 +118,7 @@ io.on('connection', (socket) => {
       }
       
       disconnectTimeouts.delete(userId);
-    }, 60000); // 60 segundos de tolerância
+    }, 120000); // 120 segundos de tolerância (2 minutos)
 
     disconnectTimeouts.set(userId, timeout);
   });
