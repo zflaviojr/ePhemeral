@@ -103,7 +103,19 @@ export const useEphemeralStore = create<EphemeralState>()(
             }
           }
         });
-        socket.on('new-message', (msg) => set(state => ({ messages: [...state.messages, msg] })));
+        socket.on('new-message', (msg) => {
+          set(state => {
+            // Se a mensagem já existe (optimistic update), não duplica
+            if (state.messages.find(m => m.id === msg.id)) return state;
+            
+            // Caso seja a nossa própria mensagem que voltou do servidor com o ID real, 
+            // opcionalmente poderíamos substituir a temporária. 
+            // Por simplicidade, vamos apenas garantir que a lista seja limpa de duplicatas.
+            const filtered = state.messages.filter(m => !(m.senderId === msg.senderId && m.text === msg.text && m.timestamp > Date.now() - 2000 && m.id.startsWith('temp-')));
+            
+            return { messages: [...filtered, msg] };
+          });
+        });
         socket.on('room-history', (history) => set({ messages: history }));
 
         set({ socket });

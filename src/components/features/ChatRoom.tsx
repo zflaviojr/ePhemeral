@@ -91,15 +91,24 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
   const handleSend = () => {
     if ((inputText.trim() || pendingImage) && user) {
-      addMessage({
-        id: Math.random().toString(36).substr(2, 9),
+      const tempId = 'temp-' + Math.random().toString(36).substr(2, 9);
+      const newMsg = {
+        id: tempId,
         senderId: user.id,
         senderName: user.name,
         senderAvatar: user.avatar,
         text: inputText,
-        type: pendingImage ? 'media' : 'text',
-        mediaUrl: pendingImage || undefined
-      });
+        type: (pendingImage ? 'media' : 'text') as 'media' | 'text',
+        mediaUrl: pendingImage || undefined,
+        timestamp: Date.now()
+      };
+
+      // Optimistic Update: Mostra na tela imediatamente
+      useEphemeralStore.setState(state => ({ messages: [...state.messages, newMsg] }));
+
+      // Envia para o servidor
+      addMessage(newMsg);
+      
       setInputText('');
       setPendingImage(null);
       setIsAutoScrollEnabled(true);
@@ -304,12 +313,11 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
         .chat-body-v-layout { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; width: 100%; }
         .chat-middle-section { flex: 1; display: flex; min-height: 0; width: 100%; }
-
-        .members-sidebar { width: 75px; background: rgba(255, 255, 255, 0.08); border-top-right-radius: 35px; border-bottom-right-radius: 35px; margin: 5px 10px 5px 0; transition: width 0.3s; display: flex; flex-direction: column; align-items: center; padding: 15px 0; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-left: none; flex-shrink: 0; }
+        .members-sidebar { width: 75px; background: rgba(255, 255, 255, 0.08); border-top-right-radius: 35px; border-bottom-right-radius: 35px; margin: 5px 0px 5px 0; transition: width 0.3s; display: flex; flex-direction: column; align-items: center; padding: 15px 0; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-left: none; flex-shrink: 0; }
         .members-sidebar.closed { width: 0; padding: 0; margin: 0; overflow: hidden; opacity: 0; }
         
         .sidebar-scroll { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding: 0 10px; scrollbar-width: none; height: 100%; }
-        .member-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; color: var(--primary-dark); background: white; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.15); border: 2px solid rgba(255,255,255,0.5); }
+        .member-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; color: var(--primary-dark); background: white; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.15); border: 2px solid rgba(255,255,255,0.5); background-size: cover; background-position: center; background-repeat: no-repeat; }
         .pulse-glow { animation: pulseGlowAnimate 2s infinite ease-in-out; }
         @keyframes pulseGlowAnimate {
           0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
@@ -323,9 +331,16 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
         }
 
         .chat-messages-area { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; min-width: 0; }
-        .msg-row { display: flex; gap: 10px; align-items: flex-end; align-self: flex-start; max-width: 85%; }
+        .msg-row { display: flex; gap: 8px; align-items: flex-end; align-self: flex-start; max-width: 85%; }
         .row-own { align-self: flex-end; flex-direction: row-reverse; }
-        .msg-avatar-pill { width: 30px; height: 30px; border-radius: 50%; background-size: cover; background-position: center; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; color: var(--primary-dark); background: white; border: 1px solid rgba(255,255,255,0.5); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+
+        .msg-avatar-pill { 
+          width: 32px; height: 32px; border-radius: 50%; 
+          background-size: cover; background-position: center; background-repeat: no-repeat;
+          flex-shrink: 0; display: flex; align-items: center; justify-content: center; 
+          font-size: 0.75rem; font-weight: 800; color: var(--primary-dark); background: white; 
+          border: 1px solid rgba(255,255,255,0.5); box-shadow: 0 2px 5px rgba(0,0,0,0.1); 
+        }
         
         .ephemeral-alert-pill { align-self: center; background: rgba(0,0,0,0.2); color: white; padding: 6px 16px; border-radius: 20px; font-size: 0.7rem; display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-weight: 500; }
         .system-msg-center { align-self: center; text-align: center; margin-bottom: 5px; }
