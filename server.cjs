@@ -20,6 +20,7 @@ let rooms = [
 ];
 
 let messages = {}; // roomId -> Message[]
+const disconnectTimeouts = new Map(); // userId -> timeoutId
 
 io.on('connection', (socket) => {
   console.log('User connected:', socket.id);
@@ -32,6 +33,13 @@ io.on('connection', (socket) => {
   });
 
   socket.on('join-room', ({ roomId, user }) => {
+    // Cancela qualquer expiração pendente se o usuário voltou
+    if (disconnectTimeouts.has(user.id)) {
+      clearTimeout(disconnectTimeouts.get(user.id));
+      disconnectTimeouts.delete(user.id);
+      console.log('User returned, cancelling disconnect:', user.id);
+    }
+
     socket.join(roomId);
     socket.userId = user.id; // Map userId to this socket
     
@@ -76,34 +84,43 @@ io.on('connection', (socket) => {
     const userId = socket.userId;
     if (!userId) return;
     
-    console.log('User disconnected:', userId);
+    console.log('User socket disconnected (grace period started):', userId);
     
-    let changed = false;
-    // Remove user from all rooms they were in
-    rooms = rooms.map(room => {
-      if (room.participants.find(p => p.id === userId)) {
-        changed = true;
-        return {
-          ...room,
-          participants: room.participants.filter(p => p.id !== userId)
-        };
-      }
-      return room;
-    });
+    // Inicia período de carência de 60 segundos
+    const timeout = setTimeout(() => {
+      console.log('Grace period expired, removing user:', userId);
+      
+      let changed = false;
+      // Remove user from all rooms
+      rooms = rooms.map(room => {
+        if (room.participants.find(p => p.id === userId)) {
+          changed = true;
+          return {
+            ...room,
+            participants: room.participants.filter(p => p.id !== userId)
+          };
+        }
+        return room;
+      });
 
-    // Cleanup empty adhoc rooms
-    const initialCount = rooms.length;
-    rooms = rooms.filter(room => {
-      if (room.type === 'adhoc' && room.participants.length === 0) {
-        delete messages[room.id];
-        return false;
-      }
-      return true;
-    });
+      // Cleanup empty adhoc rooms
+      const initialCount = rooms.length;
+      rooms = rooms.filter(room => {
+        if (room.type === 'adhoc' && room.participants.length === 0) {
+          delete messages[room.id];
+          return false;
+        }
+        return true;
+      });
 
-    if (changed || rooms.length !== initialCount) {
-      io.emit('update-rooms', rooms);
-    }
+      if (changed || rooms.length !== initialCount) {
+        io.emit('update-rooms', rooms);
+      }
+      
+      disconnectTimeouts.delete(userId);
+    }, 60000); // 60 segundos de tolerância
+
+    disconnectTimeouts.set(userId, timeout);
   });
 });
 

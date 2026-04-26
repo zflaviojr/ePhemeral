@@ -111,15 +111,15 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
       </form>
 
       <style>{`
-        .edit-profile-container { min-height: 100vh; min-height: 100dvh; background: var(--bg-grey); font-family: 'Inter', sans-serif; overflow-x: hidden; }
-        .edit-header { display: flex; align-items: center; padding: 15px 20px; gap: 15px; z-index: 100; position: sticky; top: 0; }
+        .edit-profile-container { height: 100%; display: flex; flex-direction: column; background: var(--bg-grey); font-family: 'Inter', sans-serif; overflow: hidden; }
+        .edit-header { display: flex; align-items: center; padding: 15px 20px; gap: 15px; z-index: 100; flex-shrink: 0; background: rgba(248, 249, 250, 0.8); backdrop-filter: blur(10px); }
         .rounded-header { border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; margin: 0 4px; }
         .shadow-glow { box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
         .icon-main-color { color: var(--primary-dark); }
         .title-main-color { color: var(--primary-dark); font-size: 1.1rem; margin: 0; font-weight: 800; }
         .label-main-color { font-size: 0.9rem; color: var(--primary-dark); font-weight: 700; margin-left: 5px; opacity: 0.8; }
         .header-title-wrapper { flex: 1; text-align: center; }
-        .edit-content { padding: 25px 20px; }
+        .edit-content { flex: 1; overflow-y: auto; padding: 25px 20px 120px; -webkit-overflow-scrolling: touch; }
         .image-edit { position: relative; margin-bottom: 60px; }
         .banner-edit { height: 150px; background-color: var(--primary-light); background-size: cover; background-position: center; border-radius: 20px; position: relative; overflow: hidden; }
         .avatar-edit { width: 100px; height: 100px; background-color: white; background-size: cover; background-position: center; border-radius: 50%; border: 4px solid var(--bg-grey); position: absolute; bottom: -50px; left: 20px; z-index: 5; }
