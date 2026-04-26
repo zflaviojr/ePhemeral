@@ -223,7 +223,10 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                       className="msg-avatar-pill"
                       style={{ 
                         backgroundImage: msg.senderAvatar ? `url(${msg.senderAvatar})` : 'none',
-                        backgroundColor: msg.senderAvatar ? 'transparent' : 'white'
+                        backgroundColor: msg.senderAvatar ? 'transparent' : 'white',
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        backgroundRepeat: 'no-repeat'
                       } as any}
                     >
                       {!msg.senderAvatar && msg.senderName[0]}
@@ -340,6 +343,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
           flex-shrink: 0; display: flex; align-items: center; justify-content: center; 
           font-size: 0.75rem; font-weight: 800; color: var(--primary-dark); background: white; 
           border: 1px solid rgba(255,255,255,0.5); box-shadow: 0 2px 5px rgba(0,0,0,0.1); 
+          overflow: hidden; 
         }
         
         .ephemeral-alert-pill { align-self: center; background: rgba(0,0,0,0.2); color: white; padding: 6px 16px; border-radius: 20px; font-size: 0.7rem; display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-weight: 500; }
