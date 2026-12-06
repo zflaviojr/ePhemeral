@@ -1,0 +1,198 @@
+import React from 'react';
+import { X, MessageCircle, Phone, Info } from 'lucide-react';
+import { Button, Card } from '../base/Base';
+import { useEphemeralStore } from '../../hooks/useEphemeralStore';
+
+interface ProfilePreviewProps {
+  user: any;
+  onClose: () => void;
+  onStartChat: () => void;
+}
+
+export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, onStartChat }) => {
+  if (!user) return null;
+
+  return (
+    <div className="modal-overlay animate-fade-in">
+      <Card className="profile-preview-card glass-panel shadow-glow animate-slide-up">
+        <button className="close-preview-btn" onClick={onClose}>
+          <X size={20} />
+        </button>
+        
+        <div 
+          className="profile-banner-stage"
+          style={{ 
+            backgroundImage: user.banner ? `url(${user.banner})` : 'linear-gradient(135deg, #8A88FB 0%, #d079ee 100%)'
+          } as any}
+        />
+        
+        <div className="profile-content-body">
+          <div className="profile-avatar-wrapper">
+             <div 
+                className="profile-large-avatar"
+                style={{ 
+                  backgroundImage: user.avatar ? `url(${user.avatar})` : 'none',
+                  backgroundColor: user.avatar ? 'transparent' : 'white',
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center'
+                } as any}
+              >
+                {!user.avatar && user.name[0]}
+              </div>
+          </div>
+
+          <div className="profile-info-text">
+            <h2>{user.name}</h2>
+            <p className="profile-phone-hint">
+              <Phone size={12} className="inline-icon" /> {user.phone || 'Privado'}
+            </p>
+            
+            <div className="profile-bio-box">
+              <Info size={14} className="bio-icon" />
+              <p>{user.welcomeMessage || 'Olá! Estou usando o ePhemeral.'}</p>
+            </div>
+          </div>
+
+          <div className="profile-actions-grid">
+            <Button variant="primary" className="start-chat-btn" onClick={onStartChat}>
+              <MessageCircle size={20} />
+              Conversar Agora
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <style>{`
+        .profile-preview-card {
+          width: 100%;
+          max-width: 380px;
+          border-radius: 40px;
+          overflow: hidden;
+          padding: 0;
+          background: white;
+          position: relative;
+        }
+        
+        .close-preview-btn {
+          position: absolute;
+          top: 15px;
+          right: 15px;
+          z-index: 20;
+          background: rgba(0,0,0,0.3);
+          border: none;
+          color: white;
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          backdrop-filter: blur(10px);
+        }
+
+        .profile-banner-stage {
+          height: 140px;
+          width: 100%;
+          background-size: cover;
+          background-position: center;
+        }
+
+        .profile-content-body {
+          padding: 0 25px 30px;
+          text-align: center;
+          margin-top: -50px;
+        }
+
+        .profile-avatar-wrapper {
+          display: inline-block;
+          padding: 5px;
+          background: white;
+          border-radius: 50%;
+          margin-bottom: 15px;
+          box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .profile-large-avatar {
+          width: 100px;
+          height: 100px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 2.5rem;
+          font-weight: 800;
+          color: var(--primary-color);
+          background-size: cover;
+          background-position: center;
+        }
+
+        .profile-info-text h2 {
+          margin: 0;
+          font-size: 1.6rem;
+          font-weight: 800;
+          color: var(--primary-color) !important;
+        }
+
+        .profile-phone-hint {
+          font-size: 0.85rem;
+          color: #888;
+          margin: 5px 0 20px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+        }
+
+        .profile-bio-box {
+          background: #f8f9fa;
+          padding: 15px;
+          border-radius: 20px;
+          margin: 0 0 25px;
+          display: flex;
+          gap: 10px;
+          text-align: left;
+          align-items: flex-start;
+        }
+
+        .profile-bio-box p {
+          margin: 0;
+          font-size: 0.9rem;
+          color: #555;
+          line-height: 1.4;
+        }
+
+        .bio-icon {
+          color: var(--primary-color);
+          margin-top: 3px;
+          flex-shrink: 0;
+        }
+
+        .start-chat-btn {
+          width: 100%;
+          height: 55px;
+          border-radius: 20px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          font-size: 1.1rem;
+          font-weight: 700;
+          box-shadow: 0 8px 20px rgba(138,136,251,0.3);
+        }
+
+        .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+        .animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes slideUp {
+          from { transform: translateY(50px); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+      `}</style>
+    </div>
+  );
+};

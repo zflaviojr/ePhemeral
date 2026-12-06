@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X } from 'lucide-react';
 import { Button, Card } from '../base/Base';
+import { ProfilePreview } from './ProfilePreview';
+import { DirectChat } from './DirectChat';
 
 interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
@@ -22,6 +24,9 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   // Exit animation state
   const [localParticipants, setLocalParticipants] = useState<any[]>([]);
   const [exitingIds, setExitingIds] = useState<Set<string>>(new Set());
+  const [previewUser, setPreviewUser] = useState<any | null>(null);
+
+  const { activeDirectChat, setActiveDirectChat } = useEphemeralStore();
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const hasAnnounced = useRef(false);
@@ -136,11 +141,8 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
       });
       leaveRoom(activeRoom.id, user.id);
     }
-    setIsLeaving(true);
-    setTimeout(() => {
-      setActiveRoom(null);
-      onViewChange('discovery');
-    }, 800);
+    setActiveRoom(null);
+    onViewChange('discovery');
   };
 
   // Mobile Keyboard fix: Force scroll to top on blur without affecting layout
@@ -150,6 +152,10 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
     }, 100);
   };
 
+  if (activeDirectChat) {
+    return <DirectChat onBack={() => setActiveDirectChat(null)} />;
+  }
+
   if (!activeRoom) return null;
 
   const displayParticipants = [
@@ -158,7 +164,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   ].filter((v, i, a) => a.findIndex(t => t.id === v.id) === i);
 
   return (
-    <div className={`chat-container ${isLeaving ? 'animate-leave' : ''}`}>
+    <div className="chat-container">
       <header className="chat-header glass-panel rounded-header shadow-glow">
         <button className="header-btn" onClick={() => setShowLeaveConfirm(true)}>
           <ArrowLeft size={22} />
@@ -188,9 +194,11 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                     backgroundColor: p.avatar ? 'transparent' : 'white',
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
-                    backgroundRepeat: 'no-repeat'
+                    backgroundRepeat: 'no-repeat',
+                    cursor: 'pointer'
                   } as any}
                   title={p.name}
+                  onClick={() => p.id !== user?.id && setPreviewUser(p)}
                 >
                   {!p.avatar && p.name[0]}
                 </div>
@@ -298,102 +306,17 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
         </div>
       )}
 
-      <style>{`
-        .chat-container { 
-          height: 100%; width: 100%; flex: 1; min-height: 0;
-          display: flex; flex-direction: column; background: var(--bg-chat); font-family: 'Inter', sans-serif; position: relative; overflow: hidden; 
-        }
-        .chat-header { display: flex; align-items: center; padding: 15px 20px; gap: 15px; z-index: 100; color: white; background: rgba(138, 136, 251, 0.4); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
-        .rounded-header { border-bottom-left-radius: 35px; border-bottom-right-radius: 35px; margin: 0; }
-        .shadow-glow { box-shadow: 0 8px 32px rgba(0,0,0,0.15); }
-        .header-btn { background: none; border: none; color: white; cursor: pointer; display: flex; align-items: center; padding: 8px; border-radius: 50%; }
-        
-        .room-info-header { flex: 1; min-width: 0; }
-        .room-info-header h2 { margin: 0; font-size: 1.1rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .room-meta { display: flex; align-items: center; gap: 8px; }
-        .room-type-tag { font-size: 0.6rem; background: rgba(255,255,255,0.2); padding: 1px 8px; border-radius: 8px; font-weight: 700; text-transform: uppercase; }
-        .creator-header-tag { font-size: 0.65rem; color: rgba(255,255,255,0.8); font-weight: 500; font-style: italic; }
+      {previewUser && (
+        <ProfilePreview 
+          user={previewUser} 
+          onClose={() => setPreviewUser(null)} 
+          onStartChat={() => {
+            setActiveDirectChat(previewUser);
+            setPreviewUser(null);
+          }}
+        />
+      )}
 
-        .chat-body-v-layout { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; width: 100%; }
-        .chat-middle-section { flex: 1; display: flex; min-height: 0; width: 100%; }
-        .members-sidebar { width: 75px; background: rgba(255, 255, 255, 0.08); border-top-right-radius: 35px; border-bottom-right-radius: 35px; margin: 5px 0px 5px 0; transition: width 0.3s; display: flex; flex-direction: column; align-items: center; padding: 15px 0; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-left: none; flex-shrink: 0; }
-        .members-sidebar.closed { width: 0; padding: 0; margin: 0; overflow: hidden; opacity: 0; }
-        
-        .sidebar-scroll { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding: 0 10px; scrollbar-width: none; height: 100%; }
-        .member-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; color: var(--primary-dark); background: white; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.15); border: 2px solid rgba(255,255,255,0.5); background-size: cover; background-position: center; background-repeat: no-repeat; }
-        .pulse-glow { animation: pulseGlowAnimate 2s infinite ease-in-out; }
-        @keyframes pulseGlowAnimate {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
-          50% { box-shadow: 0 0 20px 5px rgba(255, 255, 255, 0.4); }
-        }
-        
-        .member-exit { animation: smokeEffectExit 1s forwards ease-in-out; }
-        @keyframes smokeEffectExit {
-          0% { opacity: 1; filter: blur(0); transform: scale(1); }
-          100% { opacity: 0; filter: blur(10px); transform: scale(1.5) translateY(-20px); }
-        }
-
-        .chat-messages-area { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; min-width: 0; }
-        .msg-row { display: flex; gap: 8px; align-items: flex-end; align-self: flex-start; max-width: 85%; }
-        .row-own { align-self: flex-end; flex-direction: row-reverse; }
-
-        .msg-avatar-pill { 
-          width: 32px; height: 32px; border-radius: 50%; 
-          background-size: cover; background-position: center; background-repeat: no-repeat;
-          flex-shrink: 0; display: flex; align-items: center; justify-content: center; 
-          font-size: 0.75rem; font-weight: 800; color: var(--primary-dark); background: white; 
-          border: 1px solid rgba(255,255,255,0.5); box-shadow: 0 2px 5px rgba(0,0,0,0.1); 
-          overflow: hidden; 
-        }
-        
-        .ephemeral-alert-pill { align-self: center; background: rgba(0,0,0,0.2); color: white; padding: 6px 16px; border-radius: 20px; font-size: 0.7rem; display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-weight: 500; }
-        .system-msg-center { align-self: center; text-align: center; margin-bottom: 5px; }
-        .system-msg-center span { font-size: 0.65rem; color: rgba(255,255,255,0.5); font-weight: 600; padding: 2px 10px; }
-
-        .msg-wrapper { display: flex; flex-direction: column; min-width: 0; }
-        .msg-own { align-items: flex-end; }
-        .msg-dissolve { animation: smokeEffect 6s forwards ease-in-out; pointer-events: none; }
-        
-        @keyframes smokeEffect {
-          0% { opacity: 1; filter: blur(0); transform: translateY(0); }
-          100% { opacity: 0; filter: blur(15px); transform: translateY(-50px) scale(1.1); }
-        }
-
-        .msg-sender { font-size: 0.7rem; color: rgba(255,255,255,0.9); margin: 0 0 4px 8px; font-weight: 700; }
-        .msg-bubble { background: white; color: #333; padding: 10px 14px; border-radius: 18px; border-bottom-left-radius: 4px; line-height: 1.5; font-size: 0.95rem; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-        .msg-own .msg-bubble { background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); color: white; border-bottom-left-radius: 18px; border-bottom-right-radius: 4px; box-shadow: 0 4px 12px rgba(138, 136, 251, 0.2); }
-        
-        .msg-text { word-break: break-word; font-weight: 500; }
-        .msg-time { font-size: 0.6rem; color: rgba(0,0,0,0.3); text-align: right; margin-top: 4px; font-weight: 600; }
-        .msg-own .msg-time { color: rgba(255,255,255,0.5); }
-        
-        .msg-media img { max-width: 100%; border-radius: 12px; display: block; margin-bottom: 8px; }
-
-        .image-preview-stage-full { position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); z-index: 100; padding: 10px; border-radius: 20px; }
-        .preview-container { position: relative; max-height: 200px; }
-        .preview-container img { max-height: 200px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.2); }
-        .remove-preview-btn { position: absolute; top: -10px; right: -10px; background: white; border: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary-dark); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
-
-        .chat-footer-full { 
-          padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); 
-          display: flex; 
-          gap: 10px; 
-          align-items: center; 
-          background: white; 
-          border-top-left-radius: 25px; 
-          border-top-right-radius: 25px; 
-          box-shadow: 0 -5px 20px rgba(0,0,0,0.05); 
-          z-index: 10; 
-          width: 100%;
-          flex-shrink: 0;
-        }
-        .chat-input-pill { flex: 1; border: none; background: #f0f2f5; padding: 14px 20px; border-radius: 25px; outline: none; font-size: 1rem; color: #333 !important; font-weight: 500; min-width: 0; }
-        .footer-action, .send-action-btn { background: none; border: none; color: var(--primary-color); cursor: pointer; padding: 8px; display: flex; align-items: center; justify-content: center; height: 100%; transition: transform 0.2s; }
-        .send-action-btn:disabled { opacity: 0.3; }
-
-        .modal-popup-card { width: 100%; max-width: 320px; background: white; border-radius: 32px; padding: 30px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.3); }
-        .modal-btns { display: flex; gap: 12px; margin-top: 25px; justify-content: center; }
-      `}</style>
     </div>
   );
 };

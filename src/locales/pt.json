@@ -31,8 +31,8 @@
   "rooms": {
     "discovery": "Descoberta",
     "fixed_rooms": "Salas Fixas",
-    "adhoc_rooms": "Salas Temporárias",
-    "create_adhoc": "Criar Sala Temporária",
+    "adhoc_rooms": "Salas Efêmeras",
+    "create_adhoc": "Criar Sala Efêmera",
     "no_rooms": "Nenhuma sala encontrada nesta localização.",
     "open": "Aberta",
     "closed": "Fechada",

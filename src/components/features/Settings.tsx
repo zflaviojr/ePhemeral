@@ -10,22 +10,15 @@ interface SettingsProps {
 
 export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { user } = useEphemeralStore();
+  const { user, rooms } = useEphemeralStore();
   const [isDarkMode, setIsDarkMode] = useState(false);
-  const [showVerification, setShowVerification] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [verificationStatus, setVerificationStatus] = useState<'none' | 'pending' | 'verified'>('none');
+
+  const pendingOrVerifiedRooms = rooms.filter(r => r.type === 'fixed' && (r.isPending || r.isVerified));
 
   const toggleDarkMode = () => {
     setIsDarkMode(!isDarkMode);
     document.documentElement.setAttribute('data-theme', !isDarkMode ? 'dark' : 'light');
-  };
-
-  const handleVerify = () => {
-    setVerificationStatus('pending');
-    setTimeout(() => {
-      setVerificationStatus('verified');
-    }, 3000);
   };
 
   const confirmLogout = () => {
@@ -74,17 +67,24 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
            </div>
         </Card>
 
-        <Card className="setting-item" onClick={() => setShowVerification(true)}>
-           <div className="setting-label">
-             <Shield size={20} className="icon-main-color" />
-             <span className="text-main-color">{t('profile.owner_verification')}</span>
-           </div>
-           <div className={`status-container ${verificationStatus}`}>
-              {verificationStatus === 'verified' && <CheckCircle size={20} className="icon-success" />}
-              {verificationStatus === 'pending' && <span className="mini-loader"></span>}
-              <ChevronRight size={20} className="chevron-muted" />
-           </div>
-        </Card>
+        <div className="tracking-section">
+           <h3 className="section-subtitle">{t('profile.verification_tracking', 'Acompanhamento de Verificações')}</h3>
+           {pendingOrVerifiedRooms.length === 0 ? (
+             <p className="empty-tracking">{t('profile.no_verifications', 'Nenhuma solicitação ativa.')}</p>
+           ) : (
+             pendingOrVerifiedRooms.map(room => (
+               <Card key={room.id} className="tracking-item">
+                 <div className="tracking-info">
+                   <Shield size={16} className="icon-main-color" />
+                   <span className="room-name-tracking">{room.name}</span>
+                 </div>
+                 <div className={`status-pill ${room.isVerified ? 'verified' : 'pending'}`}>
+                   {room.isVerified ? t('common.verified', 'Verificada') : t('common.pending', 'Pendente')}
+                 </div>
+               </Card>
+             ))
+           )}
+        </div>
 
         <Card className="setting-item logout-item" onClick={() => setShowLogoutConfirm(true)}>
            <div className="setting-label danger-text">
@@ -95,24 +95,6 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
         </Card>
       </div>
 
-      {showVerification && (
-        <div className="modal-overlay">
-          <Card className="modal-popup-card">
-            <h3 className="title-main-color">{t('profile.owner_verification')}</h3>
-            <p className="modal-desc">Envie seus documentos para verificar sua propriedade.</p>
-            <div className="verify-inputs">
-              <div className="upload-box glass-panel">
-                <FileText className="icon-main-color" />
-                <span className="label-standard text-main-color">{t('profile.upload_id')}</span>
-              </div>
-            </div>
-            <div className="modal-actions">
-               <Button variant="secondary" onClick={() => setShowVerification(false)}>{t('common.cancel')}</Button>
-               <Button onClick={handleVerify} disabled={verificationStatus !== 'none'}>{t('common.confirm')}</Button>
-            </div>
-          </Card>
-        </div>
-      )}
 
       {showLogoutConfirm && (
         <div className="modal-overlay">
@@ -166,8 +148,18 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
         .modal-desc { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.5; }
         .upload-box { height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border-radius: 20px; border: 2px dashed var(--border-color); cursor: pointer; }
         
-        .logout-item { border: 1px solid rgba(255, 126, 103, 0.1); }
+        .logout-item { border: 1px solid rgba(255, 126, 103, 0.1); margin-top: 20px; }
         .modal-actions, .modal-btns { display: flex; gap: 12px; margin-top: 25px; justify-content: center; }
+
+        .tracking-section { padding: 10px 20px; margin-top: 10px; }
+        .section-subtitle { font-size: 0.9rem; color: #666; font-weight: 800; text-transform: uppercase; margin-bottom: 15px; margin-left: 5px; }
+        .empty-tracking { font-size: 0.85rem; color: #999; text-align: center; padding: 20px; background: rgba(0,0,0,0.02); border-radius: 20px; }
+        .tracking-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-radius: 20px; margin-bottom: 10px; border: 1px solid rgba(0,0,0,0.03); }
+        .tracking-info { display: flex; align-items: center; gap: 10px; }
+        .room-name-tracking { font-size: 0.9rem; font-weight: 700; color: var(--primary-dark); }
+        .status-pill { font-size: 0.65rem; font-weight: 800; padding: 4px 10px; border-radius: 12px; text-transform: uppercase; }
+        .status-pill.pending { background: rgba(33, 150, 243, 0.1); color: #2196F3; }
+        .status-pill.verified { background: rgba(76, 175, 80, 0.1); color: #4CAF50; }
       `}</style>
     </div>
   );

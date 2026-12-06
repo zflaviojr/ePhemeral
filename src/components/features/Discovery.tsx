@@ -2,7 +2,8 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore, getUserColor } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
-import { MapPin, Clock, PlusCircle, X, ChevronRight, ShieldCheck, Zap, User } from 'lucide-react';
+import { MapPin, Clock, PlusCircle, X, ChevronRight, ShieldCheck, Zap, User, MessageCircle, Trash2, Users } from 'lucide-react';
+import { DirectChat } from './DirectChat';
 
 interface DiscoveryProps {
   onViewChange: (view: 'chat' | 'settings') => void;
@@ -10,10 +11,14 @@ interface DiscoveryProps {
 
 export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user } = useEphemeralStore();
+  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages } = useEphemeralStore();
   const [showCreateModal, setShowCreateModal] = React.useState(false);
+  const [createType, setCreateType] = React.useState<'fixed' | 'adhoc'>('adhoc');
   const [newRoomName, setNewRoomName] = React.useState('');
+  const [newRoomRadius, setNewRoomRadius] = React.useState(10);
   const [locationError, setLocationError] = React.useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
+  const [roomToDelete, setRoomToDelete] = React.useState<string | null>(null);
 
   const requestLocation = React.useCallback(() => {
     if (!('geolocation' in navigator)) {
@@ -113,9 +118,12 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       addRoom({
         id: Math.random().toString(36).substr(2, 9),
         name: newRoomName,
-        type: 'adhoc',
+        type: createType,
         distance: 0,
-        expiresAt: Date.now() + 3600000,
+        radius: newRoomRadius,
+        expiresAt: createType === 'adhoc' ? Date.now() + 3600000 : undefined,
+        isVerified: false,
+        isPending: false,
         createdBy: user.name,
         lat: location?.lat,
         lng: location?.lng
@@ -125,22 +133,35 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
     }
   };
 
-  // Filtra salas que estão num raio de 100m (0.1km)
+  // Filtra salas que estão num raio de 100m (0.1km) - REVERTIDO PARA IMPLEMENTAÇÃO ORIGINAL
   const nearbyAdhocRooms = rooms.filter(r => {
     if (r.type !== 'adhoc') return false;
-    if (!location || !r.lat || !r.lng) return true; // Se a sala ou user não tiver localização, mostra por padrão (fallback)
+    if (!location || !r.lat || !r.lng) return true;
     const dist = calculateDistance(location.lat, location.lng, r.lat, r.lng);
-    return dist <= 0.1; // 100 metros
+    return dist <= 0.1; // 100 metros (0.1 km)
   });
+
+  const nearbyFixedRooms = rooms.filter(r => {
+    if (r.type !== 'fixed') return false;
+    if (!location || !r.lat || !r.lng) return true;
+    const dist = calculateDistance(location.lat, location.lng, r.lat, r.lng);
+    const radiusLimit = (r.radius || 50) / 1000; // Default 50m se não definido
+    const isOwner = r.createdBy === user?.name;
+    const isWithinRange = dist <= radiusLimit;
+    
+    // Sala fixa visível para todos se estiver verificada e no raio, ou apenas para o dono se no raio
+    return isWithinRange && (r.isVerified || isOwner);
+  });
+
+  if (activeDirectChat) {
+    return <DirectChat onBack={() => setActiveDirectChat(null)} />;
+  }
 
   return (
     <div className="discovery-container">
       <header className="discovery-header glass-panel rounded-header">
         <div className="header-top">
           <h1>ePhemeral - {t('rooms.discovery')}</h1>
-          <button className="add-room-btn" onClick={() => setShowCreateModal(true)}>
-             <PlusCircle size={28} />
-          </button>
         </div>
         <div className="location-badge" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {locationError && locationError.includes('Obtendo') ? (
@@ -172,100 +193,204 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       <div className="sections-wrapper">
         <section className="discovery-section">
           <div className="section-title">
-            <Zap size={16} className="icon-fixed" />
-            <h2>{t('rooms.fixed_rooms', 'Salas Fixas')}</h2>
+            <div className="title-left">
+              <ShieldCheck size={16} className="icon-fixed" />
+              <h2>{t('rooms.fixed_rooms', 'Salas Fixas')}</h2>
+            </div>
+            <button className="create-inline-btn fixed" onClick={() => { setCreateType('fixed'); setShowCreateModal(true); setNewRoomRadius(10); }}>
+              <PlusCircle size={18} />
+            </button>
           </div>
           <div className="horizontal-scroll">
-            {rooms.filter(r => r.type === 'fixed').map(room => (
-              <Card key={room.id} className="room-card fixed-type" onClick={() => handleJoinRoom(room)}>
+            {nearbyFixedRooms.map(room => (
+              <Card key={room.id} className={`room-card fixed-type ${room.isPending ? 'pending' : ''}`} onClick={() => !room.isPending && handleJoinRoom(room)}>
                 <div className="card-top">
-                  <ShieldCheck size={14} className="verified-icon" />
-                  <span>Verified</span>
+                  {room.isVerified ? (
+                    <><ShieldCheck size={14} className="verified-icon" /> <span>{t('common.verified', 'Verificada')}</span></>
+                  ) : room.isPending ? (
+                    <><Clock size={14} className="pending-icon" /> <span>{t('common.pending', 'Pendente')}</span></>
+                  ) : (
+                    <><ShieldCheck size={14} className="unverified-icon" /> <span className="unverified-text">{t('common.unverified', 'Não Verificada')}</span></>
+                  )}
                 </div>
                 <h3>{room.name}</h3>
-                <div className="creator-tag">
-                   <User size={10} />
-                   <span>{room.createdBy || 'Sistema'}</span>
+                <div className="room-details">
+                   <div className="room-stats">
+                      <div className="creator-tag">
+                        <User size={10} />
+                        <span>{room.createdBy || 'Sistema'}</span>
+                      </div>
+                      <div className="participant-count">
+                        <Users size={10} />
+                        <span>{room.participants?.length || 0}</span>
+                      </div>
+                   </div>
+                   {room.createdBy === user?.name && (
+                     <div className="owner-actions">
+                       {!room.isVerified && !room.isPending && (
+                         <button className="verify-btn-inline" onClick={(e) => { 
+                           e.stopPropagation(); 
+                           useEphemeralStore.getState().setVerifyingRoomId(room.id);
+                           onViewChange('room-verification' as any);
+                         }}>
+                           {t('rooms.verify_now', 'Verificar')}
+                         </button>
+                       )}
+                       <button className="delete-room-btn" onClick={(e) => { 
+                         e.stopPropagation(); 
+                         setRoomToDelete(room.id);
+                         setShowDeleteConfirm(true);
+                       }}>
+                         <Trash2 size={14} />
+                       </button>
+                     </div>
+                   )}
                 </div>
               </Card>
             ))}
+            {nearbyFixedRooms.length === 0 && <p className="empty-msg">Nenhuma sala fixa verificada por perto</p>}
           </div>
         </section>
 
         <section className="discovery-section">
           <div className="section-title">
-            <Clock size={16} className="icon-adhoc" />
-            <h2>{t('rooms.ephemeral_rooms', 'Salas Efêmeras')}</h2>
+            <div className="title-left">
+              <Zap size={16} className="icon-adhoc" />
+              <h2>{t('rooms.ephemeral_rooms', 'Salas Efêmeras')}</h2>
+            </div>
+            <button className="create-inline-btn adhoc" onClick={() => { setCreateType('adhoc'); setShowCreateModal(true); setNewRoomRadius(2); }}>
+              <PlusCircle size={18} />
+            </button>
           </div>
           <div className="horizontal-scroll">
             {nearbyAdhocRooms.map(room => (
-              <Card key={room.id} className="room-card adhoc-type" onClick={() => handleJoinRoom(room)}>
-                <div className="adhoc-icon">T</div>
-                <h3>{room.name}</h3>
-                <div className="creator-tag">
-                   <User size={10} />
-                   <span>{room.createdBy || 'Anônimo'}</span>
+              <Card key={room.id} className="room-card adhoc-type-v2" onClick={() => handleJoinRoom(room)}>
+                <div className="adhoc-timer-centered">
+                   <Clock size={16} />
                 </div>
-                <div className="timer-info">
-                   <Clock size={12} />
-                   <span>Expira logo</span>
+                <h3>{room.name}</h3>
+                <div className="room-footer-stats">
+                  <div className="creator-tag">
+                    <User size={10} />
+                    <span>{room.createdBy || 'Anônimo'}</span>
+                  </div>
+                  <div className="participant-count">
+                    <Users size={10} />
+                    <span>{room.participants?.length || 0}</span>
+                  </div>
                 </div>
               </Card>
             ))}
-            {nearbyAdhocRooms.length === 0 && <p className="empty-msg">Nenhuma sala ativa no seu raio de 100m</p>}
+            {nearbyAdhocRooms.length === 0 && <p className="empty-msg">Nenhuma sala efêmera por perto</p>}
           </div>
         </section>
 
         <section className="discovery-section">
           <div className="section-title">
-            <h2>{t('profile.recent_contacts', 'Contatos Recentes')}</h2>
+            <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <MessageCircle size={16} />
+              {t('profile.recent_contacts', 'Contatos Recentes')}
+            </h2>
           </div>
-          <div className="interactions-list">
+          <div className="horizontal-scroll recent-contacts-horizontal">
             {recentInteractions.length === 0 ? (
-              <p className="empty-msg">Nenhum contato recente</p>
+              <p className="empty-msg">Nenhum chat recente</p>
             ) : (
               recentInteractions.map(interaction => (
-                <Card key={interaction.user.id} className="contact-item">
-                  <div className="contact-avatar-wrapper">
+                <div 
+                  key={interaction.user.id} 
+                  className="recent-contact-bolinha animate-fade-in"
+                  onClick={() => setActiveDirectChat(interaction.user)}
+                >
+                  <div className="bolinha-wrapper">
                     <div 
-                      className="contact-avatar"
+                      className={`bolinha-avatar ${unreadDirectMessages[interaction.user.id] ? 'unread-pulse' : ''}`}
                       style={{ 
                         backgroundColor: getUserColor(interaction.user.id),
                         backgroundImage: interaction.user.avatar ? `url(${interaction.user.avatar})` : 'none'
                       } as any}
                     >
                       {!interaction.user.avatar && interaction.user.name[0]}
+                      {unreadDirectMessages[interaction.user.id] && <div className="unread-dot" />}
                     </div>
                   </div>
-                  <div className="contact-info">
-                    <h4>{interaction.user.name}</h4>
-                    <span>Online</span>
-                  </div>
-                  <ChevronRight size={18} color="#ccc" />
-                </Card>
+                  <span>{interaction.user.name.split(' ')[0]}</span>
+                </div>
               ))
             )}
           </div>
         </section>
       </div>
 
+      {showDeleteConfirm && (
+        <div className="modal-overlay">
+          <div className="create-room-modal-card glass-panel text-center">
+            <div className="modal-header">
+              <h3 className="danger-text">Excluir Sala?</h3>
+            </div>
+            <div className="modal-body">
+              <p>Esta ação é permanente e todos os dados da sala serão perdidos.</p>
+              <div className="modal-btns mt-md">
+                <Button variant="secondary" onClick={() => { setShowDeleteConfirm(false); setRoomToDelete(null); }} fluid>
+                  Cancelar
+                </Button>
+                <Button variant="danger" onClick={() => {
+                  if (roomToDelete) {
+                    useEphemeralStore.getState().deleteRoom(roomToDelete);
+                    setShowDeleteConfirm(false);
+                    setRoomToDelete(null);
+                  }
+                }} fluid>
+                  Confirmar Exclusão
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showCreateModal && (
         <div className="modal-overlay">
           <div className="create-room-modal-card glass-panel">
             <div className="modal-header">
-              <h3>{t('rooms.create_adhoc')}</h3>
+              <h3>{createType === 'fixed' ? t('rooms.create_fixed', 'Criar Sala Fixa') : t('rooms.create_adhoc', 'Criar Sala Efêmera')}</h3>
               <button className="close-btn" onClick={() => setShowCreateModal(false)}><X size={20}/></button>
             </div>
             <div className="modal-body">
-              <input 
-                className="input-base"
-                placeholder="Nome da sala"
-                autoFocus
-                value={newRoomName}
-                onChange={(e) => setNewRoomName(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleCreateRoom()}
-              />
-              <Button onClick={handleCreateRoom} fluid>{t('common.confirm')}</Button>
+              <div className="input-group">
+                <label>{t('rooms.name', 'Nome da Sala')}</label>
+                <input 
+                  className="input-base"
+                  placeholder="Ex: Minha Loja ou Café..."
+                  autoFocus
+                  value={newRoomName}
+                  onChange={(e) => setNewRoomName(e.target.value)}
+                />
+              </div>
+
+              {createType === 'fixed' && (
+                <div className="input-group">
+                  <div className="label-row">
+                    <label>{t('rooms.radius', 'Raio de Alcance')}</label>
+                    <span className="radius-value">{newRoomRadius}m</span>
+                  </div>
+                  <div className="radius-options">
+                    {[10, 20, 30, 40, 50].map(val => (
+                      <button 
+                        key={val} 
+                        className={`radius-pill ${newRoomRadius === val ? 'active' : ''}`}
+                        onClick={() => setNewRoomRadius(val)}
+                      >
+                        {val}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <Button onClick={handleCreateRoom} fluid>
+                {createType === 'fixed' ? t('rooms.create_fixed_btn', 'Criar e Solicitar Verificação') : t('common.confirm')}
+              </Button>
             </div>
           </div>
         </div>
@@ -282,42 +407,86 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .sections-wrapper { padding: 0 20px; display: flex; flex-direction: column; gap: 20px; }
         .discovery-section { display: flex; flex-direction: column; }
         
-        .section-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+        .section-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .title-left { display: flex; align-items: center; gap: 8px; }
         .section-title h2 { font-size: 1rem; color: var(--primary-dark); font-weight: 700; margin: 0; opacity: 0.8; }
         
-        /* Room Cards */
-        .horizontal-scroll { display: flex; gap: 12px; overflow-x: auto; padding: 5px 0 15px; scrollbar-width: none; }
-        .horizontal-scroll::-webkit-scrollbar { display: none; }
+        .create-inline-btn { background: none; border: none; padding: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.2s; }
+        .create-inline-btn:active { transform: scale(0.9); }
+        .create-inline-btn.fixed { color: var(--primary-dark); }
+        .create-inline-btn.adhoc { color: var(--primary-color); }
         
-        .room-card { min-width: 140px; padding: 15px; border-radius: 24px; cursor: pointer; text-align: center; border: 1px solid rgba(0,0,0,0.03); transition: all 0.3s; background: white; position: relative; }
+        .horizontal-scroll { display: flex; gap: 12px; overflow-x: auto; padding: 5px 0 15px; scrollbar-width: auto; }
+        .horizontal-scroll::-webkit-scrollbar { height: 6px; display: block; }
+        .horizontal-scroll::-webkit-scrollbar-track { background: transparent; }
+        .horizontal-scroll::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 10px; }
+        
+        .room-card { min-width: 140px; padding: 15px; border-radius: 24px; cursor: pointer; text-align: center; border: 1px solid rgba(0,0,0,0.03); transition: all 0.3s; background: white; position: relative; overflow: hidden; }
         .room-card:active { transform: scale(0.95); }
-        .room-card h3 { font-size: 0.9rem; margin: 10px 0 2px; font-weight: 700; color: #333; }
+        .room-card h3 { font-size: 0.9rem; margin: 8px 0 4px; font-weight: 700; color: #333; }
         
-        .creator-tag { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.6rem; color: var(--text-secondary); margin-bottom: 8px; }
+        .creator-tag { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.6rem; color: var(--text-secondary); }
+        .room-stats, .room-footer-stats { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 5px; }
+        .participant-count { display: flex; align-items: center; gap: 3px; font-size: 0.65rem; color: var(--primary-color); font-weight: 700; background: rgba(138, 136, 251, 0.1); padding: 2px 6px; border-radius: 8px; }
+        .room-details { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
         .fixed-type { border-top: 5px solid var(--primary-color); box-shadow: 0 15px 35px rgba(138, 136, 251, 0.1); }
-        .card-top { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.65rem; color: #4CAF50; font-weight: 800; text-transform: uppercase; }
-
-        .adhoc-type { border-top: 5px dashed #FF7E67; box-shadow: 0 15px 35px rgba(255, 126, 103, 0.1); }
-        .adhoc-icon { width: 36px; height: 36px; background: #FF7E67; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto; font-weight: 900; font-size: 1.1rem; }
-        .timer-info { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.7rem; color: #FF7E67; font-weight: 600; }
-
-        .interactions-list { display: flex; flex-direction: column; gap: 10px; }
-        .contact-item { display: flex; align-items: center; gap: 15px; padding: 12px 18px; border-radius: 24px; }
-        .contact-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: white; background-size: cover; background-position: center; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        .contact-info h4 { margin: 0; font-size: 1rem; font-weight: 700; color: #333; }
-        .contact-info span { font-size: 0.75rem; color: var(--text-secondary); }
+        .fixed-type.pending { opacity: 0.7; cursor: default; }
+        .card-top { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.65rem; color: #4CAF50; font-weight: 800; text-transform: uppercase; margin-bottom: 5px; }
+        .card-top .unverified-icon { color: #FFA000; }
+        .card-top .unverified-text { color: #FFA000; }
+        .card-top .pending-icon { color: #2196F3; }
         
-        .empty-msg { font-size: 0.8rem; color: #999; text-align: center; padding: 10px; width: 100%; }
-        .add-room-btn { background: none; border: none; color: var(--primary-color); cursor: pointer; }
+        .verify-btn-inline { background: var(--primary-light); color: var(--primary-dark); border: none; padding: 4px 10px; border-radius: 12px; font-size: 0.6rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+        .verify-btn-inline:hover { background: var(--primary-color); color: white; }
+        
+        .owner-actions { display: flex; align-items: center; gap: 8px; }
+        .delete-room-btn { background: rgba(255, 126, 103, 0.1); color: #FF7E67; border: none; padding: 4px; border-radius: 8px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+        .delete-room-btn:hover { background: #FF7E67; color: white; }
+
+        .adhoc-type-v2 { 
+          border: none;
+          background: linear-gradient(135deg, #ffffff 0%, #f3f2ff 100%);
+          box-shadow: 0 10px 25px rgba(138, 136, 251, 0.12);
+          border-bottom: 4px solid var(--primary-color);
+        }
+        .adhoc-timer-centered { margin: 0 auto 8px; color: var(--primary-color); display: flex; align-items: center; justify-content: center; background: rgba(138, 136, 251, 0.1); width: 28px; height: 28px; border-radius: 50%; }
+
+        .bolinha-wrapper { padding: 3px; border: 2px solid var(--primary-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: white; box-shadow: 0 5px 15px rgba(138, 136, 251, 0.2); }
+        .bolinha-avatar { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: white; background-size: cover; background-position: center; position: relative; }
+        .unread-dot { position: absolute; top: -2px; right: -2px; width: 14px; height: 14px; background: #FF476F; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(255, 71, 111, 0.5); z-index: 10; }
+        .unread-pulse { animation: unreadPulseAnimate 1.5s infinite; }
+        @keyframes unreadPulseAnimate {
+          0% { box-shadow: 0 0 0 0 rgba(255, 71, 111, 0.4); }
+          70% { box-shadow: 0 0 0 10px rgba(255, 71, 111, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(255, 71, 111, 0); }
+        }
+        .recent-contact-bolinha { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 65px; cursor: pointer; transition: transform 0.2s; }
+        .recent-contact-bolinha:active { transform: scale(0.9); }
+        .recent-contact-bolinha span { font-size: 0.7rem; font-weight: 700; color: #555; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .empty-msg { font-size: 0.8rem; color: #999; text-align: center; padding: 10px; width: 100%; border: 1px dashed #ccc; border-radius: 15px; }
 
         .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(8px); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px; }
         .create-room-modal-card { width: 100%; max-width: 360px; background: white; border-radius: 32px; padding: 35px 30px 30px; box-shadow: 0 25px 50px rgba(0,0,0,0.2); position: relative; }
         .close-btn { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.05); border: none; color: #999; cursor: pointer; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
         .close-btn:hover { background: rgba(0,0,0,0.1); color: var(--primary-dark); }
-        .modal-header { margin-bottom: 20px; padding-right: 30px; }
+        .modal-header { margin-bottom: 25px; padding-right: 30px; }
         .modal-header h3 { margin: 0; font-size: 1.3rem; color: var(--primary-dark); font-weight: 800; line-height: 1.2; }
         .modal-body { display: flex; flex-direction: column; gap: 20px; }
+
+        .input-group { display: flex; flex-direction: column; gap: 8px; }
+        .input-group label { font-size: 0.85rem; font-weight: 700; color: #666; margin-left: 4px; }
+        .label-row { display: flex; justify-content: space-between; align-items: center; }
+        .radius-value { font-size: 0.85rem; font-weight: 800; color: var(--primary-color); }
+        
+        .radius-options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+        .radius-pill { 
+          flex: 1; min-width: 60px; padding: 10px; border-radius: 12px; border: 2px solid #eee; 
+          background: white; font-size: 0.85rem; font-weight: 700; color: #666; cursor: pointer; 
+          transition: all 0.2s; 
+        }
+        .radius-pill.active { border-color: var(--primary-color); background: var(--primary-light); color: var(--primary-dark); }
       `}</style>
     </div>
   );

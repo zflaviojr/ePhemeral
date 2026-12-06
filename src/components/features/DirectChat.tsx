@@ -1,0 +1,171 @@
+import { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useEphemeralStore } from '../../hooks/useEphemeralStore';
+import { ArrowLeft, Send, Image as ImageIcon, Info, X } from 'lucide-react';
+
+interface DirectChatProps {
+  onBack: () => void;
+}
+
+export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
+  const { t } = useTranslation();
+  const { activeDirectChat, directMessages, addDirectMessage, user } = useEphemeralStore();
+  const [inputText, setInputText] = useState('');
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(true);
+  
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const messages = activeDirectChat ? (directMessages[activeDirectChat.id] || []) : [];
+
+  useEffect(() => {
+    if (isAutoScrollEnabled && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, isAutoScrollEnabled]);
+
+  const handleScroll = () => {
+    if (scrollRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+      setIsAutoScrollEnabled(scrollHeight - scrollTop - clientHeight < 60);
+    }
+  };
+
+  const handleSend = () => {
+    if ((inputText.trim() || pendingImage) && user && activeDirectChat) {
+      const tempId = 'temp-' + Math.random().toString(36).substr(2, 9);
+      const newMsg = {
+        id: tempId,
+        senderId: user.id,
+        senderName: user.name,
+        senderAvatar: user.avatar,
+        recipientId: activeDirectChat.id,
+        text: inputText,
+        type: (pendingImage ? 'media' : 'text') as 'media' | 'text',
+        mediaUrl: pendingImage || undefined
+      };
+
+      addDirectMessage(newMsg);
+      
+      setInputText('');
+      setPendingImage(null);
+      setIsAutoScrollEnabled(true);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setPendingImage(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleExit = () => {
+    setIsLeaving(true);
+    setTimeout(() => {
+      onBack();
+    }, 400);
+  };
+
+  if (!activeDirectChat) return null;
+
+  return (
+    <div className={`chat-container ${isLeaving ? 'animate-leave' : ''}`}>
+      <header className="chat-header glass-panel rounded-header shadow-glow">
+        <button className="header-btn" onClick={handleExit}>
+          <ArrowLeft size={22} />
+        </button>
+        <div className="direct-header-info">
+          <div 
+            className="direct-header-avatar"
+            style={{ 
+              backgroundImage: activeDirectChat.avatar ? `url(${activeDirectChat.avatar})` : 'none',
+              backgroundColor: activeDirectChat.avatar ? 'transparent' : 'white',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center'
+            } as any}
+          >
+            {!activeDirectChat.avatar && activeDirectChat.name[0]}
+          </div>
+          <div className="room-info-header">
+            <h2>{activeDirectChat.name}</h2>
+            <div className="room-meta">
+              <span className="room-type-tag">Privado</span>
+              <span className="creator-header-tag">Efêmero • 10m</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="chat-body-v-layout">
+        <div className="chat-messages-area" ref={scrollRef} onScroll={handleScroll}>
+          <div className="ephemeral-alert-pill">
+            <span className="info-icon-wrapper"><Info size={12} /></span>
+            <span>Mensagens somem em 10 minutos.</span>
+          </div>
+          
+          {messages.length === 0 && (
+            <div className="empty-chat-state">
+               <div className="empty-bubble">Diga olá para {activeDirectChat.name}! 👋</div>
+            </div>
+          )}
+
+          {messages.map((msg) => {
+            const age = Date.now() - msg.timestamp;
+            const isDissolving = age > (10 * 60 * 1000) - 8000;
+            const isOwn = msg.senderId === user?.id;
+            
+            return (
+              <div key={msg.id} className={`msg-row ${isOwn ? 'row-own' : ''}`}>
+                <div className={`msg-wrapper ${isOwn ? 'msg-own' : ''} ${isDissolving ? 'msg-dissolve' : ''}`}>
+                  <div className={`msg-bubble shadow-sm`}>
+                    {msg.type === 'media' && msg.mediaUrl && (
+                      <div className="msg-media">
+                        <img src={msg.mediaUrl} alt="Content" />
+                      </div>
+                    )}
+                    {msg.text && <div className="msg-text">{msg.text}</div>}
+                    <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {pendingImage && (
+          <div className="image-preview-stage-full glass-panel shadow-glow">
+            <div className="preview-container">
+              <img src={pendingImage} alt="Pending" />
+              <button className="remove-preview-btn" onClick={() => setPendingImage(null)}>
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <footer className="chat-footer-full glass-panel">
+          <input type="file" id="direct-file" hidden accept="image/*" onChange={handleFileChange} />
+          <button className="footer-action" onClick={() => document.getElementById('direct-file')?.click()}>
+            <ImageIcon size={24} />
+          </button>
+          <input 
+            type="text" 
+            className="chat-input-pill"
+            placeholder={t('chat.placeholder')}
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+          />
+          <button className="send-action-btn" onClick={handleSend} disabled={!inputText.trim() && !pendingImage}>
+            <Send size={24} />
+          </button>
+        </footer>
+      </div>
+
+    </div>
+  );
+};

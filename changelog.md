@@ -2,6 +2,22 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-04-27] - Ephemeral Direct Messaging & UI Refinements
+- **Profile Preview (`ProfilePreview.tsx`)**:
+  - Created user profile preview modal triggered when clicking a participant's avatar in a room sidebar, with a button to start a 1-on-1 direct chat.
+  - Updated profile name color to use the app's primary color (`var(--primary-color) !important`).
+- **Ephemeral Direct Messaging (`DirectChat.tsx`, `useEphemeralStore.ts`, `server.cjs`)**:
+  - Implemented 1-on-1 private chat with a 10-minute ephemeral lifecycle and automatic pruning, matching the `ChatRoom` design without the participant sidebar.
+  - Added recent contacts tracking (`recentInteractions`) on the Discovery screen with 10-minute expiration.
+- **Global Chat Styles (`index.css`, `ChatRoom.tsx`, `DirectChat.tsx`)**:
+  - Consolidated chat styles into `src/index.css` and removed duplicated local `<style>` blocks so `ChatRoom` and `DirectChat` share consistent layout and effects.
+- **Layout & Navigation (`App.tsx`)**:
+  - Hidden the bottom navigation bar when `activeDirectChat` is open to prevent UI overlap.
+- **Private DM Notifications & Unread Indicators (`useEphemeralStore.ts`, `Discovery.tsx`)**:
+  - Refactored `unreadDirectMessages` from `Set<string>` to `Record<string, boolean>` for reliable React reactivity.
+  - Added a red notification dot and pulse animation (`unread-dot`, `unread-pulse`) on recent contact avatars in `Discovery.tsx` when unread DMs arrive, clearing automatically when opened.
+  - Added a private system notification in the active room visible only to the DM recipient.
+
 ## [Recent Updates]
 - **Avatar & Optimistic UI** (`95c8e71`, `0226cf5`, `1349568`):
   - Fixed message avatar alignment and centering to match sidebar behavior.

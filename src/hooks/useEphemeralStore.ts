@@ -32,11 +32,17 @@ interface Room {
   isOpen?: boolean;
   photo?: string;
   isVerified?: boolean;
+  isPending?: boolean;
+  radius?: number;
   expiresAt?: number;
   participants?: User[];
   createdBy?: string;
   lat?: number;
   lng?: number;
+}
+
+interface DirectMessage extends Message {
+  recipientId: string;
 }
 
 interface RecentInteraction {
@@ -48,11 +54,15 @@ interface EphemeralState {
   user: User | null;
   location: { lat: number; lng: number } | null;
   activeRoom: Room | null;
+  activeDirectChat: User | null;
   messages: Message[];
+  directMessages: Record<string, DirectMessage[]>;
+  unreadDirectMessages: Record<string, boolean>;
   contacts: User[];
   recentInteractions: RecentInteraction[];
   rooms: Room[];
   socket: Socket | null;
+  verifyingRoomId: string | null;
   
   // Actions
   initSocket: () => void;
@@ -60,8 +70,10 @@ interface EphemeralState {
   updateUser: (data: Partial<User>) => void;
   setLocation: (location: { lat: number; lng: number }) => void;
   setActiveRoom: (room: Room | null) => void;
+  setActiveDirectChat: (user: User | null) => void;
   addRoom: (room: Omit<Room, 'participants'>) => void;
   addMessage: (msg: Omit<Message, 'timestamp'>) => void;
+  addDirectMessage: (msg: Omit<DirectMessage, 'timestamp'>) => void;
   pruneMessages: () => void;
   setRooms: (rooms: Room[]) => void;
   addContact: (user: User) => void;
@@ -70,6 +82,9 @@ interface EphemeralState {
   pruneRecentInteractions: () => void;
   joinRoom: (roomId: string, user: User) => void;
   leaveRoom: (roomId: string, userId: string) => void;
+  submitVerification: (roomId: string) => void;
+  deleteRoom: (roomId: string) => void;
+  setVerifyingRoomId: (roomId: string | null) => void;
 }
 
 const SERVER_URL = window.location.origin;
@@ -80,11 +95,15 @@ export const useEphemeralStore = create<EphemeralState>()(
       user: null,
       location: null,
       activeRoom: null,
+      activeDirectChat: null,
       messages: [],
+      directMessages: {},
+      unreadDirectMessages: {},
       contacts: [],
       recentInteractions: [],
       rooms: [],
       socket: null,
+      verifyingRoomId: null,
 
       initSocket: () => {
         if (get().socket) return;
@@ -116,6 +135,44 @@ export const useEphemeralStore = create<EphemeralState>()(
             return { messages: [...filtered, msg] };
           });
         });
+        socket.on('new-direct-message', (msg) => {
+          set(state => {
+            const chatId = msg.senderId === state.user?.id ? msg.recipientId : msg.senderId;
+            const currentMsgs = state.directMessages[chatId] || [];
+            
+            // Avoid duplicates
+            if (currentMsgs.find(m => m.id === msg.id)) return state;
+            
+            const nextUnread = { ...state.unreadDirectMessages };
+            if (state.activeDirectChat?.id !== chatId && msg.senderId !== state.user?.id) {
+              nextUnread[chatId] = true;
+              
+              // NEW: Show notification in the room for the recipient
+              if (state.activeRoom) {
+                setTimeout(() => {
+                  set(s => ({
+                    messages: [...s.messages, {
+                      id: 'notif-' + Date.now(),
+                      senderId: 'system',
+                      senderName: 'Sistema',
+                      text: `Você recebeu uma nova mensagem privada de ${msg.senderName}!`,
+                      type: 'text',
+                      timestamp: Date.now()
+                    }]
+                  }));
+                }, 100);
+              }
+            }
+
+            return {
+              unreadDirectMessages: nextUnread,
+              directMessages: {
+                ...state.directMessages,
+                [chatId]: [...currentMsgs, msg]
+              }
+            };
+          });
+        });
         socket.on('room-history', (history) => set({ messages: history }));
 
         set({ socket });
@@ -131,6 +188,18 @@ export const useEphemeralStore = create<EphemeralState>()(
         }
         set({ activeRoom: room, messages: [] });
       },
+
+      setActiveDirectChat: (targetUser) => {
+        if (targetUser) {
+          get().addRecentInteraction(targetUser);
+          set(state => {
+            const next = { ...state.unreadDirectMessages };
+            delete next[targetUser.id];
+            return { unreadDirectMessages: next };
+          });
+        }
+        set({ activeDirectChat: targetUser });
+      },
       
       addMessage: (msg) => {
         const { socket, activeRoom } = get();
@@ -139,11 +208,41 @@ export const useEphemeralStore = create<EphemeralState>()(
         }
       },
 
+      addDirectMessage: (msg) => {
+        const { socket, user, activeRoom } = get();
+        const fullMsg = { ...msg, timestamp: Date.now() } as DirectMessage;
+        
+        // Optimistic update
+        set(state => {
+          const chatId = fullMsg.recipientId === user?.id ? fullMsg.senderId : fullMsg.recipientId;
+          const currentMsgs = state.directMessages[chatId] || [];
+          return {
+            directMessages: {
+              ...state.directMessages,
+              [chatId]: [...currentMsgs, fullMsg]
+            }
+          };
+        });
+
+        if (socket) {
+          socket.emit('send-direct-message', fullMsg);
+        }
+      },
+
       pruneMessages: () => {
         const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
-        set((state) => ({
-          messages: state.messages.filter((m) => m.timestamp > tenMinutesAgo)
-        }));
+        set((state) => {
+          const newDirectMessages = { ...state.directMessages };
+          Object.keys(newDirectMessages).forEach(key => {
+            newDirectMessages[key] = newDirectMessages[key].filter(m => m.timestamp > tenMinutesAgo);
+            if (newDirectMessages[key].length === 0) delete newDirectMessages[key];
+          });
+
+          return {
+            messages: state.messages.filter((m) => m.timestamp > tenMinutesAgo),
+            directMessages: newDirectMessages
+          };
+        });
       },
 
       setRooms: (rooms) => set({ rooms }),
@@ -176,9 +275,9 @@ export const useEphemeralStore = create<EphemeralState>()(
       }),
 
       pruneRecentInteractions: () => {
-        const oneHourAgo = Date.now() - 60 * 60 * 1000;
+        const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
         set((state) => ({
-          recentInteractions: state.recentInteractions.filter(ri => ri.timestamp > oneHourAgo)
+          recentInteractions: state.recentInteractions.filter(ri => ri.timestamp > tenMinutesAgo)
         }));
       },
 
@@ -187,10 +286,25 @@ export const useEphemeralStore = create<EphemeralState>()(
         if (socket) socket.emit('join-room', { roomId, user });
       },
 
-      leaveRoom: (roomId, userId) => {
+      leaveRoom: (roomId: string, userId: string) => {
         const { socket } = get();
         if (socket) socket.emit('leave-room', { roomId, userId });
-      }
+      },
+
+      submitVerification: (roomId: string) => {
+        const { socket } = get();
+        if (socket) socket.emit('submit-verification', roomId);
+      },
+
+      deleteRoom: (roomId) => {
+        const { socket } = get();
+        if (socket) socket.emit('delete-room', roomId);
+        set(state => ({
+          rooms: state.rooms.filter(r => r.id !== roomId)
+        }));
+      },
+
+      setVerifyingRoomId: (roomId) => set({ verifyingRoomId: roomId })
     }),
     {
       name: 'ephemeral-storage',

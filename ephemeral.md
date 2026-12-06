@@ -39,6 +39,9 @@
 | `src/hooks/useEphemeralStore.ts` | Central Zustand store & Socket.io client. Syncs `activeRoom`, handles optimistic messaging, room deletion redirects, and selective persistence. |
 | `src/components/features/Discovery.tsx` | Room discovery screen, Haversine spatial radius filtering, geolocation cascade fallback (accuracy, cache, IP), and "Create Room" modal. |
 | `src/components/features/ChatRoom.tsx` | Main chat UI, smart scroll, message avatars, `100dvh` mobile layout, iOS/mobile keyboard viewport recalibration, and `smokeEffectExit` participant leave animation. |
+| `src/components/features/ProfilePreview.tsx` | Modal displaying a room participant's profile (avatar, banner, bio) with a button to start a 1-on-1 direct chat. |
+| `src/components/features/DirectChat.tsx` | Ephemeral 1-on-1 direct messaging UI sharing the global chat design from `src/index.css` (without the participant sidebar). |
+| `src/index.css` | Globalized chat styles shared between `ChatRoom` and `DirectChat`. |
 | `src/components/features/EditProfile.tsx` | Profile editor with client-side canvas image compression (banners -> 800px, avatars -> 300px) to prevent `localStorage` `QuotaExceededError`. |
 | `src/components/features/Settings.tsx` | App settings screen harmonized with the Discovery color system. |
 | `src/components/base/Base.tsx` | Shared base UI components (`Button`, etc.). |
@@ -77,7 +80,36 @@
 
 ---
 
-## 5. Deployment Guide (Production)
+## 5. Como Colocar no Ar com Cloudflare Tunnel
+
+Para expor o **ePhemeral** publicamente com **HTTPS** (necessário para a API de Geolocalização nativa do navegador e testes em dispositivos móveis) sem precisar configurar servidor externo, utilize o **Cloudflare Tunnel (`cloudflared`)**.
+
+### Pré-requisitos
+- **Node.js** e **npm** instalados (dependências instaladas via `npm install`).
+- **cloudflared** instalado e disponível no PATH do sistema.
+- `vite.config.ts` configurado com `host: true`, `allowedHosts: true` e proxy de `/socket.io` para `http://localhost:3001` (já configurado no projeto).
+
+### Passo a Passo para Subir
+1. **Iniciar o Backend (porta `3001`)**:
+   ```bash
+   node server.cjs
+   ```
+2. **Iniciar o Frontend (porta `5173`)**:
+   ```bash
+   npm run dev
+   ```
+3. **Iniciar o Túnel Cloudflare apontando para o Vite**:
+   ```bash
+   cloudflared tunnel --url http://localhost:5173
+   ```
+4. **Acessar o Link Gerado**:
+   - O `cloudflared` exibirá uma URL pública temporária no formato `https://<subdominio>.trycloudflare.com`.
+   - Todo o tráfego HTTP e WebSocket (`/socket.io`) passa pelo Vite na porta `5173` e é redirecionado automaticamente para o backend na porta `3001`.
+   - **Nota**: Como é um Quick Tunnel, a URL muda a cada reinício do comando `cloudflared`.
+
+---
+
+## 6. Deployment Guide (Production)
 
 Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `server.cjs`, production requires splitting Frontend and Backend:
 
@@ -93,6 +125,6 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 
 ## 6. Known Constraints & Next Steps for AI Continuation
 - **Geolocation**: Native browser geolocation requires HTTPS in production; local HTTP uses a cascade fallback (cached coords / IP / default).
-- **Direct Messaging**: "Recent Contacts" list exists in state/UI; formal 1-on-1 private chat rooms are not yet implemented.
+- **Direct Messaging**: Ephemeral 1-on-1 private chats are implemented with a 10-minute expiration lifecycle, unread indicators in Discovery, and recipient-only system notifications in rooms.
 - **Free-Tier Backend Sleep**: Free hosting tiers (Render/Railway) may sleep after inactivity, causing initial WebSocket connection delay.
 - **High-Concurrency Testing**: Current in-memory room/participant pruning is tested for standard usage; load testing recommended before scaling.

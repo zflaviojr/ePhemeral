@@ -6,12 +6,13 @@ import { Discovery } from './components/features/Discovery';
 import { ChatRoom } from './components/features/ChatRoom';
 import { Settings } from './components/features/Settings';
 import { EditProfile } from './components/features/EditProfile';
+import { RoomVerification } from './components/features/RoomVerification';
 
-type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile';
+type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-verification';
 
 function App() {
   const { t } = useTranslation();
-  const { user, activeRoom, pruneMessages, initSocket } = useEphemeralStore();
+  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore();
   const [currentView, setCurrentView] = useState<View>('auth');
 
   useEffect(() => {
@@ -23,6 +24,7 @@ function App() {
   useEffect(() => {
     const interval = setInterval(() => {
       pruneMessages();
+      pruneRecentInteractions();
     }, 5000);
     return () => clearInterval(interval);
   }, [pruneMessages]);
@@ -50,6 +52,16 @@ function App() {
         return <Settings onViewChange={setCurrentView} />;
       case 'edit-profile':
         return <EditProfile onViewChange={setCurrentView} />;
+      case 'room-verification':
+        return verifyingRoomId ? (
+          <RoomVerification 
+            roomId={verifyingRoomId} 
+            onBack={() => {
+              setVerifyingRoomId(null);
+              setCurrentView('discovery');
+            }} 
+          />
+        ) : <Discovery onViewChange={setCurrentView} />;
       default:
         return <Discovery onViewChange={setCurrentView} />;
     }
@@ -62,7 +74,7 @@ function App() {
       </main>
       
       {/* Navegação inferior para mobile */}
-      {user && currentView !== 'chat' && (
+      {user && currentView !== 'chat' && !activeDirectChat && (
         <nav className="bottom-nav glass-panel">
           <button onClick={() => setCurrentView('discovery')} className={currentView === 'discovery' ? 'active' : ''}>
             {t('rooms.discovery')}
