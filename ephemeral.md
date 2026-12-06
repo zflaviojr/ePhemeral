@@ -1,0 +1,98 @@
+# ePhemeral — Project Documentation & AI Handoff
+
+## 1. Overview
+**ePhemeral** is a real-time, location-aware ephemeral messaging web application. Users discover nearby temporary or fixed chat rooms, join with a customizable profile (avatar, banner, bio), exchange real-time messages (including optimistic UI updates), and leave with ephemeral exit animations.
+
+- **Repository**: `https://github.com/zflaviojr/ePhemeral`
+- **Branch**: `main`
+
+---
+
+## 2. Tech Stack & Dependencies
+
+### Frontend
+- **Framework**: React `^19.2.4` + TypeScript `~6.0.2`
+- **Build Tool**: Vite `^8.0.4` (`@vitejs/plugin-react ^6.0.1`)
+- **State Management**: Zustand `^5.0.12` (persisting only essential user profile/contact data to `localStorage` to avoid `QuotaExceededError`)
+- **Real-Time Client**: `socket.io-client ^4.8.3`
+- **i18n**: `i18next ^26.0.4`, `react-i18next ^17.0.3`, `i18next-browser-languagedetector ^8.2.1`, `i18next-http-backend ^3.0.4`
+- **Icons**: `lucide-react ^1.8.0`
+
+### Backend
+- **Runtime**: Node.js
+- **Server**: Express `^5.2.1` + `http`
+- **WebSockets**: `socket.io ^4.8.3` (`maxHttpBufferSize: 1e7` / 10MB for Base64 images)
+- **CORS**: `cors ^2.8.6` (`origin: "*"`)
+- **Storage**: Local JSON file (`rooms.json`) for persistent room metadata; participants and messages are transient/in-memory.
+
+### Dev & Linting
+- ESLint `^9.39.4`, `typescript-eslint ^8.58.0`, `eslint-plugin-react-hooks ^7.0.1`, `eslint-plugin-react-refresh ^0.5.2`
+
+---
+
+## 3. Architecture & Key Files
+
+| File / Path | Purpose |
+| :--- | :--- |
+| `server.cjs` | Express + Socket.io backend. Manages room lifecycle, `socket.id` ↔ `userId` mapping, 2-minute disconnection grace period, automatic pruning of empty temporary rooms, and `rooms.json` persistence. Runs on port `3001`. |
+| `vite.config.ts` | Vite dev server (`host: true`, port `5173`, `allowedHosts: true`) with WebSocket proxy `/socket.io` -> `http://localhost:3001`. |
+| `src/hooks/useEphemeralStore.ts` | Central Zustand store & Socket.io client. Syncs `activeRoom`, handles optimistic messaging, room deletion redirects, and selective persistence. |
+| `src/components/features/Discovery.tsx` | Room discovery screen, Haversine spatial radius filtering, geolocation cascade fallback (accuracy, cache, IP), and "Create Room" modal. |
+| `src/components/features/ChatRoom.tsx` | Main chat UI, smart scroll, message avatars, `100dvh` mobile layout, iOS/mobile keyboard viewport recalibration, and `smokeEffectExit` participant leave animation. |
+| `src/components/features/EditProfile.tsx` | Profile editor with client-side canvas image compression (banners -> 800px, avatars -> 300px) to prevent `localStorage` `QuotaExceededError`. |
+| `src/components/features/Settings.tsx` | App settings screen harmonized with the Discovery color system. |
+| `src/components/base/Base.tsx` | Shared base UI components (`Button`, etc.). |
+| `src/design-system.css` | Global design tokens, CSS variables (`primary-dark` lilac, `glass-panel`, etc.). |
+| `index.html` | Viewport meta tag locked to prevent mobile input zoom/shifting. |
+
+---
+
+## 4. Running Locally
+
+### Requirements
+- **Node.js** (v18+ recommended)
+- **npm**
+
+### Setup & Start
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Start the backend WebSocket server (port `3001`):
+   ```bash
+   node server.cjs
+   ```
+3. Start the frontend Vite dev server (port `5173`):
+   ```bash
+   npm run dev
+   ```
+4. Build for production:
+   ```bash
+   npm run build
+   ```
+5. Lint check:
+   ```bash
+   npm run lint
+   ```
+
+---
+
+## 5. Deployment Guide (Production)
+
+Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `server.cjs`, production requires splitting Frontend and Backend:
+
+1. **Backend (`server.cjs`)**:
+   - Deploy to a Node.js + WebSocket host (e.g., **Railway**, **Render**, or **Fly.io**) with SSL/HTTPS enabled.
+   - Note: HTTPS is required for native browser Geolocation API to work without falling back to IP/default coordinates.
+2. **Frontend (`dist/`)**:
+   - Update `SERVER_URL` in `src/hooks/useEphemeralStore.ts` to point to the deployed backend URL (or use an environment variable like `VITE_SERVER_URL`).
+   - If hosting on GitHub Pages (`<user>.github.io/ePhemeral/`), set `base: '/ePhemeral/'` in `vite.config.ts`.
+   - Build (`npm run build`) and deploy `dist/` via GitHub Actions or `gh-pages`.
+
+---
+
+## 6. Known Constraints & Next Steps for AI Continuation
+- **Geolocation**: Native browser geolocation requires HTTPS in production; local HTTP uses a cascade fallback (cached coords / IP / default).
+- **Direct Messaging**: "Recent Contacts" list exists in state/UI; formal 1-on-1 private chat rooms are not yet implemented.
+- **Free-Tier Backend Sleep**: Free hosting tiers (Render/Railway) may sleep after inactivity, causing initial WebSocket connection delay.
+- **High-Concurrency Testing**: Current in-memory room/participant pruning is tested for standard usage; load testing recommended before scaling.
