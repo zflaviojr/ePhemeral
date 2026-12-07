@@ -2,6 +2,14 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-07] - Deploy na VPS e scripts de operação
+- **Backend (`server.cjs`)**:
+  - Porta do backend alterada de `3001` para `3101` na VPS, porque a `3001` já é usada por outro serviço. Esta é uma mudança específica da VPS.
+- **Scripts de operação (`build.sh`, `start.sh`, `stop.sh`)**:
+  - Versionados no repositório. `build.sh` instala dependências, gera o frontend com Vite, configura o serviço systemd do backend e o site do nginx na porta 8080.
+- **Ambiente de produção**:
+  - `/opt/ephemeral` passou a ser um clone Git do branch `claude/project-thread-km4n4a`, servido pelo nginx e pelo `ephemeral-backend`.
+
 ## [2026-04-27] - Ephemeral Direct Messaging & UI Refinements
 - **Profile Preview (`ProfilePreview.tsx`)**:
   - Created user profile preview modal triggered when clicking a participant's avatar in a room sidebar, with a button to start a 1-on-1 direct chat.
