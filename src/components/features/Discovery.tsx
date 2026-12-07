@@ -18,6 +18,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const [newRoomRadius, setNewRoomRadius] = React.useState(10);
   const [locationError, setLocationError] = React.useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
+  const [showFixedList, setShowFixedList] = React.useState(true);
+  const [showAdhocList, setShowAdhocList] = React.useState(true);
   const [roomToDelete, setRoomToDelete] = React.useState<string | null>(null);
 
   const requestLocation = React.useCallback(() => {
@@ -207,11 +209,16 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               <ShieldCheck size={20} className="icon-fixed" />
               <h2>{t('rooms.fixed_rooms', 'Salas Fixas')}</h2>
             </div>
-            <button className="create-inline-btn fixed" onClick={() => { setCreateType('fixed'); setShowCreateModal(true); setNewRoomRadius(10); }}>
-              <Plus size={14} strokeWidth={2.5} />
-            </button>
+            <div className="section-actions">
+              <button className={`section-toggle-btn ${showFixedList ? 'open' : ''}`} onClick={() => setShowFixedList(v => !v)} title={showFixedList ? 'Ocultar salas fixas' : 'Mostrar salas fixas'}>
+                <ChevronRight size={14} strokeWidth={2.5} />
+              </button>
+              <button className="create-inline-btn fixed" onClick={() => { setCreateType('fixed'); setShowCreateModal(true); setNewRoomRadius(10); }}>
+                <Plus size={14} strokeWidth={2.5} />
+              </button>
+            </div>
           </div>
-          <div className="horizontal-scroll">
+          <div className={`horizontal-scroll ${showFixedList ? '' : 'collapsed'}`}>
             {nearbyFixedRooms.map(room => (
               <Card key={room.id} className={`room-card fixed-type ${room.isPending ? 'pending' : ''}`} onClick={() => !room.isPending && handleJoinRoom(room)}>
                 <div className="card-top">
@@ -268,11 +275,16 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               <Zap size={20} className="icon-adhoc" />
               <h2>{t('rooms.ephemeral_rooms', 'Salas Efêmeras')}</h2>
             </div>
-            <button className="create-inline-btn adhoc" onClick={() => { setCreateType('adhoc'); setShowCreateModal(true); setNewRoomRadius(2); }}>
-              <Plus size={14} strokeWidth={2.5} />
-            </button>
+            <div className="section-actions">
+              <button className={`section-toggle-btn ${showAdhocList ? 'open' : ''}`} onClick={() => setShowAdhocList(v => !v)} title={showAdhocList ? 'Ocultar salas efêmeras' : 'Mostrar salas efêmeras'}>
+                <ChevronRight size={14} strokeWidth={2.5} />
+              </button>
+              <button className="create-inline-btn adhoc" onClick={() => { setCreateType('adhoc'); setShowCreateModal(true); setNewRoomRadius(2); }}>
+                <Plus size={14} strokeWidth={2.5} />
+              </button>
+            </div>
           </div>
-          <div className="horizontal-scroll">
+          <div className={`horizontal-scroll ${showAdhocList ? '' : 'collapsed'}`}>
             {nearbyAdhocRooms.map(room => (
               <Card key={room.id} className="room-card adhoc-type-v2" onClick={() => handleJoinRoom(room)}>
                 <div className="adhoc-timer-centered">
@@ -408,7 +420,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
 
       <style>{`
         .discovery-container { padding-bottom: 110px; background-color: var(--bg-grey); min-height: 100vh; font-family: 'Inter', sans-serif; }
-        .discovery-header { position: relative; padding: 58px 20px 64px; margin-bottom: 48px; background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; box-shadow: 0 10px 30px rgba(97, 94, 240, 0.25); }
+        .discovery-header { position: relative; padding: 16px 20px 40px; margin-bottom: 48px; background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; box-shadow: 0 10px 30px rgba(97, 94, 240, 0.25); }
         .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .discovery-header .loc-status { color: #FFFFFF; font-weight: 600; }
         .discovery-header .success-status-pill, .discovery-header .error-status, .discovery-header .info-status { color: #FFFFFF; background: transparent; }
@@ -417,10 +429,10 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .discovery-header h1 { font-size: 1.35rem; color: #FFFFFF; font-weight: 800; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .location-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; color: #FFFFFF; background: rgba(255, 255, 255, 0.2); padding: 6px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
         .user-avatar { width: 76px; height: 76px; flex-shrink: 0; margin-top: -4px; margin-right: 10px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.95); background: #FFFFFF; color: var(--primary-dark); font-weight: 800; font-size: 1.6rem; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18); }
-        .header-stats { position: absolute; left: 20px; right: 20px; bottom: -34px; display: flex; background: #FFFFFF; border-radius: 24px; padding: 14px 0; box-shadow: 0 10px 30px rgba(97, 94, 240, 0.18); }
+        .header-stats { position: absolute; left: 20px; right: 20px; bottom: -34px; display: flex; background: #FFFFFF; border-radius: 24px; padding: 8px 0; box-shadow: 0 10px 30px rgba(97, 94, 240, 0.18); }
         .header-stats > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border-right: 1px solid #F0F0F5; }
         .header-stats > div:last-child { border-right: none; }
-        .header-stats strong { font-size: 1.25rem; font-weight: 800; color: var(--primary-dark); }
+        .header-stats strong { font-size: 1.1rem; font-weight: 800; color: var(--primary-dark); }
         .header-stats span { font-size: 0.7rem; color: var(--text-secondary); }
         
         .sections-wrapper { padding: 0 20px; display: flex; flex-direction: column; gap: 20px; }
@@ -433,6 +445,12 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .create-inline-btn { width: 24px; height: 24px; border-radius: 50%; background: var(--primary-color); border: 2px solid var(--primary-color); padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(138,136,251,0.25); transition: transform 0.2s; }
         .icon-fixed, .icon-adhoc, .icon-contacts { color: var(--primary-color); background: none; }
         .create-inline-btn:active { transform: scale(0.9); }
+        .section-actions { display: flex; align-items: center; gap: 8px; }
+        .section-toggle-btn { width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.6); border: 2px solid var(--primary-color); padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--primary-color); transition: transform 0.2s; }
+        .section-toggle-btn.open { transform: rotate(90deg); }
+        .section-toggle-btn:active { transform: scale(0.9); }
+        .horizontal-scroll { transition: opacity 0.35s ease, max-height 0.35s ease; max-height: 400px; }
+        .horizontal-scroll.collapsed { opacity: 0; max-height: 0; overflow: hidden; pointer-events: none; }
         .create-inline-btn.fixed { color: #FFFFFF; }
         .create-inline-btn.adhoc { color: #FFFFFF; }
         
