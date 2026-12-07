@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore, getUserColor } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
-import { MapPin, Clock, PlusCircle, X, ChevronRight, ShieldCheck, Zap, User, MessageCircle, Trash2, Users } from 'lucide-react';
+import { MapPin, Clock, Plus, X, ChevronRight, ShieldCheck, Zap, User, MessageCircle, Trash2, Users } from 'lucide-react';
 import { DirectChat } from './DirectChat';
 
 interface DiscoveryProps {
@@ -159,10 +159,10 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
 
   return (
     <div className="discovery-container">
-      <header className="discovery-header glass-panel rounded-header">
+      <header className="discovery-header">
         <div className="header-top">
+          <div className="header-titles">
           <h1>ePhemeral - {t('rooms.discovery')}</h1>
-        </div>
         <div className="location-badge" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {locationError && locationError.includes('Obtendo') ? (
              <MapPin size={15} className="icon-pulse-green" />
@@ -188,17 +188,27 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
             </span>
           )}
         </div>
+          </div>
+          <div className="user-avatar" style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none' } as any}>
+            {!user?.avatar && (user?.name?.[0] ?? '?')}
+          </div>
+        </div>
+        <div className="header-stats">
+          <div><strong>{nearbyFixedRooms.length}</strong><span>salas fixas</span></div>
+          <div><strong>{nearbyAdhocRooms.length}</strong><span>efêmeras</span></div>
+          <div><strong>{recentInteractions.length}</strong><span>contatos</span></div>
+        </div>
       </header>
 
       <div className="sections-wrapper">
         <section className="discovery-section">
           <div className="section-title">
             <div className="title-left">
-              <ShieldCheck size={16} className="icon-fixed" />
+              <ShieldCheck size={20} className="icon-fixed" />
               <h2>{t('rooms.fixed_rooms', 'Salas Fixas')}</h2>
             </div>
             <button className="create-inline-btn fixed" onClick={() => { setCreateType('fixed'); setShowCreateModal(true); setNewRoomRadius(10); }}>
-              <PlusCircle size={18} />
+              <Plus size={14} strokeWidth={2.5} />
             </button>
           </div>
           <div className="horizontal-scroll">
@@ -255,11 +265,11 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         <section className="discovery-section">
           <div className="section-title">
             <div className="title-left">
-              <Zap size={16} className="icon-adhoc" />
+              <Zap size={20} className="icon-adhoc" />
               <h2>{t('rooms.ephemeral_rooms', 'Salas Efêmeras')}</h2>
             </div>
             <button className="create-inline-btn adhoc" onClick={() => { setCreateType('adhoc'); setShowCreateModal(true); setNewRoomRadius(2); }}>
-              <PlusCircle size={18} />
+              <Plus size={14} strokeWidth={2.5} />
             </button>
           </div>
           <div className="horizontal-scroll">
@@ -288,7 +298,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         <section className="discovery-section">
           <div className="section-title">
             <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <MessageCircle size={16} />
+              <MessageCircle size={20} className="icon-contacts" />
               {t('profile.recent_contacts', 'Contatos Recentes')}
             </h2>
           </div>
@@ -398,12 +408,20 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
 
       <style>{`
         .discovery-container { padding-bottom: 110px; background-color: var(--bg-grey); min-height: 100vh; font-family: 'Inter', sans-serif; }
-        .discovery-header { padding: 20px; margin-bottom: 15px; }
-        .discovery-header.glass-panel { background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); backdrop-filter: none; -webkit-backdrop-filter: none; border: none; }
-        .rounded-header { border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; box-shadow: 0 10px 30px rgba(97, 94, 240, 0.25); }
-        .header-top { display: flex; justify-content: space-between; align-items: center; }
-        .discovery-header h1 { font-size: 1.4rem; color: #FFFFFF; font-weight: 800; margin: 0; }
-        .location-badge { display: flex; align-items: center; gap: 4px; color: rgba(255, 255, 255, 0.85); font-size: 0.8rem; margin-top: 6px; font-weight: 500; }
+        .discovery-header { position: relative; padding: 58px 20px 64px; margin-bottom: 48px; background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; box-shadow: 0 10px 30px rgba(97, 94, 240, 0.25); }
+        .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .discovery-header .loc-status { color: #FFFFFF; font-weight: 600; }
+        .discovery-header .success-status-pill, .discovery-header .error-status, .discovery-header .info-status { color: #FFFFFF; background: transparent; }
+        .discovery-header .location-badge svg { color: #FFFFFF; }
+        .header-titles { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+        .discovery-header h1 { font-size: 1.35rem; color: #FFFFFF; font-weight: 800; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .location-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; color: #FFFFFF; background: rgba(255, 255, 255, 0.2); padding: 6px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+        .user-avatar { width: 76px; height: 76px; flex-shrink: 0; margin-top: -4px; margin-right: 10px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.95); background: #FFFFFF; color: var(--primary-dark); font-weight: 800; font-size: 1.6rem; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18); }
+        .header-stats { position: absolute; left: 20px; right: 20px; bottom: -34px; display: flex; background: #FFFFFF; border-radius: 24px; padding: 14px 0; box-shadow: 0 10px 30px rgba(97, 94, 240, 0.18); }
+        .header-stats > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border-right: 1px solid #F0F0F5; }
+        .header-stats > div:last-child { border-right: none; }
+        .header-stats strong { font-size: 1.25rem; font-weight: 800; color: var(--primary-dark); }
+        .header-stats span { font-size: 0.7rem; color: var(--text-secondary); }
         
         .sections-wrapper { padding: 0 20px; display: flex; flex-direction: column; gap: 20px; }
         .discovery-section { display: flex; flex-direction: column; }
@@ -412,10 +430,11 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .title-left { display: flex; align-items: center; gap: 8px; }
         .section-title h2 { font-size: 1rem; color: var(--primary-dark); font-weight: 700; margin: 0; opacity: 0.8; }
         
-        .create-inline-btn { background: none; border: none; padding: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.2s; }
+        .create-inline-btn { width: 24px; height: 24px; border-radius: 50%; background: var(--primary-color); border: 2px solid var(--primary-color); padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(138,136,251,0.25); transition: transform 0.2s; }
+        .icon-fixed, .icon-adhoc, .icon-contacts { color: var(--primary-color); background: none; }
         .create-inline-btn:active { transform: scale(0.9); }
-        .create-inline-btn.fixed { color: var(--primary-dark); }
-        .create-inline-btn.adhoc { color: var(--primary-color); }
+        .create-inline-btn.fixed { color: #FFFFFF; }
+        .create-inline-btn.adhoc { color: #FFFFFF; }
         
         .horizontal-scroll { display: flex; gap: 12px; overflow-x: auto; padding: 5px 0 15px; scrollbar-width: auto; }
         .horizontal-scroll::-webkit-scrollbar { height: 6px; display: block; }
@@ -431,12 +450,26 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .participant-count { display: flex; align-items: center; gap: 3px; font-size: 0.65rem; color: var(--primary-color); font-weight: 700; background: rgba(138, 136, 251, 0.1); padding: 2px 6px; border-radius: 8px; }
         .room-details { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
-        .fixed-type { border-top: 5px solid var(--primary-color); box-shadow: 0 15px 35px rgba(138, 136, 251, 0.1); }
+        .fixed-type { border: none; background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); box-shadow: 0 10px 25px rgba(97, 94, 240, 0.25); color: #FFFFFF; }
+        .fixed-type h3, .fixed-type p, .fixed-type span, .fixed-type small { color: #FFFFFF; }
         .fixed-type.pending { opacity: 0.7; cursor: default; }
         .card-top { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.65rem; color: #4CAF50; font-weight: 800; text-transform: uppercase; margin-bottom: 5px; }
         .card-top .unverified-icon { color: #FFA000; }
         .card-top .unverified-text { color: #FFA000; }
         .card-top .pending-icon { color: #2196F3; }
+        .fixed-type .card-top { align-self: center; background: rgba(255,255,255,0.22); border-radius: 999px; padding: 4px 10px; }
+        .fixed-type .card-top span, .fixed-type .card-top .unverified-text { color: #FFFFFF; }
+        .fixed-type .card-top .verified-icon { color: #4CAF50; }
+        .fixed-type .card-top .unverified-icon { color: #FFA000; }
+        .fixed-type .card-top .pending-icon { color: #2196F3; }
+        .fixed-type .creator-tag, .fixed-type .participant-count { background: rgba(255,255,255,0.22); border-radius: 999px; padding: 3px 8px; color: #FFFFFF; }
+        .fixed-type .creator-tag span, .fixed-type .participant-count span, .fixed-type .creator-tag svg, .fixed-type .participant-count svg { color: #FFFFFF; }
+        .room-card.fixed-type { width: 160px; height: 140px; min-width: 160px; flex-shrink: 0; box-sizing: border-box; display: grid; grid-template-rows: 26px 24px 26px 34px; row-gap: 3px; align-content: start; justify-items: center; padding: 14px 10px 6px; overflow: hidden; }
+        .room-card.fixed-type h3 { margin: 0; line-height: 24px; height: 24px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.85rem; }
+        .fixed-type .room-details { display: contents; }
+        .fixed-type .room-details > * { width: 100%; display: flex; justify-content: center; align-items: center; }
+        .fixed-type .card-top { height: 26px; }
+        
         
         .verify-btn-inline { background: var(--primary-light); color: var(--primary-dark); border: none; padding: 4px 10px; border-radius: 12px; font-size: 0.6rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
         .verify-btn-inline:hover { background: var(--primary-color); color: white; }

@@ -229,7 +229,12 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                   {!isOwn && (
                     <div 
                       className="msg-avatar-pill"
-                      style={{ 
+                      role="button"
+                      title={msg.senderName}
+                      onClick={() => setPreviewUser(
+                        activeRoom?.participants?.find((p: any) => p.id === msg.senderId) ?? { id: msg.senderId, name: msg.senderName, avatar: msg.senderAvatar }
+                      )}
+                      style={{ cursor: 'pointer', 
                         backgroundImage: msg.senderAvatar ? `url(${msg.senderAvatar})` : 'none',
                         backgroundColor: msg.senderAvatar ? 'transparent' : 'white',
                         backgroundSize: 'cover',
@@ -241,7 +246,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                     </div>
                   )}
                   <div className={`msg-wrapper ${isOwn ? 'msg-own' : ''} ${isDissolving ? 'msg-dissolve' : ''}`}>
-                    {!isOwn && <div className="msg-sender">{msg.senderName}</div>}
+                    {!isOwn && <div className="msg-sender" style={{ cursor: 'pointer' }} onClick={() => setPreviewUser(activeRoom?.participants?.find((p: any) => p.id === msg.senderId) ?? { id: msg.senderId, name: msg.senderName, avatar: msg.senderAvatar })}>{msg.senderName}</div>}
                     <div className="msg-bubble shadow-sm">
                       {msg.type === 'media' && msg.mediaUrl && (
                         <div className="msg-media">
