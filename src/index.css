@@ -88,8 +88,8 @@ body {
 }
 
 .bottom-nav button.active {
-  color: var(--primary-dark);
-  background: var(--primary-light);
+  color: #FFFFFF;
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
 }
 
 /* Modular Input Classes */

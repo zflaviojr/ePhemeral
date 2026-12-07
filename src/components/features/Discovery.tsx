@@ -399,10 +399,11 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       <style>{`
         .discovery-container { padding-bottom: 110px; background-color: var(--bg-grey); min-height: 100vh; font-family: 'Inter', sans-serif; }
         .discovery-header { padding: 20px; margin-bottom: 15px; }
-        .rounded-header { border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        .discovery-header.glass-panel { background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); backdrop-filter: none; -webkit-backdrop-filter: none; border: none; }
+        .rounded-header { border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; box-shadow: 0 10px 30px rgba(97, 94, 240, 0.25); }
         .header-top { display: flex; justify-content: space-between; align-items: center; }
-        .discovery-header h1 { font-size: 1.4rem; color: var(--primary-dark); font-weight: 800; margin: 0; }
-        .location-badge { display: flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: 0.8rem; margin-top: 6px; font-weight: 500; }
+        .discovery-header h1 { font-size: 1.4rem; color: #FFFFFF; font-weight: 800; margin: 0; }
+        .location-badge { display: flex; align-items: center; gap: 4px; color: rgba(255, 255, 255, 0.85); font-size: 0.8rem; margin-top: 6px; font-weight: 500; }
         
         .sections-wrapper { padding: 0 20px; display: flex; flex-direction: column; gap: 20px; }
         .discovery-section { display: flex; flex-direction: column; }
