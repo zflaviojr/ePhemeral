@@ -9,6 +9,30 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
   - Versionados no repositório. `build.sh` instala dependências, gera o frontend com Vite, configura o serviço systemd do backend e o site do nginx na porta 8080.
 - **Ambiente de produção**:
   - `/opt/ephemeral` passou a ser um clone Git do branch `claude/project-thread-km4n4a`, servido pelo nginx e pelo `ephemeral-backend`.
+## [2026-12-07] - Chat Image Viewer & Side Tabs
+- **Image Viewer (`ChatRoom.tsx`, `DirectChat.tsx`, `index.css`)**:
+  - Images in room and private chats open full screen on tap, with a close button and tap-outside to close.
+  - Styled with `.image-viewer-*` classes that fit the mobile viewport and respect safe-area insets.
+- **Side Tabs (`SideTab.tsx`, `App.tsx`, `index.css`)**:
+  - Added a collapsible white tab on the left inside a room to open the home screen without leaving the room.
+  - Added a collapsible room-colored tab on the right on home screens to return to the room.
+  - Tabs are small, sit above the message bar, stay anchored to the 480px app column, and collapse to a handle at the edge.
+- **Room Persistence (`App.tsx`)**:
+  - The active room stays mounted while another screen is open, so returning does not re-announce the join.
+
+## [2026-12-07] - Discovery Header, Room Section Toggles & Server Port
+- **Discovery Header (`Discovery.tsx`)**:
+  - Reduced header top padding from `58px` to `16px` and bottom padding from `64px` to `40px`.
+  - Reduced the stats bar vertical padding from `14px` to `8px` and the number size from `1.25rem` to `1.1rem`.
+- **Collapsible Room Sections (`Discovery.tsx`)**:
+  - Added a collapse/expand toggle to the left of the "+" button in the Fixed Rooms (`Salas Fixas`) and Ephemeral Rooms (`Salas Efêmeras`) sections, with a fade and collapse animation of about 0.35s (commit `ce51217`).
+- **Deployment Scripts**:
+  - Added `build.sh` to build the app.
+  - Added `start.sh` to start the app.
+  - Added `stop.sh` to stop the app.
+  - Pushed to GitHub in commit `e2e4c26` on branch `claude/project-thread-km4n4a`.
+- **Server (`server.cjs`)**:
+  - Changed the server port to `3101`.
 
 ## [2026-04-27] - Ephemeral Direct Messaging & UI Refinements
 - **Profile Preview (`ProfilePreview.tsx`)**:

@@ -13,6 +13,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   const [inputText, setInputText] = useState('');
   const [isLeaving, setIsLeaving] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [viewerImage, setViewerImage] = useState<string | null>(null);
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(true);
   
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -124,7 +125,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
                   <div className={`msg-bubble shadow-sm`}>
                     {msg.type === 'media' && msg.mediaUrl && (
                       <div className="msg-media">
-                        <img src={msg.mediaUrl} alt="Content" />
+                        <img src={msg.mediaUrl} alt="Content" onClick={() => setViewerImage(msg.mediaUrl!)} style={{ cursor: 'zoom-in' }} />
                       </div>
                     )}
                     {msg.text && <div className="msg-text">{msg.text}</div>}
@@ -136,7 +137,13 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
           })}
         </div>
 
-        {pendingImage && (
+        {viewerImage && (
+        <div className="image-viewer-overlay" onClick={() => setViewerImage(null)}>
+          <img className="image-viewer-img" src={viewerImage} alt="Imagem ampliada" onClick={(e) => e.stopPropagation()} />
+          <button className="image-viewer-close" onClick={() => setViewerImage(null)} aria-label="Fechar"><X size={22} /></button>
+        </div>
+      )}
+      {pendingImage && (
           <div className="image-preview-stage-full glass-panel shadow-glow">
             <div className="preview-container">
               <img src={pendingImage} alt="Pending" />

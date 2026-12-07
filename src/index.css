@@ -278,3 +278,20 @@ body {
 @keyframes slideOut {
   to { transform: translateX(-100%); opacity: 0; }
 }
+
+/* Visualizador de imagem em tela cheia (chat) */
+.image-viewer-overlay { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.88); display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); box-sizing: border-box; cursor: zoom-out; touch-action: pinch-zoom; }
+.image-viewer-img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 12px; cursor: default; }
+.image-viewer-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(255,255,255,0.2); color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+/* Abas laterais recolhíveis (ir à tela principal / voltar à sala) */
+.side-tab { position: fixed; bottom: 80px; margin-top: 0; z-index: 900; display: flex; align-items: stretch; height: 38px; box-shadow: 0 4px 12px rgba(0,0,0,0.14); transition: transform 0.35s ease; opacity: 0.92; }
+.side-tab-left { left: max(env(safe-area-inset-left, 0px), calc(50% - 240px)); border-radius: 0 14px 14px 0; }
+.side-tab-right { right: max(env(safe-area-inset-right, 0px), calc(50% - 240px)); border-radius: 14px 0 0 14px; }
+.side-tab-white { background: #FFFFFF; color: var(--primary-dark); }
+.side-tab-room { background: #8A88FB; color: #FFFFFF; }
+.side-tab-action { width: 30px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: inherit; cursor: pointer; padding: 0; }
+.side-tab-action span { display: none; }
+.side-tab-handle { width: 14px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.05); border: none; color: inherit; cursor: pointer; padding: 0; }
+.side-tab-room .side-tab-handle { background: rgba(255,255,255,0.18); }
+.side-tab-action:active, .side-tab-handle:active { opacity: 0.7; }
