@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, MessageCircle, Phone, Info } from 'lucide-react';
+import { X, MessageCircle, Phone, Info, AtSign } from 'lucide-react';
 import { Button, Card } from '../base/Base';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 
@@ -43,9 +43,20 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
 
           <div className="profile-info-text">
             <h2>{user.name}</h2>
-            <p className="profile-phone-hint">
-              <Phone size={12} className="inline-icon" /> {user.phone || 'Privado'}
-            </p>
+            {user.showWhatsapp && user.phone && (
+              <p className="profile-phone-hint">
+                <a href={`https://wa.me/${String(user.phone).replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="social-link">
+                  <Phone size={12} className="inline-icon" /> WhatsApp
+                </a>
+              </p>
+            )}
+            {user.showInstagram && user.instagram && (
+              <p className="profile-phone-hint">
+                <a href={`https://instagram.com/${encodeURIComponent(user.instagram)}`} target="_blank" rel="noopener noreferrer" className="social-link">
+                  <AtSign size={12} className="inline-icon" /> @{user.instagram}
+                </a>
+              </p>
+            )}
             
             <div className="profile-bio-box">
               <Info size={14} className="bio-icon" />
@@ -91,6 +102,7 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
           backdrop-filter: blur(10px);
         }
 
+        .social-link { color: var(--primary-color); text-decoration: none; font-weight: 600; }
         .profile-banner-stage {
           height: 140px;
           width: 100%;

@@ -11,6 +11,9 @@ interface User {
   banner?: string;
   welcomeMessage?: string;
   isOwner?: boolean;
+  instagram?: string;
+  showInstagram?: boolean;
+  showWhatsapp?: boolean;
 }
 
 interface Message {

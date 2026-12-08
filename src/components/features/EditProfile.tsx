@@ -14,6 +14,9 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
   const [formData, setFormData] = useState({
     name: user?.name || '',
     welcomeMessage: user?.welcomeMessage || '',
+    instagram: user?.instagram || '',
+    showInstagram: user?.showInstagram ?? false,
+    showWhatsapp: user?.showWhatsapp ?? false,
     avatar: user?.avatar || '',
     banner: user?.banner || ''
   });
@@ -106,11 +109,31 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
               onChange={(e) => setFormData({...formData, welcomeMessage: e.target.value})}
             />
           </div>
+          <div className="form-group">
+            <label className="label-main-color">Instagram</label>
+            <input
+              className="input-base"
+              value={formData.instagram}
+              placeholder="@seuusuario"
+              onChange={(e) => setFormData({...formData, instagram: e.target.value.replace(/^@+/, '').trim()})}
+            />
+            <label className="social-field-row">
+              <input type="checkbox" checked={formData.showInstagram} onChange={(e) => setFormData({...formData, showInstagram: e.target.checked})} />
+              Mostrar Instagram no meu cartão
+            </label>
+            <label className="social-field-row">
+              <input type="checkbox" checked={formData.showWhatsapp} onChange={(e) => setFormData({...formData, showWhatsapp: e.target.checked})} />
+              Mostrar meu WhatsApp no meu cartão
+            </label>
+          </div>
           <Button type="submit" fluid>{t('common.save')}</Button>
         </Card>
       </form>
 
       <style>{`
+
+        .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--text-secondary, #666); cursor: pointer; }
+        .social-field-row input { width: 16px; height: 16px; accent-color: var(--primary-color); }
         .edit-profile-container { height: 100%; display: flex; flex-direction: column; background: var(--bg-grey); font-family: 'Inter', sans-serif; overflow: hidden; }
         .edit-header { display: flex; align-items: center; padding: 15px 20px; gap: 15px; z-index: 100; flex-shrink: 0; background: rgba(248, 249, 250, 0.8); backdrop-filter: blur(10px); }
         .rounded-header { border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; margin: 0 4px; }
