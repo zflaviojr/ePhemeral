@@ -23,6 +23,19 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
   - `tools/load-test.cjs`: simulação de carga (`USERS`, `ROOMS`, `DURATION_S`). Com 1000 usuários, 100 salas e 25 s: 25 mil mensagens, 253 mil entregas, latência p95 de 139 ms, 8 mil DMs e reconexões 10/10.
   - `tools/integration-check.cjs`: 13 verificações de persistência, posse de sala, DMs offline e recarga após reinício.
 
+## [2026-12-08] - Restore Discreet Join/Leave Messages (`server.cjs`)
+- **Backend (`server.cjs`)**:
+  - `buildMessage` passou a preservar `senderId: 'system'` nas mensagens informativas de entrada e saída, que voltavam a ser tratadas como mensagens de usuário (bolhas).
+- **Chat (`ChatRoom.tsx`, `index.css`)**:
+  - Mensagens informativas voltam a ser texto centralizado e discreto, sem bolha.
+
+## [2026-12-08] - Instagram & WhatsApp on Profile (`74312cc`)
+- **Profile Fields (`Onboarding.tsx`, `EditProfile.tsx`, `useEphemeralStore.ts`)**:
+  - Added an Instagram field to sign-up and profile editing; a leading `@` is stripped automatically.
+  - Added options to show Instagram and WhatsApp on the user's profile card.
+- **Profile Card (`ProfilePreview.tsx`)**:
+  - The card shows Instagram and WhatsApp only when the user has allowed it.
+
 ## [2026-12-07] - Deploy na VPS e scripts de operação
 - **Backend (`server.cjs`)**:
   - Porta do backend alterada de `3001` para `3101` na VPS, porque a `3001` já é usada por outro serviço. Esta é uma mudança específica da VPS.
@@ -30,6 +43,7 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
   - Versionados no repositório. `build.sh` instala dependências, gera o frontend com Vite, configura o serviço systemd do backend e o site do nginx na porta 8080.
 - **Ambiente de produção**:
   - `/opt/ephemeral` passou a ser um clone Git do branch `claude/project-thread-km4n4a`, servido pelo nginx e pelo `ephemeral-backend`.
+
 ## [2026-12-07] - Chat Image Viewer & Side Tabs
 - **Image Viewer (`ChatRoom.tsx`, `DirectChat.tsx`, `index.css`)**:
   - Images in room and private chats open full screen on tap, with a close button and tap-outside to close.
