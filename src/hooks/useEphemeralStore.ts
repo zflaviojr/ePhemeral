@@ -39,6 +39,7 @@ interface Room {
   radius?: number;
   expiresAt?: number;
   participants?: User[];
+  participantCount?: number;
   createdBy?: string;
   lat?: number;
   lng?: number;
@@ -111,6 +112,30 @@ export const useEphemeralStore = create<EphemeralState>()(
       initSocket: () => {
         if (get().socket) return;
         const socket = io(SERVER_URL);
+
+        // Reconexão: o servidor não guarda mais o vínculo do socket antigo,
+        // então reanuncia a identidade e volta para a sala ativa.
+        socket.on('connect', () => {
+          const { user, activeRoom } = get();
+          if (!user) return;
+          socket.emit('identify', { user });
+          if (activeRoom) socket.emit('join-room', { roomId: activeRoom.id, user });
+        });
+
+        socket.on('server-error', (err) => {
+          console.warn('[socket] evento recusado pelo servidor:', err);
+        });
+
+        socket.on('room-participants', ({ roomId, participants }) => {
+          const current = get().activeRoom;
+          if (current && current.id === roomId) set({ activeRoom: { ...current, participants } });
+        });
+
+        socket.on('room-closed', ({ roomId }) => {
+          const current = get().activeRoom;
+          set(state => ({ rooms: state.rooms.filter(r => r.id !== roomId) }));
+          if (current?.id === roomId) set({ activeRoom: null, messages: [] });
+        });
         
         socket.on('update-rooms', (rooms) => {
           set({ rooms });
@@ -118,7 +143,8 @@ export const useEphemeralStore = create<EphemeralState>()(
           if (currentActive) {
             const updated = rooms.find((r: Room) => r.id === currentActive.id);
             if (updated) {
-              set({ activeRoom: updated });
+              // A lista de descoberta não traz participantes: preserva os recebidos por 'room-participants'.
+              set({ activeRoom: { ...updated, participants: currentActive.participants } });
             } else if (currentActive.type === 'adhoc') {
               // Ad-hoc room was closed/deleted, return to discovery
               set({ activeRoom: null });
@@ -181,7 +207,11 @@ export const useEphemeralStore = create<EphemeralState>()(
         set({ socket });
       },
 
-      setUser: (user) => set({ user }),
+      setUser: (user) => {
+        set({ user });
+        const socket = get().socket;
+        if (socket?.connected && user) socket.emit('identify', { user });
+      },
       setLocation: (location) => set({ location }),
       
       setActiveRoom: (room) => {
@@ -212,7 +242,7 @@ export const useEphemeralStore = create<EphemeralState>()(
       },
 
       addDirectMessage: (msg) => {
-        const { socket, user, activeRoom } = get();
+        const { socket, user } = get();
         const fullMsg = { ...msg, timestamp: Date.now() } as DirectMessage;
         
         // Optimistic update
@@ -257,9 +287,13 @@ export const useEphemeralStore = create<EphemeralState>()(
         }
       },
 
-      updateUser: (data) => set((state) => ({
-        user: state.user ? { ...state.user, ...data } : null
-      })),
+      updateUser: (data) => {
+        set((state) => ({
+          user: state.user ? { ...state.user, ...data } : null
+        }));
+        const { socket, user } = get();
+        if (socket?.connected && user) socket.emit('identify', { user });
+      },
       
       addContact: (user) => set((state) => {
         if (state.contacts.find(c => c.id === user.id)) return state;

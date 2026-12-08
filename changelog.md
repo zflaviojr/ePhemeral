@@ -2,6 +2,27 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-08] - Robustez e escala do backend
+- **Backend (`server.cjs`)**:
+  - Porta padrão `3101` (a documentação antiga citava `3001`). O proxy do Vite (`vite.config.ts`) passou a apontar para `3101`, com override por `VITE_BACKEND_URL`.
+  - `send-message` só aceita salas existentes em que o socket está dentro. Mensagens usam o `senderId` do socket, nunca o do payload.
+  - Limite de taxa por socket (token bucket, rajada 40, 10/s) e limites de tamanho para texto, mídia e imagens de perfil/sala.
+  - Poda por `setInterval` de 30 s, com limite de 200 mensagens por sala. Não há mais `filter` a cada envio.
+  - Reconexão: evento `identify` com a identidade do usuário. O grupo de sockets por usuário só agenda a remoção (carência de 2 min) quando o último socket sai.
+  - Persistência: só salas `fixed` vão para `rooms.json`, com escrita com debounce, atômica (arquivo temporário e `rename`) e gravação no encerramento. Um `rooms.json` inválido é preservado como backup.
+  - Salas efêmeras (`adhoc`) vivem só em memória e expiram por `expiresAt` (padrão 1 h, máximo 2 h). Salas fixas aceitam `expiresAt` opcional, pronto para o prazo pago.
+  - DMs: entregues por sala de socket `user:<id>`. Se o destinatário está offline, a mensagem fica numa fila curta (100 por usuário, 10 min) e é entregue na volta.
+  - `update-rooms` leve (`participantCount`, sem lista de participantes). A lista completa vai só para os membros, no evento `room-participants`.
+  - Autorização: só o criador (`createdById`) pode excluir a sala ou pedir verificação. `isVerified` não pode mais ser definido pelo cliente na criação.
+  - Eventos `server-error` (recusas) e `room-closed` (sala encerrada ou removida).
+  - Endpoint `GET /health` com contadores de sockets, usuários, salas e memória.
+- **Cliente (`useEphemeralStore.ts`, `Discovery.tsx`)**:
+  - Reenvia `identify` e `join-room` em cada `connect`, incluindo reconexões. Reenvia `identify` quando o perfil muda.
+  - Recebe `room-participants` e `room-closed`. Contador de participantes da descoberta usa `participantCount`.
+- **Testes (`tools/`)**:
+  - `tools/load-test.cjs`: simulação de carga (`USERS`, `ROOMS`, `DURATION_S`). Com 1000 usuários, 100 salas e 25 s: 25 mil mensagens, 253 mil entregas, latência p95 de 139 ms, 8 mil DMs e reconexões 10/10.
+  - `tools/integration-check.cjs`: 13 verificações de persistência, posse de sala, DMs offline e recarga após reinício.
+
 ## [2026-12-07] - Deploy na VPS e scripts de operação
 - **Backend (`server.cjs`)**:
   - Porta do backend alterada de `3001` para `3101` na VPS, porque a `3001` já é usada por outro serviço. Esta é uma mudança específica da VPS.

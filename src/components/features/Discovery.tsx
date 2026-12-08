@@ -239,7 +239,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                       </div>
                       <div className="participant-count">
                         <Users size={10} />
-                        <span>{room.participants?.length || 0}</span>
+                        <span>{room.participantCount ?? room.participants?.length ?? 0}</span>
                       </div>
                    </div>
                    {room.createdBy === user?.name && (
@@ -298,7 +298,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                   </div>
                   <div className="participant-count">
                     <Users size={10} />
-                    <span>{room.participants?.length || 0}</span>
+                    <span>{room.participantCount ?? room.participants?.length ?? 0}</span>
                   </div>
                 </div>
               </Card>
