@@ -126,14 +126,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
   const confirmLeave = () => {
     if (user && activeRoom) {
-      addMessage({
-        id: Math.random().toString(36).substr(2, 9),
-        senderId: 'system',
-        senderName: 'Sistema',
-        senderAvatar: '',
-        text: `${user.name} saiu da sala`,
-        type: 'text'
-      });
+      // A mensagem "saiu da sala" é gerada pelo servidor (senderId "system").
       leaveRoom(activeRoom.id, user.id);
     }
     setActiveRoom(null);

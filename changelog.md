@@ -2,6 +2,10 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-08] - Mensagens informativas de entrar/sair
+- **Cliente (`ChatRoom.tsx`)**: ao sair da sala, deixou de enviar a mensagem "saiu da sala" pelo `send-message`. Esse envio fazia o servidor reescrever o remetente para o usuário (bolha comum) e duplicava a mensagem gerada pelo servidor.
+- **Servidor (`server.cjs`)**: a mensagem informativa de entrada e saída continua gerada só pelo servidor, com `senderId: 'system'`, exibida como texto centralizado e discreto.
+
 ## [2026-12-08] - Robustez e escala do backend
 - **Backend (`server.cjs`)**:
   - Porta padrão `3101` (a documentação antiga citava `3001`). O proxy do Vite (`vite.config.ts`) passou a apontar para `3101`, com override por `VITE_BACKEND_URL`.
