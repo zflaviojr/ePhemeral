@@ -186,6 +186,7 @@ function systemMessage(roomId, text) {
     text,
     type: 'text',
     timestamp: Date.now(),
+    likes: [],
   };
   let list = messages.get(roomId);
   if (!list) {
@@ -449,6 +450,7 @@ io.on('connection', (socket) => {
 
     const msg = buildMessage(socket, payload.message);
     if (!msg) return reject(socket, 'send-message', 'invalid_message');
+    msg.likes = [];
 
     let list = messages.get(roomId);
     if (!list) {
@@ -469,6 +471,7 @@ io.on('connection', (socket) => {
     const msg = buildMessage(socket, payload);
     if (!msg) return reject(socket, 'send-direct-message', 'invalid_message');
     msg.recipientId = recipientId;
+    msg.likes = [];
 
     const online = (io.sockets.adapter.rooms.get(`user:${recipientId}`)?.size ?? 0) > 0;
     if (online) {
@@ -478,6 +481,32 @@ io.on('connection', (socket) => {
     }
     // Eco para o remetente (e demais abas dele); o cliente deduplica pelo id.
     io.to(`user:${socket.userId}`).emit('new-direct-message', msg);
+  });
+
+  // Curtir/descurtir mensagem de sala: o servidor guarda a lista de quem curtiu.
+  socket.on('toggle-message-like', (payload) => {
+    const roomId = str(payload?.roomId, MAX_ID_LENGTH);
+    const messageId = str(payload?.messageId, MAX_ID_LENGTH);
+    if (!socket.userId || !socket.rooms.has(roomId)) return reject(socket, 'toggle-message-like', 'not_in_room');
+    const msg = (messages.get(roomId) || []).find((m) => m.id === messageId);
+    if (!msg) return reject(socket, 'toggle-message-like', 'message_not_found');
+    if (!Array.isArray(msg.likes)) msg.likes = [];
+    const idx = msg.likes.indexOf(socket.userId);
+    if (idx === -1) msg.likes.push(socket.userId);
+    else msg.likes.splice(idx, 1);
+    io.to(roomId).emit('message-liked', { roomId, messageId, likes: msg.likes });
+  });
+
+  // Curtir/descurtir em DM: mensagens de DM não são persistidas, então o servidor só repassa o evento aos dois lados.
+  socket.on('toggle-direct-like', (payload) => {
+    if (!socket.userId) return reject(socket, 'toggle-direct-like', 'not_identified');
+    const messageId = str(payload?.messageId, MAX_ID_LENGTH);
+    const otherUserId = str(payload?.otherUserId, MAX_ID_LENGTH);
+    if (!messageId || !otherUserId) return reject(socket, 'toggle-direct-like', 'invalid_payload');
+    const liked = payload?.liked === true;
+    const out = { messageId, userId: socket.userId, liked };
+    io.to(`user:${otherUserId}`).emit('direct-message-liked', out);
+    io.to(`user:${socket.userId}`).emit('direct-message-liked', out);
   });
 
   socket.on('leave-room', (payload) => {

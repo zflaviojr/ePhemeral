@@ -236,6 +236,12 @@ body {
 .msg-text { word-break: break-word; font-weight: 500; }
 .msg-time { font-size: 0.6rem; color: rgba(0,0,0,0.3); text-align: right; margin-top: 4px; font-weight: 600; }
 .msg-own .msg-time { color: rgba(255,255,255,0.5); }
+.msg-like-row { display: flex; margin-top: 2px; padding: 0 4px; }
+.msg-own .msg-like-row { justify-content: flex-end; }
+.msg-like-btn { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: none; padding: 2px 4px; cursor: pointer; color: #7c3aed; font-size: 0.7rem; font-weight: 700; border-radius: 999px; transition: transform 0.15s ease; }
+.msg-like-btn:hover { transform: scale(1.1); }
+.msg-like-btn:active { transform: scale(0.92); }
+.msg-like-btn.is-liked { color: #7c3aed; }
 
 .msg-media img { max-width: 100%; border-radius: 12px; display: block; margin-bottom: 8px; }
 

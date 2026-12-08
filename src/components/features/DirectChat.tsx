@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { ArrowLeft, Send, Image as ImageIcon, Info, X } from 'lucide-react';
+import { LikeButton } from './LikeButton';
 
 interface DirectChatProps {
   onBack: () => void;
@@ -9,7 +10,7 @@ interface DirectChatProps {
 
 export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   const { t } = useTranslation();
-  const { activeDirectChat, directMessages, addDirectMessage, user } = useEphemeralStore();
+  const { activeDirectChat, directMessages, addDirectMessage, user, toggleDirectLike } = useEphemeralStore();
   const [inputText, setInputText] = useState('');
   const [isLeaving, setIsLeaving] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
@@ -130,6 +131,13 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
                     )}
                     {msg.text && <div className="msg-text">{msg.text}</div>}
                     <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                  </div>
+                  <div className="msg-like-row">
+                    <LikeButton
+                      liked={!!user && !!msg.likes?.includes(user.id)}
+                      count={msg.likes?.length ?? 0}
+                      onToggle={() => activeDirectChat && toggleDirectLike(msg.id, activeDirectChat.id)}
+                    />
                   </div>
                 </div>
               </div>

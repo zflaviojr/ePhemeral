@@ -2,6 +2,11 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-08] - Curtir mensagens com coração roxo
+- **Salas (`server.cjs`, `useEphemeralStore.ts`)**: eventos `toggle-message-like` e `message-liked`. O servidor guarda a lista de quem curtiu cada mensagem e envia a lista atualizada à sala.
+- **Mensagens privadas (`server.cjs`)**: evento `toggle-direct-like` repassado a remetente e destinatário (`direct-message-liked`). DMs não são persistidas, então as curtidas também não são.
+- **Interface (`LikeButton.tsx`, `ChatRoom.tsx`, `DirectChat.tsx`)**: botão com coração roxo para curtir. Depois de curtido, o botão mostra um coração roxo quebrado para descurtir, com a contagem ao lado.
+
 ## [2026-12-08] - Mensagens informativas de entrar/sair
 - **Cliente (`ChatRoom.tsx`)**: ao sair da sala, deixou de enviar a mensagem "saiu da sala" pelo `send-message`. Esse envio fazia o servidor reescrever o remetente para o usuário (bolha comum) e duplicava a mensagem gerada pelo servidor.
 - **Servidor (`server.cjs`)**: a mensagem informativa de entrada e saída continua gerada só pelo servidor, com `senderId: 'system'`, exibida como texto centralizado e discreto.
