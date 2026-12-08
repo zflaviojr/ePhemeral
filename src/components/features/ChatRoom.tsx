@@ -34,14 +34,8 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
   useEffect(() => {
     if (socket && user && activeRoom && !hasAnnounced.current) {
+      // A mensagem "entrou na sala" é gerada pelo servidor (senderId "system").
       joinRoom(activeRoom.id, user);
-      addMessage({
-        id: Math.random().toString(36).substr(2, 9),
-        senderId: 'system',
-        senderName: 'Sistema',
-        text: `${user.name} entrou na sala`,
-        type: 'text'
-      });
       hasAnnounced.current = true;
     }
   }, [socket?.id, activeRoom?.id, user?.id]);

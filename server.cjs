@@ -42,6 +42,7 @@ const RATE_PER_SECOND = 10;                       // recarga por segundo
 const rooms = new Map();
 // Mensagens de sala: roomId -> Message[] (ordenadas por timestamp)
 const messages = new Map();
+const SYSTEM_SENDER_ID = 'system';
 // Conexões por usuário: userId -> { sockets: Set<socketId>, timer }
 const users = new Map();
 // DMs para destinatários offline: userId -> [{ msg, expiresAt }]
@@ -56,6 +57,7 @@ const newId = () => crypto.randomUUID();
 function sanitizeUser(raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.id !== 'string' || !raw.id || raw.id.length > MAX_ID_LENGTH) return null;
+  if (raw.id === SYSTEM_SENDER_ID) return null; // reservado para mensagens geradas pelo servidor
   const user = { ...raw, id: raw.id, name: str(raw.name, MAX_NAME_LENGTH) };
   for (const field of ['avatar', 'banner']) {
     if (typeof user[field] === 'string' && user[field].length > MAX_IMAGE_FIELD_LENGTH) delete user[field];
@@ -172,6 +174,27 @@ function emitParticipants(room) {
     roomId: room.id,
     participants: Array.from(room.members.values()),
   });
+}
+
+// Mensagens informativas (entrou/saiu) são geradas só pelo servidor.
+// Clientes nunca podem usar este id: sanitizeUser e buildMessage usam socket.userId.
+function systemMessage(roomId, text) {
+  const msg = {
+    id: newId(),
+    senderId: SYSTEM_SENDER_ID,
+    senderName: 'Sistema',
+    text,
+    type: 'text',
+    timestamp: Date.now(),
+  };
+  let list = messages.get(roomId);
+  if (!list) {
+    list = [];
+    messages.set(roomId, list);
+  }
+  list.push(msg);
+  if (list.length > MAX_MESSAGES_PER_ROOM) list.splice(0, list.length - MAX_MESSAGES_PER_ROOM);
+  io.to(roomId).emit('new-message', msg);
 }
 
 function liveMessages(roomId) {
@@ -412,7 +435,10 @@ io.on('connection', (socket) => {
     room.members.set(user.id, user);
     socket.emit('room-history', liveMessages(roomId));
     emitParticipants(room);
-    if (isNewMember) scheduleRoomsBroadcast();
+    if (isNewMember) {
+      systemMessage(roomId, `${user.name} entrou na sala`);
+      scheduleRoomsBroadcast();
+    }
   });
 
   socket.on('send-message', (payload) => {
@@ -461,7 +487,9 @@ io.on('connection', (socket) => {
     if (!room || !socket.userId) return;
 
     if (!userHasOtherSocketInRoom(socket.userId, roomId, socket.id)) {
+      const leaving = room.members.get(socket.userId);
       room.members.delete(socket.userId);
+      if (leaving) systemMessage(roomId, `${leaving.name} saiu da sala`);
     }
     if (room.type === 'adhoc' && room.members.size === 0) {
       removeRoom(room, 'empty');
