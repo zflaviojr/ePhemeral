@@ -171,12 +171,12 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
       <div className="chat-body-v-layout">
         <div className="chat-middle-section">
-          <aside className={`members-sidebar glass-panel ${showMembers ? 'open' : 'closed'}`}>
+          <aside className={`members-sidebar participants-strip glass-panel ${showMembers ? 'open' : 'closed'}`}>
             <div className="sidebar-scroll">
               {displayParticipants.map(p => (
-                <div 
-                  key={p.id} 
-                  className={`member-avatar ${activeSenders[p.id] ? 'pulse-glow' : ''} ${exitingIds.has(p.id) ? 'member-exit' : ''}`}
+                <div
+                  key={p.id}
+                  className={`member-avatar ${activeSenders[p.id] ? 'speaking-glow' : ''} ${exitingIds.has(p.id) ? 'member-exit' : ''}`}
                   style={{ 
                     backgroundImage: p.avatar ? `url(${p.avatar})` : 'none',
                     backgroundColor: p.avatar ? 'transparent' : 'white',
