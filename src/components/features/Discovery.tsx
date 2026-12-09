@@ -92,11 +92,23 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const requestLocation = React.useCallback(() => {
     if (!window.isSecureContext || !('geolocation' in navigator)) {
       setLocationError(window.isSecureContext ? 'Não suportada pelo navegador' : 'Use https para ativar a localização');
-      fallbackToIP();
+      void fallbackToIP();
       return;
     }
     stopWatch();
     setLocationError('Obtendo GPS...');
+
+    // Mostra a última posição precisa (recente) enquanto o GPS não responde.
+    if (!currentLocation()) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(LAST_LOC_KEY) ?? 'null');
+        if (saved && Date.now() - saved.at < LAST_LOC_MAX_AGE) {
+          setLocation({ lat: saved.lat, lng: saved.lng, accuracy: saved.accuracy, approx: false });
+        }
+      } catch {
+        // Dado inválido no storage: ignora.
+      }
+    }
 
     const hasFreshGps = () => Date.now() - lastGpsAtRef.current < FRESH_GPS_MS;
 
@@ -118,63 +130,37 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       }
     };
 
-    const startWatch = () => {
-      if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = navigator.geolocation.watchPosition(onFix, onError, {
-        enableHighAccuracy: true,
-        timeout: 30000,
-        maximumAge: 15000,
-      });
-    };
-
-    function onError(err: GeolocationPositionError) {
+    const onError = (err: GeolocationPositionError) => {
       console.error('Localização falhou:', err.code, err.message);
       if (err.code === 1) {
         // Permissão negada: para de observar e usa IP como aproximação.
         stopWatch();
         setLocationError('Permissão negada. Libere a localização nas configurações do navegador e toque em ↺');
-        fallbackToIP();
+        void fallbackToIP();
         return;
       }
-      setLocationError(
-        err.code === 3 ? 'O aparelho demorou para achar a localização. Toque em ↺' : 'Localização indisponível. Confira se a localização do aparelho está ligada. Toque em ↺'
-      );
+      // Sem sinal ou tempo esgotado: continua observando e usa IP se o GPS não responder a tempo.
+      setLocationError(err.code === 3 ? 'GPS sem resposta' : 'GPS indisponível');
       if (!ipTimerRef.current && !hasFreshGps()) {
         ipTimerRef.current = setTimeout(() => { ipTimerRef.current = null; void fallbackToIP(); }, IP_DELAY_MS);
       }
-    }
+    };
 
-    // Pedido feito no clique do usuário (iPhone e PC bloqueiam o pedido ao abrir a página).
-    // Primeira leitura com getCurrentPosition, depois watchPosition refina a precisão.
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { onFix(pos); startWatch(); },
-      (err) => { onError(err); if (err.code !== 1) startWatch(); },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    watchIdRef.current = navigator.geolocation.watchPosition(onFix, onError, {
+      enableHighAccuracy: true,
+      timeout: 30000,
+      maximumAge: 15000,
+    });
     if (!hasFreshGps()) {
       ipTimerRef.current = setTimeout(() => { ipTimerRef.current = null; void fallbackToIP(); }, IP_DELAY_MS);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setLocation, stopWatch]);
 
-  // Ao abrir: só mostra a última posição salva. O pedido de GPS é feito pelo usuário, no botão.
   useEffect(() => {
-    if (!currentLocation()) {
-      try {
-        const saved = JSON.parse(localStorage.getItem(LAST_LOC_KEY) ?? 'null');
-        if (saved && Date.now() - saved.at < LAST_LOC_MAX_AGE) {
-          lastGpsAtRef.current = saved.at;
-          setLocation({ lat: saved.lat, lng: saved.lng, accuracy: saved.accuracy, approx: false });
-        } else {
-          setLocationError('Toque para ativar a localização');
-        }
-      } catch {
-        setLocationError('Toque para ativar a localização');
-      }
-    }
+    requestLocation();
     return () => stopWatch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stopWatch]);
+  }, [requestLocation, stopWatch]);
 
   useEffect(() => {
     const interval = setInterval(pruneRecentInteractions, 60000);
