@@ -18,6 +18,9 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(true);
   
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Ref próprio de cada instância: a DM pode estar montada duas vezes (cópia oculta em App/ChatRoom
+  // e a visível em Discovery), e getElementById('direct-file') pegava a oculta.
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const messages = activeDirectChat ? (directMessages[activeDirectChat.id] || []) : [];
 
@@ -163,8 +166,8 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
         )}
 
         <footer className="chat-footer-full glass-panel">
-          <input type="file" id="direct-file" hidden accept="image/*" onChange={handleFileChange} />
-          <button className="footer-action" onClick={() => document.getElementById('direct-file')?.click()}>
+          <input ref={fileInputRef} type="file" hidden accept="image/*" onChange={handleFileChange} />
+          <button className="footer-action" onClick={() => fileInputRef.current?.click()}>
             <ImageIcon size={24} />
           </button>
           <input 

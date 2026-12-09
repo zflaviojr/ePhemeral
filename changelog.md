@@ -2,6 +2,9 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Foto que não aparece em mensagem privada
+- **Mensagem privada (`DirectChat.tsx`)**: a DM fica montada duas vezes (cópia oculta em `ChatRoom` e cópia visível em `Discovery`). O botão de foto abria o input pelo `id`, e o navegador pegava o da cópia oculta, então a foto escolhida não aparecia na tela. Agora cada instância usa o próprio ref do input.
+
 ## [2026-12-09] - Blip ao receber mensagem privada
 - **Som (`src/utils/notifySound.ts`, `useEphemeralStore.ts`)**: ao chegar uma mensagem privada de outra pessoa, toca um blip curto e baixo, gerado com Web Audio (sem arquivo de som). Não toca para mensagens próprias nem para mensagens já recebidas.
 - **Destravar o áudio (`notifySound.ts`)**: o áudio é liberado no primeiro toque, clique ou tecla na página, porque navegadores bloqueiam som sem gesto do usuário. O volume do blip subiu, de 0,06 para 0,2 de pico, para ficar audível em celulares.
