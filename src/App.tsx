@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from './hooks/useEphemeralStore';
@@ -14,7 +15,16 @@ type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit
 
 function App() {
   const { t } = useTranslation();
-  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore();
+  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore(useShallow(s => ({
+    user: s.user,
+    activeRoom: s.activeRoom,
+    pruneMessages: s.pruneMessages,
+    initSocket: s.initSocket,
+    pruneRecentInteractions: s.pruneRecentInteractions,
+    activeDirectChat: s.activeDirectChat,
+    verifyingRoomId: s.verifyingRoomId,
+    setVerifyingRoomId: s.setVerifyingRoomId,
+  })));
   const [currentView, setCurrentView] = useState<View>('auth');
 
   useEffect(() => {

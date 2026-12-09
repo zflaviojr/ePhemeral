@@ -237,7 +237,19 @@ export const useEphemeralStore = create<EphemeralState>()(
       setLocation: (location) => set({ location }),
       
       setActiveRoom: (room) => {
-        const { socket, user } = get();
+        const { socket, user, activeRoom: previous } = get();
+
+        // Mesma sala (ex.: saiu pelo botão inferior e voltou clicando na sala):
+        // o socket continua dentro dela, então mantém o histórico e não reentra.
+        if (room && previous && previous.id === room.id) {
+          set({ activeRoom: { ...previous, ...room, participants: previous.participants } });
+          return;
+        }
+
+        // Trocou de sala: sai da anterior para não receber as mensagens dela.
+        if (socket && user && previous && previous.id !== room?.id) {
+          socket.emit('leave-room', { roomId: previous.id, userId: user.id });
+        }
         if (socket && room && user) {
           socket.emit('join-room', { roomId: room.id, user });
         }
@@ -304,15 +316,22 @@ export const useEphemeralStore = create<EphemeralState>()(
       pruneMessages: () => {
         const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
         set((state) => {
-          const newDirectMessages = { ...state.directMessages };
-          Object.keys(newDirectMessages).forEach(key => {
-            newDirectMessages[key] = newDirectMessages[key].filter(m => m.timestamp > tenMinutesAgo);
-            if (newDirectMessages[key].length === 0) delete newDirectMessages[key];
-          });
+          // Retorna o mesmo estado quando nada expirou: evita re-render a cada 5 s.
+          let dmChanged = false;
+          const newDirectMessages: Record<string, DirectMessage[]> = {};
+          for (const [key, list] of Object.entries(state.directMessages)) {
+            const kept = list.filter(m => m.timestamp > tenMinutesAgo);
+            if (kept.length !== list.length || kept.length === 0) dmChanged = true;
+            if (kept.length > 0) newDirectMessages[key] = kept;
+          }
 
+          const keptMessages = state.messages.filter((m) => m.timestamp > tenMinutesAgo);
+          const msgsChanged = keptMessages.length !== state.messages.length;
+
+          if (!dmChanged && !msgsChanged) return state;
           return {
-            messages: state.messages.filter((m) => m.timestamp > tenMinutesAgo),
-            directMessages: newDirectMessages
+            messages: msgsChanged ? keptMessages : state.messages,
+            directMessages: dmChanged ? newDirectMessages : state.directMessages
           };
         });
       },
@@ -352,9 +371,10 @@ export const useEphemeralStore = create<EphemeralState>()(
 
       pruneRecentInteractions: () => {
         const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
-        set((state) => ({
-          recentInteractions: state.recentInteractions.filter(ri => ri.timestamp > tenMinutesAgo)
-        }));
+        set((state) => {
+          const kept = state.recentInteractions.filter(ri => ri.timestamp > tenMinutesAgo);
+          return kept.length === state.recentInteractions.length ? state : { recentInteractions: kept };
+        });
       },
 
       joinRoom: (roomId, user) => {

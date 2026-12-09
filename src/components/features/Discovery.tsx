@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore, getUserColor } from '../../hooks/useEphemeralStore';
@@ -12,7 +13,19 @@ interface DiscoveryProps {
 
 export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages } = useEphemeralStore();
+  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages } = useEphemeralStore(useShallow(s => ({
+    rooms: s.rooms,
+    setActiveRoom: s.setActiveRoom,
+    addRoom: s.addRoom,
+    recentInteractions: s.recentInteractions,
+    pruneRecentInteractions: s.pruneRecentInteractions,
+    setLocation: s.setLocation,
+    location: s.location,
+    user: s.user,
+    activeDirectChat: s.activeDirectChat,
+    setActiveDirectChat: s.setActiveDirectChat,
+    unreadDirectMessages: s.unreadDirectMessages,
+  })));
   const [showCreateModal, setShowCreateModal] = React.useState(false);
   const [createType, setCreateType] = React.useState<'fixed' | 'adhoc'>('adhoc');
   const [newRoomName, setNewRoomName] = React.useState('');

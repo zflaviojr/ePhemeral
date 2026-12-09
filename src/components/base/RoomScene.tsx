@@ -188,7 +188,7 @@ interface RoomSceneProps {
   bare?: boolean;
 }
 
-export const RoomScene: React.FC<RoomSceneProps> = ({ name, ephemeral = false, size = 64, bare = false }) => {
+export const RoomScene = React.memo<RoomSceneProps>(({ name, ephemeral = false, size = 64, bare = false }) => {
   const kind = sceneKindFromName(name);
   if (bare) {
     return (
@@ -215,4 +215,4 @@ export const RoomScene: React.FC<RoomSceneProps> = ({ name, ephemeral = false, s
       `}</style>
     </div>
   );
-};
+});

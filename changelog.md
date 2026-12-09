@@ -2,6 +2,17 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Versão estável v1.2.0 e otimização de lentidões
+- **Versão estável (`v1.2.0`)**: tag criada sobre o estado da `feature/design-proposta` (novo design de salas em cenas, cabeçalho e chats, curtidas) com o build passando.
+- **Build (`ChatRoom.tsx`, `ProfilePreview.tsx`, `RoomVerification.tsx`)**: removidas variáveis e imports não usados que impediam `npm run build`.
+- **Performance (`useEphemeralStore.ts`)**:
+  - `pruneMessages` e `pruneRecentInteractions` (rodam a cada 5 s) devolvem o mesmo estado quando nada expirou. Antes, criavam novos arrays e re-renderizavam o app inteiro a cada ciclo.
+  - `setActiveRoom` não reentra na mesma sala: ao voltar clicando na sala (depois de sair pelo botão inferior), mantém o histórico em vez de limpar e pedir tudo de novo ao servidor.
+  - Ao trocar de sala, envia `leave-room` da anterior, para que as mensagens dela não apareçam na sala nova.
+- **Renderização (`ChatRoom.tsx`, `Discovery.tsx`, `App.tsx`)**: seletores com `useShallow`, assinando só os campos usados. A sala fica montada oculta e antes re-renderizava a cada atualização da store.
+- **Entrada na sala (`ChatRoom.tsx`)**: removido o `join-room` duplicado, que fazia o servidor reenviar todo o histórico (com mídia em base64) uma segunda vez.
+- **Descoberta (`RoomScene.tsx`)**: cena das salas memoizada (`React.memo`), para não recalcular os SVGs a cada atualização da lista.
+
 ## [2026-12-08] - Curtir mensagens com coração roxo
 - **Salas (`server.cjs`, `useEphemeralStore.ts`)**: eventos `toggle-message-like` e `message-liked`. O servidor guarda a lista de quem curtiu cada mensagem e envia a lista atualizada à sala.
 - **Mensagens privadas (`server.cjs`)**: evento `toggle-direct-like` repassado a remetente e destinatário (`direct-message-liked`). DMs não são persistidas, então as curtidas também não são.

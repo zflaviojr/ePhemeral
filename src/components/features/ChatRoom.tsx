@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useShallow } from 'zustand/react/shallow';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X } from 'lucide-react';
 import { Button, Card } from '../base/Base';
@@ -13,7 +14,19 @@ interface ChatRoomProps {
 
 export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { activeRoom, messages, addMessage, user, setActiveRoom, joinRoom, leaveRoom, socket, toggleMessageLike } = useEphemeralStore();
+  // Assina só os campos usados aqui: sem isso, a sala (montada mesmo oculta)
+  // re-renderiza a cada atualização de descoberta, contatos ou limpeza de mensagens.
+  const { activeRoom, messages, addMessage, user, setActiveRoom, leaveRoom, toggleMessageLike, activeDirectChat, setActiveDirectChat } = useEphemeralStore(useShallow(s => ({
+    activeRoom: s.activeRoom,
+    messages: s.messages,
+    addMessage: s.addMessage,
+    user: s.user,
+    setActiveRoom: s.setActiveRoom,
+    leaveRoom: s.leaveRoom,
+    toggleMessageLike: s.toggleMessageLike,
+    activeDirectChat: s.activeDirectChat,
+    setActiveDirectChat: s.setActiveDirectChat,
+  })));
   const [inputText, setInputText] = useState('');
   const [showMembers, setShowMembers] = useState(true);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
@@ -27,18 +40,9 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const [exitingIds, setExitingIds] = useState<Set<string>>(new Set());
   const [previewUser, setPreviewUser] = useState<any | null>(null);
 
-  const { activeDirectChat, setActiveDirectChat } = useEphemeralStore();
-
   const scrollRef = useRef<HTMLDivElement>(null);
-  const hasAnnounced = useRef(false);
-
-  useEffect(() => {
-    if (socket && user && activeRoom && !hasAnnounced.current) {
-      // A mensagem "entrou na sala" é gerada pelo servidor (senderId "system").
-      joinRoom(activeRoom.id, user);
-      hasAnnounced.current = true;
-    }
-  }, [socket?.id, activeRoom?.id, user?.id]);
+  // A entrada na sala é feita por setActiveRoom (store). Não reentrar aqui:
+  // cada join extra fazia o servidor reenviar todo o histórico.
 
   useEffect(() => {
     if (!activeRoom) return;
