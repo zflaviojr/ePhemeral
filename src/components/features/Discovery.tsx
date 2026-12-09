@@ -238,12 +238,22 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
             <h1>ePhemeral</h1>
             <div className="pv-location">
               <MapPin size={13} />
-              {locationError && !locationError.includes('Obtendo') ? (
+              {location ? (
+                <span
+                  onClick={locationError ? requestLocation : undefined}
+                  className={locationError ? 'clickable' : undefined}
+                  title={locationError ?? undefined}
+                >
+                  {`${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`}
+                  {location.approx ? ' (aprox., IP)' : location.accuracy ? ` ±${Math.round(location.accuracy)} m` : ''}
+                  {locationError ? ' ↺' : ''}
+                </span>
+              ) : locationError && !locationError.includes('Obtendo') ? (
                 <span onClick={requestLocation} className="clickable" title="Tentar novamente">
                   {locationError.replace('GPS: ', '')} ↺
                 </span>
               ) : (
-                <span>{location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}${location.approx ? ' (aprox., IP)' : location.accuracy ? ` ±${Math.round(location.accuracy)} m` : ''}` : (locationError ?? 'Sincronizando...')}</span>
+                <span>{locationError ?? 'Sincronizando...'}</span>
               )}
             </div>
           </div>
