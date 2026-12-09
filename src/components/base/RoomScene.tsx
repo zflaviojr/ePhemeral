@@ -8,7 +8,7 @@ export type SceneKind =
   | 'restaurant' | 'cinema' | 'shop' | 'bank' | 'church' | 'university' | 'school'
   | 'library' | 'bookstore' | 'music' | 'gym' | 'club' | 'pool' | 'court' | 'field'
   | 'park' | 'office' | 'house' | 'train' | 'car' | 'bus' | 'parking' | 'boat' | 'plane'
-  | 'zoo' | 'party' | 'group' | 'building';
+  | 'zoo' | 'airport' | 'party' | 'group' | 'building';
 
 // Ordem importa: termos mais específicos vêm antes dos genéricos.
 const KEYWORDS: [SceneKind, string[]][] = [
@@ -50,7 +50,8 @@ const KEYWORDS: [SceneKind, string[]][] = [
   ['bus', ['ônibus', 'onibus', 'ponto']],
   ['parking', ['estacionamento', 'garagem']],
   ['boat', ['barco', 'porto', 'marina', 'praia']],
-  ['plane', ['avião', 'aviao', 'aeroporto']],
+  ['airport', ['aeroporto', 'aeroportos', 'airport']],
+  ['plane', ['avião', 'aviao', 'aviões', 'avioes', 'avião de passageiros']],
   ['zoo', ['zoológico', 'zoologico', 'zoo']],
   ['party', ['festa', 'show', 'balada', 'party']],
   ['group', ['grupo', 'turma', 'galera', 'encontro']],
@@ -174,9 +175,25 @@ const scenes: Record<SceneKind, React.ReactNode> = {
     <path className="rs-bob" d="M8 52 q6 -4 12 0 t12 0 t12 0 t12 0" fill="none" stroke="#b89be5" strokeWidth="2" />
   </>),
   plane: (<>
-    <path className="rs-fly" d="M10 30 L54 24 L50 30 L54 36 L10 30z" fill="#7c5cbf" />
-    <path d="M28 30 L38 30 L30 42 L24 40z" fill="#9b7dd4" />
-    <path className="rs-smoke" d="M10 32 q-4 2 -8 0" fill="none" stroke="#b89be5" strokeWidth="1.5" />
+    <g className="rs-fly">
+      <path d="M8 22 L14 22 L20 32 L8 32Z" fill="#9b7dd4" />
+      <path d="M26 32 L36 32 L30 16 L24 16Z" fill="#9b7dd4" />
+      <path d="M26 36 L36 36 L32 42 L24 42Z" fill="#c4b0e8" />
+      <rect x="6" y="30" width="50" height="8" rx="4" fill="#7c5cbf" />
+      <path d="M52 30 Q58 32 52 38Z" fill="#7c5cbf" />
+      {[14, 20, 26, 32, 38, 44].map(x => <circle key={x} cx={x} cy="34" r="1.3" fill="#ffeaa7" className="rs-glow" />)}
+    </g>
+    <path className="rs-smoke" d="M4 34 q-3 1 -6 0" fill="none" stroke="#b89be5" strokeWidth="1.5" />
+  </>),
+  airport: (<>
+    <rect x="28" y="26" width="8" height="24" fill="#9b7dd4" />
+    <rect x="21" y="18" width="22" height="9" rx="2" fill="#7c5cbf" />
+    <rect x="25" y="20" width="14" height="4" fill="#ffeaa7" className="rs-glow" />
+    <line x1="32" y1="18" x2="32" y2="8" stroke="#7c5cbf" strokeWidth="1.5" />
+    <circle className="rs-glow" cx="32" cy="8" r="2" fill="#ff6b4a" />
+    <path className="rs-smoke" d="M18 12 q-4 -4 0 -8" fill="none" stroke="#b89be5" strokeWidth="1.2" />
+    <path className="rs-smoke d2" d="M46 12 q4 -4 0 -8" fill="none" stroke="#b89be5" strokeWidth="1.2" />
+    <rect x="14" y="50" width="36" height="3" rx="1" fill="#6b4aa0" />
   </>),
   party: (<>
     <circle cx="32" cy="18" r="6" fill="#c4b0e8" stroke="#9b7dd4" strokeWidth="1" className="rs-glow" />
