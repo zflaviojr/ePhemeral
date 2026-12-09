@@ -10,6 +10,9 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Barra de contatos (`ChatRoom.tsx`)**: ao entrar em outra sala, a barra mostrava os participantes da sala anterior (com animação de saída) antes de exibir os da sala nova. Agora a troca de sala zera a barra e cancela timers pendentes da sala anterior.
 - **Sala que some ao voltar para a tela principal (`useEphemeralStore.ts`)**: trocar de sala emitia `leave-room` da sala anterior. Com o usuário sozinho, a sala efêmera era removida. Agora trocar de sala não sai da anterior: só voltar para a tela principal ou trocar de sala não remove ninguém, e a sala só some quando o último participante sai de verdade.
 - **Mensagens de outra sala (`server.cjs`, `useEphemeralStore.ts`)**: o servidor envia `roomId` em `new-message`, e o cliente ignora mensagens de sala que não é a ativa. Assim, o socket que continua na sala anterior não mistura mensagens entre salas.
+## [2026-12-09] - Ajustes de Petiscaria, Estacionamento e Shopping
+- **Cenas das salas (`RoomScene.tsx`)**: nova cena para Petiscaria (espetos e petiscos). Estacionamento ganhou vaga com carro, no lugar do P genérico. Shopping virou prédio horizontal de dois andares, e Loja ficou com as sacolas de compra. McDonald's, Burger King e KFC usam o ícone de Lanchonete, e Starbucks usa o de Cafeteria.
+
 ## [2026-12-09] - Ícones de marcas e novos tipos de lugar
 - **Cenas das salas (`RoomScene.tsx`)**: ícones próprios para McDonald's, Starbucks, Burger King, Pizza Hut e KFC, em versão estilizada (não são logos oficiais). Novos: Pizzaria, Sorveteria, Posto de Combustível, Conveniência, Rodoviária, Curso, Cruzeiro (navio), Lanchonete (hambúrguer) e Calçados (tênis).
 - **Correções**: Restaurante ganhou cúpula e talheres, diferente da Lanchonete. Roupas agora é camiseta, separada de Calçados.

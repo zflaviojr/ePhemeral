@@ -3,7 +3,7 @@ import React from 'react';
 // Cena ilustrada em miniatura para cada sala. O tipo visual é inferido do nome
 // da sala (não altera dados nem regras de negócio).
 export type SceneKind =
-  | 'busstation' | 'gas'
+  | 'petisco' | 'mall' | 'busstation' | 'gas'
   | 'conv' | 'icecream' | 'pizzeria' | 'snack' | 'cruise' | 'course' | 'shoe'
   | 'barber' | 'aesthetic' | 'salon' | 'clinic' | 'pet' | 'pharmacy' | 'supermarket'
   | 'clothes' | 'foodpark' | 'fair' | 'waterpark' | 'dance' | 'theater' | 'cafe' | 'bar'
@@ -14,6 +14,7 @@ export type SceneKind =
 
 // Ordem importa: termos mais específicos vêm antes dos genéricos.
 const KEYWORDS: [SceneKind, string[]][] = [
+  ['petisco', ['petiscaria', 'petiscos', 'petisco', 'espetinho', 'espetaria', 'espetos', 'espeto']],
   ['busstation', ['rodoviária', 'rodoviaria']],
   ['gas', ['posto de combustível', 'posto de combustivel', 'posto de gasolina', 'posto', 'combustível', 'combustivel', 'gasolina']],
   ['conv', ['conveniência', 'conveniencia']],
@@ -40,7 +41,8 @@ const KEYWORDS: [SceneKind, string[]][] = [
   ['bar', ['bar', 'barzinho', 'pub', 'boteco', 'cerveja']],
   ['restaurant', ['restaurante', 'restaurant', 'comida']],
   ['cinema', ['cinema', 'filme']],
-  ['shop', ['shopping', 'loja', 'mall']],
+  ['mall', ['shopping', 'shopping center', 'mall']],
+  ['shop', ['loja', 'lojas']],
   ['bank', ['banco', 'bank', 'caixa']],
   ['church', ['igreja', 'templo', 'capela', 'church']],
   ['university', ['universidade', 'faculdade', 'campus']],
@@ -59,7 +61,7 @@ const KEYWORDS: [SceneKind, string[]][] = [
   ['train', ['trem', 'trens', 'metrô', 'metro', 'estação', 'estacao', 'ferrovia', 'trilho']],
   ['car', ['carro', 'carros', 'automóvel', 'automovel', 'táxi', 'taxi', 'uber']],
   ['bus', ['ônibus', 'onibus', 'ponto']],
-  ['parking', ['estacionamento', 'garagem']],
+  ['parking', ['estacionamento', 'garagem', 'parking']],
   ['boat', ['barco', 'porto', 'marina', 'praia']],
   ['airport', ['aeroporto', 'aeroportos', 'airport']],
   ['plane', ['avião', 'aviao', 'aviões', 'avioes', 'avião de passageiros']],
@@ -295,6 +297,32 @@ const scenes: Record<SceneKind, React.ReactNode> = {
     <g className="rs-bounce d2"><circle cx="42" cy="30" r="4" fill="#fff" /><rect x="38" y="35" width="8" height="12" rx="3" fill="#fff" /></g>
     <g className="rs-bounce d3"><circle cx="32" cy="24" r="5" fill="#ffeaa7" /><rect x="27" y="31" width="10" height="16" rx="4" fill="#ffeaa7" /></g>
   </>),
+  mall: (<>
+    <rect x="16" y="16" width="32" height="6" rx="2" fill="#c4b0e8" />
+    <rect x="3" y="26" width="58" height="22" rx="3" fill="#9b7dd4" />
+    <rect x="3" y="26" width="58" height="5" rx="2" fill="#7c5cbf" />
+    <rect x="8" y="34" width="6" height="6" fill="#ffeaa7" className="rs-glow" />
+    <rect x="18" y="34" width="6" height="6" fill="#c4b0e8" />
+    <rect x="28" y="34" width="8" height="6" fill="#ffeaa7" className="rs-glow d2" />
+    <rect x="40" y="34" width="6" height="6" fill="#c4b0e8" />
+    <rect x="50" y="34" width="6" height="6" fill="#ffeaa7" className="rs-glow" />
+    <rect x="8" y="42" width="12" height="6" fill="#c4b0e8" />
+    <rect x="25" y="40" width="14" height="12" fill="#6b4aa0" />
+    <rect x="44" y="42" width="12" height="6" fill="#c4b0e8" />
+    <rect x="1" y="50" width="62" height="3" rx="1.5" fill="#6b4aa0" />
+  </>),
+  petisco: (<>
+    <path d="M14 42 H50 Q48 53 32 53 Q16 53 14 42Z" fill="#fff" stroke="#7c5cbf" strokeWidth="2" />
+    <line x1="24" y1="46" x2="20" y2="8" stroke="#7c5cbf" strokeWidth="2.5" strokeLinecap="round" />
+    <line x1="40" y1="46" x2="44" y2="8" stroke="#7c5cbf" strokeWidth="2.5" strokeLinecap="round" />
+    <circle className="rs-glow" cx="22" cy="18" r="4" fill="#ff6b4a" />
+    <circle className="rs-glow d2" cx="21" cy="28" r="4" fill="#ffb84d" />
+    <circle className="rs-glow" cx="23" cy="38" r="4" fill="#ff6b4a" />
+    <circle className="rs-glow d2" cx="42" cy="18" r="4" fill="#ffb84d" />
+    <circle className="rs-glow" cx="43" cy="28" r="4" fill="#ff6b4a" />
+    <path className="rs-smoke" d="M30 12 q-2 -3 0 -6" fill="none" stroke="#b89be5" strokeWidth="1.2" />
+    <path className="rs-smoke d2" d="M34 12 q-2 -3 0 -6" fill="none" stroke="#b89be5" strokeWidth="1.2" />
+  </>),
   university: (<>
     <path className="rs-sway" d="M32 16 L56 26 L32 36 L8 26Z" fill="#7c5cbf" />
     <path d="M18 31 V41 Q32 49 46 41 V31 L32 37Z" fill="#9b7dd4" />
@@ -463,8 +491,15 @@ const scenes: Record<SceneKind, React.ReactNode> = {
     <circle className="rs-bounce" cx="44" cy="40" r="3" fill="#fff" />
   </>),
   parking: (<>
-    <rect x="14" y="14" width="36" height="36" rx="8" fill="#7c5cbf" />
-    <path d="M26 46 V22 H34 A6 6 0 0 1 34 34 H26" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="6" y="10" width="52" height="44" rx="5" fill="#9b7dd4" />
+    <path d="M14 14 V50 M24 14 V50 M40 14 V50 M50 14 V50" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
+    <rect x="22" y="22" width="20" height="26" rx="6" fill="#7c5cbf" />
+    <path d="M26 22 L28 16 H36 L38 22Z" fill="#c4b0e8" />
+    <rect x="28" y="17" width="8" height="3" rx="1" fill="#ffeaa7" className="rs-glow" />
+    <circle className="rs-glow" cx="26" cy="46" r="1.5" fill="#ffeaa7" />
+    <circle className="rs-glow d2" cx="38" cy="46" r="1.5" fill="#ffeaa7" />
+    <circle cx="14" cy="16" r="5" fill="#7c5cbf" />
+    <text x="14" y="19" textAnchor="middle" fontSize="8" fontWeight="800" fill="#fff" fontFamily="Arial, sans-serif">P</text>
   </>),
   zoo: (<>
     <circle cx="18" cy="16" r="4.5" fill="#7c5cbf" />
