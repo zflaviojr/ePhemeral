@@ -345,13 +345,13 @@ body {
 
 /* Sala e chat privado: fundo e tipografia do novo design */
 .chat-container.ph-theme { background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
-.chat-container.ph-theme .chat-header { background: var(--pv-header); border: none; border-radius: 0; padding: 30px 14px 0; backdrop-filter: none; box-shadow: none; }
+.chat-container.ph-theme .chat-header { background: var(--pv-header); border: none; border-radius: 0; padding: 44px 16px 6px; backdrop-filter: none; box-shadow: none; }
 .chat-container.ph-theme .room-info-header h2 { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 22px; }
 .chat-container.ph-theme .room-type-tag { background: rgba(255,255,255,0.25); font-family: 'Quicksand', sans-serif; font-size: 10px; }
 .chat-container.ph-theme .creator-header-tag { font-style: normal; font-size: 12px; }
 .chat-container.ph-theme .direct-header-avatar { width: 40px; height: 40px; }
 .chat-container.ph-theme .chat-middle-section { position: relative; }
-.chat-container.ph-theme .members-sidebar.participants-strip { background: var(--pv-header); border: none; border-radius: 0; padding: 0 14px 16px; margin: 0; backdrop-filter: none; flex-shrink: 0; z-index: 1; position: relative; overflow: visible; }
+.chat-container.ph-theme .members-sidebar.participants-strip { background: var(--pv-header); border: none; border-radius: 0; padding: 4px 14px 26px; margin: 0; backdrop-filter: none; flex-shrink: 0; z-index: 1; position: relative; overflow: visible; }
 .chat-container.ph-theme .members-sidebar.participants-strip::after { content: ''; position: absolute; left: -10%; right: -10%; bottom: -20px; height: 40px; background: var(--pv-bg); border-radius: 50% 50% 0 0; pointer-events: none; }
 .chat-container.ph-theme .members-sidebar.participants-strip .sidebar-scroll { overflow: visible; }
 .chat-container.ph-theme .members-sidebar.participants-strip.closed { padding: 0; height: 0; }
