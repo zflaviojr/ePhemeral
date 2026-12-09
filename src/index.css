@@ -345,13 +345,14 @@ body {
 
 /* Sala e chat privado: fundo e tipografia do novo design */
 .chat-container.ph-theme { background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
-.chat-container.ph-theme .chat-header { background: var(--pv-header); border: none; border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; padding: 44px 16px 14px; backdrop-filter: none; box-shadow: none; }
-.chat-container.ph-theme .room-info-header h2 { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; }
+.chat-container.ph-theme .chat-header { background: var(--pv-header); border: none; border-radius: 0; padding: 44px 16px 6px; backdrop-filter: none; box-shadow: none; }
+.chat-container.ph-theme .room-info-header h2 { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 22px; }
 .chat-container.ph-theme .room-type-tag { background: rgba(255,255,255,0.25); font-family: 'Quicksand', sans-serif; font-size: 10px; }
 .chat-container.ph-theme .creator-header-tag { font-style: normal; font-size: 12px; }
 .chat-container.ph-theme .direct-header-avatar { width: 40px; height: 40px; }
-.chat-container.ph-theme .chat-header-scene { width: 40px; height: 40px; border-radius: 14px; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.chat-container.ph-theme .members-sidebar.participants-strip { background: transparent; border: none; padding: 10px 14px 6px; }
+.chat-container.ph-theme .chat-middle-section { position: relative; }
+.chat-container.ph-theme .members-sidebar.participants-strip { background: var(--pv-header); border: none; border-radius: 0 0 28px 28px; padding: 4px 14px 22px; margin: 0; backdrop-filter: none; flex-shrink: 0; z-index: 1; }
+.chat-container.ph-theme .members-sidebar.participants-strip.closed { padding: 0; height: 0; }
 .chat-container.ph-theme .member-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
 .chat-container.ph-theme .member-name { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.85); max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 .chat-container.ph-theme .member-avatar { border: 2px solid rgba(255,255,255,0.6); color: var(--pv-accent); }

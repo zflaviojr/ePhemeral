@@ -5,7 +5,6 @@ import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X } from 'lucide-reac
 import { Button, Card } from '../base/Base';
 import { ProfilePreview } from './ProfilePreview';
 import { DirectChat } from './DirectChat';
-import { RoomScene } from '../base/RoomScene';
 
 interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
@@ -162,10 +161,9 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
           <h2>{activeRoom.name}</h2>
           <div className="room-meta">
             <span className="room-type-tag">{activeRoom.type === 'fixed' ? 'Premium' : 'Efêmera'}</span>
-            <span className="creator-header-tag">by {activeRoom.createdBy || 'Sistema'}</span>
+            <span className="creator-header-tag">by {activeRoom.createdBy || 'Sistema'} · {displayParticipants.length} {displayParticipants.length === 1 ? 'pessoa' : 'pessoas'}</span>
           </div>
         </div>
-        <div className="chat-header-scene"><RoomScene name={activeRoom.name} size={26} bare /></div>
         <button className="header-btn" onClick={() => setShowMembers(!showMembers)}>
           <Users size={22} />
         </button>
