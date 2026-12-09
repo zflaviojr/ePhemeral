@@ -83,7 +83,7 @@ function App() {
       </main>
 
       {/* Aba esquerda: abre a tela principal sem sair da sala */}
-      {user && activeRoom && currentView === 'chat' && (
+      {user && activeRoom && currentView === 'chat' && !activeDirectChat && (
         <SideTab
           side="left"
           variant="white"
