@@ -5,6 +5,7 @@ import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X } from 'lucide-reac
 import { Button, Card } from '../base/Base';
 import { ProfilePreview } from './ProfilePreview';
 import { DirectChat } from './DirectChat';
+import { LikeButton } from './LikeButton';
 
 interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
@@ -12,7 +13,7 @@ interface ChatRoomProps {
 
 export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { activeRoom, messages, addMessage, user, setActiveRoom, joinRoom, leaveRoom, socket } = useEphemeralStore();
+  const { activeRoom, messages, addMessage, user, setActiveRoom, joinRoom, leaveRoom, socket, toggleMessageLike } = useEphemeralStore();
   const [inputText, setInputText] = useState('');
   const [showMembers, setShowMembers] = useState(true);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -246,6 +247,13 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                       )}
                       {msg.text && <div className="msg-text">{msg.text}</div>}
                       <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                    </div>
+                    <div className="msg-like-row">
+                      <LikeButton
+                        liked={!!user && !!msg.likes?.includes(user.id)}
+                        count={msg.likes?.length ?? 0}
+                        onToggle={() => toggleMessageLike(msg.id)}
+                      />
                     </div>
                   </div>
                 </div>

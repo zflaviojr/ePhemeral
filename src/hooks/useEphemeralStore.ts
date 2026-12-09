@@ -25,6 +25,7 @@ interface Message {
   type: 'text' | 'media';
   mediaUrl?: string;
   senderAvatar?: string;
+  likes?: string[];
 }
 
 interface Room {
@@ -78,6 +79,8 @@ interface EphemeralState {
   addRoom: (room: Omit<Room, 'participants'>) => void;
   addMessage: (msg: Omit<Message, 'timestamp'>) => void;
   addDirectMessage: (msg: Omit<DirectMessage, 'timestamp'>) => void;
+  toggleMessageLike: (messageId: string) => void;
+  toggleDirectLike: (messageId: string, otherUserId: string) => void;
   pruneMessages: () => void;
   setRooms: (rooms: Room[]) => void;
   addContact: (user: User) => void;
@@ -203,6 +206,25 @@ export const useEphemeralStore = create<EphemeralState>()(
           });
         });
         socket.on('room-history', (history) => set({ messages: history }));
+        socket.on('message-liked', ({ roomId, messageId, likes }) => {
+          set(state => {
+            if (state.activeRoom?.id !== roomId) return state;
+            return { messages: state.messages.map(m => (m.id === messageId ? { ...m, likes } : m)) };
+          });
+        });
+        socket.on('direct-message-liked', ({ messageId, userId, liked }) => {
+          set(state => {
+            const next: Record<string, DirectMessage[]> = {};
+            for (const [chatId, list] of Object.entries(state.directMessages)) {
+              next[chatId] = list.map(m => {
+                if (m.id !== messageId) return m;
+                const current = (m.likes || []).filter(id => id !== userId);
+                return { ...m, likes: liked ? [...current, userId] : current };
+              });
+            }
+            return { directMessages: next };
+          });
+        });
 
         set({ socket });
       },
@@ -259,6 +281,23 @@ export const useEphemeralStore = create<EphemeralState>()(
 
         if (socket) {
           socket.emit('send-direct-message', fullMsg);
+        }
+      },
+
+      toggleMessageLike: (messageId) => {
+        const { socket, activeRoom } = get();
+        if (socket && activeRoom) {
+          socket.emit('toggle-message-like', { roomId: activeRoom.id, messageId });
+        }
+      },
+
+      toggleDirectLike: (messageId, otherUserId) => {
+        const { socket, user, directMessages } = get();
+        if (!user) return;
+        const msg = (directMessages[otherUserId] || []).find(m => m.id === messageId);
+        const liked = !(msg?.likes || []).includes(user.id);
+        if (socket) {
+          socket.emit('toggle-direct-like', { messageId, otherUserId, liked });
         }
       },
 

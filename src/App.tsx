@@ -94,7 +94,7 @@ function App() {
       )}
 
       {/* Aba direita: volta para a sala de onde partiu */}
-      {user && activeRoom && currentView !== 'chat' && (
+      {user && activeRoom && currentView !== 'chat' && !activeDirectChat && (
         <SideTab
           side="right"
           variant="room"
