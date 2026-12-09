@@ -2,6 +2,10 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Mais ícones de salas por tipo de lugar
+- **Cenas das salas (`RoomScene.tsx`)**: 25 novas ilustrações: Barbearia, Clínica de Estética, Salão de Beleza, Clínica / Centro Médico, Petshop, Farmácia, Supermercado, Loja de Roupas ou Calçados, Praça de Alimentação (Food Park), Parque de Diversões, Parque Aquático, Academia de Dança, Teatro, Universidade, Biblioteca, Livraria, Música, Academia, Piscina, Quadra de Jogos, Campo de Futebol, Trem, Carro, Estacionamento, Zoológico.
+- **Palavras-chave**: a correspondência agora usa palavra inteira (ou plural simples), então "bar" não pega mais "barbearia" nem "barco". Termos mais específicos são testados antes dos genéricos.
+
 ## [2026-12-09] - Animação ao recolher a barra de contatos
 - **Chat da sala (`index.css`)**: a barra de participantes agora anima ao recolher e expandir, em vez de sumir de uma vez. A altura, a opacidade e a escala mudam com transição suave, e os avatares entram e saem em sequência escalonada, no mesmo estilo dos ícones da tela principal. Respeita `prefers-reduced-motion`.
 

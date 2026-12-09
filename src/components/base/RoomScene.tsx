@@ -3,34 +3,70 @@ import React from 'react';
 // Cena ilustrada em miniatura para cada sala. O tipo visual é inferido do nome
 // da sala (não altera dados nem regras de negócio).
 export type SceneKind =
-  | 'cafe' | 'bar' | 'restaurant' | 'cinema' | 'shop' | 'bank' | 'church' | 'school'
-  | 'club' | 'park' | 'office' | 'house' | 'building' | 'bus' | 'boat' | 'plane'
-  | 'party' | 'group';
+  | 'barber' | 'aesthetic' | 'salon' | 'clinic' | 'pet' | 'pharmacy' | 'supermarket'
+  | 'clothes' | 'foodpark' | 'fair' | 'waterpark' | 'dance' | 'theater' | 'cafe' | 'bar'
+  | 'restaurant' | 'cinema' | 'shop' | 'bank' | 'church' | 'university' | 'school'
+  | 'library' | 'bookstore' | 'music' | 'gym' | 'club' | 'pool' | 'court' | 'field'
+  | 'park' | 'office' | 'house' | 'train' | 'car' | 'bus' | 'parking' | 'boat' | 'plane'
+  | 'zoo' | 'party' | 'group' | 'building';
 
+// Ordem importa: termos mais específicos vêm antes dos genéricos.
 const KEYWORDS: [SceneKind, string[]][] = [
+  ['barber', ['barbearia', 'barbeiro', 'barbershop']],
+  ['aesthetic', ['clínica de estética', 'clinica de estetica', 'estética', 'estetica', 'spa']],
+  ['salon', ['salão de beleza', 'salao de beleza', 'salão', 'salao', 'cabeleireiro', 'beleza']],
+  ['clinic', ['clínica', 'clinica', 'centro médico', 'centro medico', 'hospital', 'consultório', 'consultorio']],
+  ['pet', ['petshop', 'pet shop', 'pet', 'veterinária', 'veterinaria']],
+  ['pharmacy', ['farmácia', 'farmacia', 'drogaria']],
+  ['supermarket', ['supermercado', 'hipermercado', 'mercado']],
+  ['clothes', ['loja de roupas', 'roupas', 'roupa', 'calçados', 'calcados', 'calçado', 'calcado', 'sapataria', 'boutique']],
+  ['foodpark', ['praça de alimentação', 'praca de alimentacao', 'food park', 'food court', 'foodpark']],
+  ['fair', ['parque de diversões', 'parque de diversoes', 'parque de diversão', 'diversões', 'diversoes']],
+  ['waterpark', ['parque aquático', 'parque aquatico', 'aquático', 'aquatico']],
+  ['dance', ['academia de dança', 'academia de danca', 'dança', 'danca', 'balé', 'bale']],
+  ['theater', ['teatro']],
   ['cafe', ['cafe', 'café', 'starbucks', 'coffee', 'padaria']],
   ['bar', ['bar', 'barzinho', 'pub', 'boteco', 'cerveja']],
   ['restaurant', ['restaurante', 'restaurant', 'pizza', 'lanchonete', 'comida']],
-  ['cinema', ['cinema', 'filme', 'teatro']],
-  ['shop', ['shopping', 'loja', 'mall', 'mercado']],
+  ['cinema', ['cinema', 'filme']],
+  ['shop', ['shopping', 'loja', 'mall']],
   ['bank', ['banco', 'bank', 'caixa']],
   ['church', ['igreja', 'templo', 'capela', 'church']],
-  ['school', ['escola', 'colégio', 'colegio', 'faculdade', 'universidade']],
-  ['club', ['clube', 'academia', 'ginásio', 'ginasio']],
+  ['university', ['universidade', 'faculdade', 'campus']],
+  ['school', ['escola', 'colégio', 'colegio']],
+  ['library', ['biblioteca']],
+  ['bookstore', ['livraria', 'livrarias']],
+  ['music', ['música', 'musica', 'banda', 'estúdio', 'estudio']],
+  ['gym', ['academia', 'musculação', 'musculacao', 'fitness', 'crossfit']],
+  ['club', ['clube', 'ginásio', 'ginasio']],
+  ['pool', ['piscina', 'natação', 'natacao']],
+  ['court', ['quadra', 'basquete', 'vôlei', 'volei', 'jogos']],
+  ['field', ['campo de futebol', 'futebol', 'estádio', 'estadio', 'campo']],
   ['park', ['praça', 'praca', 'parque']],
   ['office', ['escritório', 'escritorio', 'empresa', 'office']],
   ['house', ['casa', 'lar', 'home']],
-  ['bus', ['ônibus', 'onibus', 'ponto', 'metrô', 'metro', 'estação', 'estacao']],
+  ['train', ['trem', 'trens', 'metrô', 'metro', 'estação', 'estacao', 'ferrovia', 'trilho']],
+  ['car', ['carro', 'carros', 'automóvel', 'automovel', 'táxi', 'taxi', 'uber']],
+  ['bus', ['ônibus', 'onibus', 'ponto']],
+  ['parking', ['estacionamento', 'garagem']],
   ['boat', ['barco', 'porto', 'marina', 'praia']],
   ['plane', ['avião', 'aviao', 'aeroporto']],
+  ['zoo', ['zoológico', 'zoologico', 'zoo']],
   ['party', ['festa', 'show', 'balada', 'party']],
   ['group', ['grupo', 'turma', 'galera', 'encontro']],
 ];
 
+// Casa a palavra inteira (ou plural simples), para que "bar" não pegue "barbearia" nem "barco".
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const WORD_RES: [SceneKind, RegExp[]][] = KEYWORDS.map(([kind, words]) => [
+  kind,
+  words.map(w => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(w)}s?($|[^\\p{L}\\p{N}])`, 'u')),
+]);
+
 export const sceneKindFromName = (name: string): SceneKind => {
   const n = (name || '').toLowerCase();
-  for (const [kind, words] of KEYWORDS) {
-    if (words.some(w => n.includes(w))) return kind;
+  for (const [kind, res] of WORD_RES) {
+    if (res.some(re => re.test(n))) return kind;
   }
   return 'building';
 };
@@ -154,6 +190,187 @@ const scenes: Record<SceneKind, React.ReactNode> = {
     <g className="rs-bounce"><circle cx="22" cy="30" r="4" fill="#fff" /><rect x="18" y="35" width="8" height="12" rx="3" fill="#fff" /></g>
     <g className="rs-bounce d2"><circle cx="42" cy="30" r="4" fill="#fff" /><rect x="38" y="35" width="8" height="12" rx="3" fill="#fff" /></g>
     <g className="rs-bounce d3"><circle cx="32" cy="24" r="5" fill="#ffeaa7" /><rect x="27" y="31" width="10" height="16" rx="4" fill="#ffeaa7" /></g>
+  </>),
+  university: (<>
+    <path className="rs-sway" d="M32 16 L56 26 L32 36 L8 26Z" fill="#7c5cbf" />
+    <path d="M18 31 V41 Q32 49 46 41 V31 L32 37Z" fill="#9b7dd4" />
+    <line x1="52" y1="26" x2="52" y2="40" stroke="#ffeaa7" strokeWidth="1.5" />
+    <circle className="rs-glow" cx="52" cy="42" r="2.5" fill="#ffeaa7" />
+  </>),
+  barber: (<>
+    <rect x="24" y="8" width="16" height="4" rx="2" fill="#7c5cbf" />
+    <rect x="26" y="12" width="12" height="38" rx="2" fill="#fff" stroke="#7c5cbf" strokeWidth="1.5" />
+    <line x1="27" y1="20" x2="37" y2="26" stroke="#9b7dd4" strokeWidth="3" className="rs-glow" />
+    <line x1="27" y1="30" x2="37" y2="36" stroke="#c4b0e8" strokeWidth="3" className="rs-glow d2" />
+    <line x1="27" y1="40" x2="37" y2="46" stroke="#9b7dd4" strokeWidth="3" className="rs-glow" />
+    <rect x="24" y="50" width="16" height="4" rx="2" fill="#7c5cbf" />
+  </>),
+  aesthetic: (<>
+    <path d="M32 44 Q20 38 22 24 Q32 30 32 44Z" fill="#9b7dd4" />
+    <path d="M32 44 Q44 38 42 24 Q32 30 32 44Z" fill="#9b7dd4" />
+    <path className="rs-glow" d="M32 44 Q28 32 32 16 Q36 32 32 44Z" fill="#c4b0e8" />
+    <line x1="16" y1="48" x2="48" y2="48" stroke="#7c5cbf" strokeWidth="2" strokeLinecap="round" />
+  </>),
+  salon: (<>
+    <ellipse cx="32" cy="26" rx="13" ry="15" fill="#fff" stroke="#7c5cbf" strokeWidth="2" />
+    <ellipse cx="32" cy="26" rx="8" ry="10" fill="#c4b0e8" className="rs-glow" />
+    <rect x="29.5" y="40" width="5" height="14" rx="2" fill="#9b7dd4" />
+    <path className="rs-glow d2" d="M48 10 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5z" fill="#ffeaa7" />
+  </>),
+  clinic: (<>
+    <rect x="16" y="16" width="32" height="36" rx="3" fill="#fff" stroke="#7c5cbf" strokeWidth="1.5" />
+    <rect x="29" y="21" width="6" height="18" rx="1" fill="#7c5cbf" className="rs-glow" />
+    <rect x="23" y="27" width="18" height="6" rx="1" fill="#7c5cbf" className="rs-glow" />
+    <rect x="28" y="44" width="8" height="8" fill="#9b7dd4" />
+  </>),
+  pet: (<>
+    <ellipse cx="32" cy="40" rx="10" ry="8" fill="#9b7dd4" />
+    <circle className="rs-bounce" cx="18" cy="28" r="4.5" fill="#7c5cbf" />
+    <circle className="rs-bounce d2" cx="27" cy="20" r="4.5" fill="#7c5cbf" />
+    <circle className="rs-bounce d3" cx="37" cy="20" r="4.5" fill="#7c5cbf" />
+    <circle className="rs-bounce" cx="46" cy="28" r="4.5" fill="#7c5cbf" />
+  </>),
+  pharmacy: (<>
+    <g transform="rotate(-45 30 34)">
+      <rect x="12" y="28" width="36" height="12" rx="6" fill="#9b7dd4" />
+      <rect x="30" y="28" width="18" height="12" rx="6" fill="#fff" stroke="#7c5cbf" strokeWidth="1" />
+    </g>
+    <rect x="46" y="8" width="5" height="14" rx="1" fill="#7c5cbf" className="rs-glow" />
+    <rect x="42" y="12" width="13" height="5" rx="1" fill="#7c5cbf" className="rs-glow" />
+  </>),
+  supermarket: (<>
+    <path d="M8 18 h8 l6 26 h24" fill="none" stroke="#7c5cbf" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="20" y="24" width="28" height="14" rx="2" fill="#9b7dd4" />
+    <circle className="rs-glow" cx="28" cy="30" r="3" fill="#ffb84d" />
+    <circle className="rs-glow d2" cx="38" cy="30" r="3" fill="#ffeaa7" />
+    <circle cx="26" cy="46" r="3" fill="#6b4aa0" />
+    <circle cx="44" cy="46" r="3" fill="#6b4aa0" />
+  </>),
+  clothes: (<>
+    <path className="rs-sway" d="M32 18 a4 4 0 1 1 4 4 v4 L50 40 H14 L32 26" fill="none" stroke="#7c5cbf" strokeWidth="2.5" strokeLinejoin="round" />
+    <rect x="18" y="42" width="28" height="4" rx="2" fill="#c4b0e8" />
+  </>),
+  foodpark: (<>
+    <path d="M10 30 L32 14 L54 30Z" fill="#7c5cbf" />
+    <path d="M22 22 L26 30 M32 18 L32 30 M42 22 L38 30" stroke="#c4b0e8" strokeWidth="1.5" />
+    <rect x="14" y="36" width="36" height="4" rx="2" fill="#9b7dd4" />
+    <rect x="16" y="40" width="3" height="12" fill="#6b4aa0" />
+    <rect x="45" y="40" width="3" height="12" fill="#6b4aa0" />
+    <circle className="rs-glow" cx="20" cy="30" r="1.8" fill="#ffeaa7" />
+    <circle className="rs-glow d2" cx="44" cy="30" r="1.8" fill="#ffeaa7" />
+    <path className="rs-smoke" d="M30 30 q-2 -3 0 -6 q2 -3 0 -6" fill="none" stroke="#b89be5" strokeWidth="1.2" />
+  </>),
+  fair: (<>
+    <circle cx="32" cy="30" r="16" fill="none" stroke="#7c5cbf" strokeWidth="2" />
+    <path d="M32 30 V14 M32 30 L48 30 M32 30 V46 M32 30 L16 30" stroke="#9b7dd4" strokeWidth="1.5" />
+    <circle className="rs-glow" cx="32" cy="14" r="3" fill="#ffb84d" />
+    <circle className="rs-glow d2" cx="48" cy="30" r="3" fill="#ff6b4a" />
+    <circle className="rs-glow" cx="32" cy="46" r="3" fill="#9b7dd4" />
+    <circle className="rs-glow d2" cx="16" cy="30" r="3" fill="#c4b0e8" />
+    <path d="M22 56 L32 30 L42 56" fill="none" stroke="#6b4aa0" strokeWidth="2" />
+  </>),
+  waterpark: (<>
+    <rect x="8" y="16" width="8" height="34" rx="2" fill="#9b7dd4" />
+    <path d="M14 18 h14 q14 0 16 14 q2 10 12 12" fill="none" stroke="#7c5cbf" strokeWidth="5" strokeLinecap="round" />
+    <circle className="rs-glow" cx="52" cy="46" r="3" fill="#c4b0e8" />
+    <path className="rs-bob" d="M6 54 q6 -4 12 0 t12 0 t12 0 t12 0" fill="none" stroke="#b89be5" strokeWidth="2" />
+  </>),
+  dance: (<>
+    <circle cx="32" cy="14" r="5" fill="#7c5cbf" />
+    <path d="M32 21 V36 M32 36 L24 50 M32 36 L40 50 M32 26 L24 34 M32 26 L40 34" stroke="#7c5cbf" strokeWidth="3" strokeLinecap="round" />
+    <path className="rs-sway" d="M18 22 q14 -12 28 0" fill="none" stroke="#c4b0e8" strokeWidth="2" strokeLinecap="round" />
+  </>),
+  theater: (<>
+    <rect x="10" y="12" width="44" height="6" rx="2" fill="#7c5cbf" />
+    <path className="rs-sway" d="M12 18 Q22 30 14 50 H22 Q28 30 18 18Z" fill="#9b7dd4" />
+    <path className="rs-sway d2" d="M52 18 Q42 30 50 50 H42 Q36 30 46 18Z" fill="#9b7dd4" />
+    <rect x="14" y="48" width="36" height="4" rx="1" fill="#6b4aa0" />
+    <circle className="rs-glow" cx="32" cy="34" r="3" fill="#ffeaa7" />
+  </>),
+  train: (<>
+    <rect x="14" y="20" width="36" height="26" rx="5" fill="#9b7dd4" />
+    <rect x="18" y="25" width="7" height="7" rx="1" fill="#ffeaa7" className="rs-glow" />
+    <rect x="28" y="25" width="7" height="7" rx="1" fill="#ffeaa7" className="rs-glow d2" />
+    <rect x="38" y="25" width="7" height="7" rx="1" fill="#ffeaa7" className="rs-glow" />
+    <line x1="14" y1="38" x2="50" y2="38" stroke="#7c5cbf" strokeWidth="1.5" />
+    <circle cx="22" cy="48" r="3.5" fill="#6b4aa0" />
+    <circle cx="42" cy="48" r="3.5" fill="#6b4aa0" />
+    <line x1="6" y1="54" x2="58" y2="54" stroke="#c4b0e8" strokeWidth="2" />
+    <path className="rs-smoke" d="M46 16 q-2 -3 0 -6" fill="none" stroke="#b89be5" strokeWidth="1.2" />
+  </>),
+  car: (<>
+    <path d="M10 40 V32 L18 22 H40 L50 32 V40Z" fill="#7c5cbf" />
+    <path d="M20 32 L24 25 H36 L42 32Z" fill="#ffeaa7" className="rs-glow" />
+    <rect x="8" y="38" width="48" height="4" rx="2" fill="#9b7dd4" />
+    <circle cx="20" cy="44" r="5" fill="#6b4aa0" />
+    <circle cx="44" cy="44" r="5" fill="#6b4aa0" />
+  </>),
+  library: (<>
+    <rect x="12" y="10" width="40" height="44" rx="2" fill="#fff" stroke="#7c5cbf" strokeWidth="2" />
+    <line x1="12" y1="28" x2="52" y2="28" stroke="#7c5cbf" strokeWidth="1.5" />
+    <line x1="12" y1="42" x2="52" y2="42" stroke="#7c5cbf" strokeWidth="1.5" />
+    <rect x="16" y="15" width="4" height="10" fill="#9b7dd4" />
+    <rect x="22" y="16" width="4" height="9" fill="#c4b0e8" />
+    <rect x="28" y="14" width="4" height="11" fill="#7c5cbf" />
+    <rect x="16" y="32" width="4" height="8" fill="#c4b0e8" />
+    <rect x="22" y="32" width="4" height="8" fill="#7c5cbf" />
+    <rect x="28" y="33" width="4" height="7" fill="#9b7dd4" className="rs-glow" />
+    <rect x="16" y="46" width="4" height="6" fill="#7c5cbf" />
+    <rect x="22" y="46" width="4" height="6" fill="#9b7dd4" />
+  </>),
+  bookstore: (<>
+    <rect x="12" y="44" width="40" height="6" rx="2" fill="#7c5cbf" />
+    <rect x="16" y="37" width="34" height="6" rx="2" fill="#9b7dd4" />
+    <rect x="12" y="30" width="36" height="6" rx="2" fill="#c4b0e8" />
+    <rect x="18" y="23" width="28" height="6" rx="2" fill="#ffb84d" className="rs-glow" />
+    <path d="M46 12 l1 3 l3 1 l-3 1 l-1 3 l-1 -3 l-3 -1 l3 -1z" fill="#ffeaa7" className="rs-glow d2" />
+  </>),
+  music: (<>
+    <circle cx="24" cy="44" r="5" fill="#7c5cbf" />
+    <circle cx="42" cy="40" r="5" fill="#9b7dd4" />
+    <rect x="28" y="20" width="2.5" height="24" fill="#7c5cbf" />
+    <rect x="46" y="16" width="2.5" height="24" fill="#7c5cbf" />
+    <rect x="28" y="18" width="20.5" height="4" fill="#7c5cbf" className="rs-glow" />
+  </>),
+  gym: (<>
+    <rect x="8" y="24" width="6" height="20" rx="2" fill="#6b4aa0" />
+    <rect x="15" y="28" width="5" height="12" rx="1.5" fill="#7c5cbf" />
+    <rect x="20" y="30" width="24" height="4" rx="2" fill="#c4b0e8" />
+    <rect x="44" y="28" width="5" height="12" rx="1.5" fill="#7c5cbf" />
+    <rect x="50" y="24" width="6" height="20" rx="2" fill="#6b4aa0" />
+  </>),
+  pool: (<>
+    <rect x="8" y="30" width="48" height="18" rx="4" fill="#9b7dd4" />
+    <path className="rs-bob" d="M10 36 q5 -3 10 0 t10 0 t10 0 t10 0" fill="none" stroke="#fff" strokeWidth="2" />
+    <path d="M50 14 v14 M50 18 h4 M50 22 h4" stroke="#7c5cbf" strokeWidth="2" fill="none" strokeLinecap="round" />
+  </>),
+  court: (<>
+    <rect x="8" y="16" width="48" height="32" rx="3" fill="#9b7dd4" />
+    <rect x="12" y="20" width="40" height="24" fill="none" stroke="#fff" strokeWidth="1.5" />
+    <line x1="32" y1="20" x2="32" y2="44" stroke="#fff" strokeWidth="1.5" />
+    <circle cx="32" cy="32" r="4" fill="none" stroke="#fff" strokeWidth="1.5" />
+    <circle className="rs-bounce" cx="46" cy="28" r="3.5" fill="#ffb84d" />
+  </>),
+  field: (<>
+    <rect x="8" y="16" width="48" height="32" rx="3" fill="#9b7dd4" />
+    <line x1="32" y1="16" x2="32" y2="48" stroke="#fff" strokeWidth="1.5" />
+    <circle cx="32" cy="32" r="6" fill="none" stroke="#fff" strokeWidth="1.5" />
+    <rect x="8" y="27" width="5" height="10" fill="none" stroke="#fff" strokeWidth="1.5" />
+    <rect x="51" y="27" width="5" height="10" fill="none" stroke="#fff" strokeWidth="1.5" />
+    <circle className="rs-bounce" cx="44" cy="40" r="3" fill="#fff" />
+  </>),
+  parking: (<>
+    <rect x="14" y="14" width="36" height="36" rx="8" fill="#7c5cbf" />
+    <path d="M26 46 V22 H34 A6 6 0 0 1 34 34 H26" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+  </>),
+  zoo: (<>
+    <circle cx="18" cy="16" r="4.5" fill="#7c5cbf" />
+    <circle cx="46" cy="16" r="4.5" fill="#7c5cbf" />
+    <circle cx="32" cy="32" r="18" fill="#7c5cbf" />
+    <circle cx="32" cy="34" r="11" fill="#ffeaa7" />
+    <circle cx="27" cy="31" r="2" fill="#6b4aa0" className="rs-glow" />
+    <circle cx="37" cy="31" r="2" fill="#6b4aa0" className="rs-glow d2" />
+    <path d="M29 38 h6 l-3 3z" fill="#6b4aa0" />
   </>),
 };
 
