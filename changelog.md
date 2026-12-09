@@ -2,6 +2,9 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Bolinhas da barra do topo maiores
+- **Discovery (`Discovery.tsx`)**: as bolinhas de chats recentes passam de 50 px para 60 px, com largura mínima do item de 65 para 75 px.
+
 ## [2026-12-09] - Foto de perfil no cadastro some nas salas
 - **Cadastro (`Onboarding.tsx`, `src/utils/compressImage.ts`)**: a foto e o banner escolhidos no cadastro eram enviados sem compressão. Foto de celular passa fácil de 1 MB e o servidor descartava o campo em silêncio (`sanitizeUser`), então a foto não aparecia nas salas. Agora cadastro e edição usam a mesma compressão (avatar 300 px, banner 800 px, JPEG 70%).
 - **Usuários já criados**: a foto continua no cadastro antigo; basta editar o perfil e salvar a foto de novo.
