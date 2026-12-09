@@ -3,7 +3,7 @@ import React from 'react';
 // Cena ilustrada em miniatura para cada sala. O tipo visual é inferido do nome
 // da sala (não altera dados nem regras de negócio).
 export type SceneKind =
-  | 'mcdonalds' | 'starbucks' | 'burgerking' | 'pizzahut' | 'kfc' | 'busstation' | 'gas'
+  | 'busstation' | 'gas'
   | 'conv' | 'icecream' | 'pizzeria' | 'snack' | 'cruise' | 'course' | 'shoe'
   | 'barber' | 'aesthetic' | 'salon' | 'clinic' | 'pet' | 'pharmacy' | 'supermarket'
   | 'clothes' | 'foodpark' | 'fair' | 'waterpark' | 'dance' | 'theater' | 'cafe' | 'bar'
@@ -14,17 +14,12 @@ export type SceneKind =
 
 // Ordem importa: termos mais específicos vêm antes dos genéricos.
 const KEYWORDS: [SceneKind, string[]][] = [
-  ['mcdonalds', ["mcdonald's", 'mcdonalds', 'mc donald']],
-  ['starbucks', ['starbucks']],
-  ['burgerking', ['burger king']],
-  ['pizzahut', ['pizza hut']],
-  ['kfc', ['kfc']],
   ['busstation', ['rodoviária', 'rodoviaria']],
   ['gas', ['posto de combustível', 'posto de combustivel', 'posto de gasolina', 'posto', 'combustível', 'combustivel', 'gasolina']],
   ['conv', ['conveniência', 'conveniencia']],
   ['icecream', ['sorveteria', 'sorvete', 'sorvetes', 'gelateria']],
-  ['pizzeria', ['pizzaria', 'pizzeria', 'pizza']],
-  ['snack', ['lanchonete', 'hamburgueria', 'hamburguer', 'hambúrguer', 'lanche']],
+  ['pizzeria', ['pizzaria', 'pizzeria', 'pizza', 'pizza hut']],
+  ['snack', ['lanchonete', 'hamburgueria', 'hamburguer', 'hambúrguer', 'lanche', "mcdonald's", 'mcdonalds', 'burger king', 'kfc']],
   ['cruise', ['cruzeiro', 'navio', 'navios']],
   ['course', ['curso', 'cursos', 'idiomas', 'treinamento']],
   ['barber', ['barbearia', 'barbeiro', 'barbershop']],
@@ -182,32 +177,6 @@ const scenes: Record<SceneKind, React.ReactNode> = {
     <path d="M10 44 V30 Q10 26 16 28 L30 34 L44 36 Q56 37 56 44Z" fill="#7c5cbf" />
     <path d="M22 35 l4 2 M28 37 l4 2" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
     <rect x="8" y="44" width="48" height="5" rx="2" fill="#c4b0e8" />
-  </>),
-  mcdonalds: (<>
-    <rect x="4" y="4" width="56" height="56" rx="12" fill="#DA291C" />
-    <path d="M16 46 V20 L32 38 L48 20 V46" fill="none" stroke="#FFC72C" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-  </>),
-  starbucks: (<>
-    <circle cx="32" cy="32" r="30" fill="#00704A" />
-    <circle cx="32" cy="32" r="20" fill="none" stroke="#fff" strokeWidth="2" />
-    <circle cx="32" cy="32" r="8" fill="#fff" />
-  </>),
-  burgerking: (<>
-    <circle cx="32" cy="32" r="30" fill="#D62300" />
-    <path d="M14 28 Q14 14 32 14 Q50 14 50 28Z" fill="#F5A623" />
-    <rect x="14" y="31" width="36" height="4" rx="2" fill="#3B1F0E" />
-    <rect x="14" y="36" width="36" height="6" rx="3" fill="#F5A623" />
-  </>),
-  pizzahut: (<>
-    <rect x="4" y="4" width="56" height="56" rx="8" fill="#D81C2E" />
-    <path d="M12 40 L20 18 H44 L52 40Z" fill="#fff" />
-    <rect x="12" y="40" width="40" height="4" fill="#fff" />
-    <rect x="12" y="46" width="40" height="3" fill="#FFC72C" />
-  </>),
-  kfc: (<>
-    <rect x="4" y="4" width="56" height="56" rx="10" fill="#E4002B" />
-    <rect x="4" y="22" width="56" height="5" fill="#fff" />
-    <text x="32" y="46" textAnchor="middle" fontSize="15" fontWeight="800" fill="#fff" fontFamily="Arial, sans-serif">KFC</text>
   </>),
   cinema: (<>
     <rect x="12" y="20" width="40" height="28" rx="3" fill="#6b4aa0" />
