@@ -345,7 +345,7 @@ body {
 
 /* Sala e chat privado: fundo e tipografia do novo design */
 .chat-container.ph-theme { background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
-.chat-container.ph-theme .chat-header { background: var(--pv-header); border: none; border-radius: 0; padding: 44px 16px 6px; backdrop-filter: none; box-shadow: none; }
+.chat-container.ph-theme .chat-header { background: var(--pv-header); border: none; border-radius: 0; padding: 30px 16px 6px; backdrop-filter: none; box-shadow: none; }
 .chat-container.ph-theme .room-info-header h2 { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 22px; }
 .chat-container.ph-theme .room-type-tag { background: rgba(255,255,255,0.25); font-family: 'Quicksand', sans-serif; font-size: 10px; }
 .chat-container.ph-theme .creator-header-tag { font-style: normal; font-size: 12px; }
