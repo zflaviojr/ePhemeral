@@ -2,6 +2,9 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Animação ao recolher a barra de contatos
+- **Chat da sala (`index.css`)**: a barra de participantes agora anima ao recolher e expandir, em vez de sumir de uma vez. A altura, a opacidade e a escala mudam com transição suave, e os avatares entram e saem em sequência escalonada, no mesmo estilo dos ícones da tela principal. Respeita `prefers-reduced-motion`.
+
 ## [2026-12-09] - Versão estável v1.2.0 e otimização de lentidões
 - **Versão estável (`v1.2.0`)**: tag criada sobre o estado da `feature/design-proposta` (novo design de salas em cenas, cabeçalho e chats, curtidas) com o build passando.
 - **Build (`ChatRoom.tsx`, `ProfilePreview.tsx`, `RoomVerification.tsx`)**: removidas variáveis e imports não usados que impediam `npm run build`.
