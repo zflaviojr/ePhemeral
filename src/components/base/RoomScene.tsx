@@ -184,10 +184,22 @@ interface RoomSceneProps {
   name: string;
   ephemeral?: boolean;
   size?: number;
+  /** Só o SVG, sem moldura própria (a moldura vem do contêiner da tela). */
+  bare?: boolean;
 }
 
-export const RoomScene: React.FC<RoomSceneProps> = ({ name, ephemeral = false, size = 64 }) => {
+export const RoomScene: React.FC<RoomSceneProps> = ({ name, ephemeral = false, size = 64, bare = false }) => {
   const kind = sceneKindFromName(name);
+  if (bare) {
+    return (
+      <>
+        <svg viewBox="0 0 64 64" width={size} height={size} fill="none" aria-hidden="true" data-scene={kind}>
+          {scenes[kind]}
+        </svg>
+        <style>{STYLES}</style>
+      </>
+    );
+  }
   return (
     <div className={`rs-frame ${ephemeral ? 'rs-ephemeral' : 'rs-fixed'}`} style={{ width: size + 24, height: size + 24 }}>
       <svg viewBox="0 0 64 64" width={size} height={size} fill="none" aria-hidden="true" data-scene={kind}>

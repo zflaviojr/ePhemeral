@@ -74,7 +74,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   if (!activeDirectChat) return null;
 
   return (
-    <div className={`chat-container ${isLeaving ? 'animate-leave' : ''}`}>
+    <div className={`chat-container ph-theme ${isLeaving ? 'animate-leave' : ''}`}>
       <header className="chat-header glass-panel rounded-header shadow-glow">
         <button className="header-btn" onClick={handleExit}>
           <ArrowLeft size={22} />

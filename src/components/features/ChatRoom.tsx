@@ -5,6 +5,7 @@ import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X } from 'lucide-reac
 import { Button, Card } from '../base/Base';
 import { ProfilePreview } from './ProfilePreview';
 import { DirectChat } from './DirectChat';
+import { RoomScene } from '../base/RoomScene';
 
 interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
@@ -152,7 +153,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   ].filter((v, i, a) => a.findIndex(t => t.id === v.id) === i);
 
   return (
-    <div className="chat-container">
+    <div className="chat-container ph-theme">
       <header className="chat-header glass-panel rounded-header shadow-glow">
         <button className="header-btn" onClick={() => setShowLeaveConfirm(true)}>
           <ArrowLeft size={22} />
@@ -164,6 +165,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
             <span className="creator-header-tag">by {activeRoom.createdBy || 'Sistema'}</span>
           </div>
         </div>
+        <div className="chat-header-scene"><RoomScene name={activeRoom.name} size={26} bare /></div>
         <button className="header-btn" onClick={() => setShowMembers(!showMembers)}>
           <Users size={22} />
         </button>
@@ -174,6 +176,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
           <aside className={`members-sidebar participants-strip glass-panel ${showMembers ? 'open' : 'closed'}`}>
             <div className="sidebar-scroll">
               {displayParticipants.map(p => (
+                <div className="member-wrap" key={p.id}>
                 <div
                   key={p.id}
                   className={`member-avatar ${activeSenders[p.id] ? 'speaking-glow' : ''} ${exitingIds.has(p.id) ? 'member-exit' : ''}`}
@@ -189,6 +192,8 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                   onClick={() => p.id !== user?.id && setPreviewUser(p)}
                 >
                   {!p.avatar && p.name[0]}
+                </div>
+                <span className="member-name">{p.name.split(' ')[0]}</span>
                 </div>
               ))}
             </div>
