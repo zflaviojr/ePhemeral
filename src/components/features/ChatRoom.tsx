@@ -217,7 +217,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
               
               return (
                 <div key={msg.id} className={`msg-row ${isOwn ? 'row-own' : ''}`}>
-                  {!isOwn && (
+                  {(
                     <div 
                       className="msg-avatar-pill"
                       role="button"
