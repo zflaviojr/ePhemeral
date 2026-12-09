@@ -316,7 +316,7 @@ body {
   --pv-header: linear-gradient(135deg, #7c5cbf 0%, #9b7dd4 50%, #b89be5 100%);
   --pv-msg-other: rgba(255,255,255,0.88);
   --pv-msg-system: rgba(124,92,191,0.15);
-  --pv-input-bg: #f0edf6;
+  --pv-input-bg: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .ph-theme {
@@ -370,8 +370,8 @@ body {
 
 .chat-container.ph-theme .chat-footer-full { background: var(--pv-card); border-top: 1px solid rgba(124,92,191,0.12); border-radius: 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); box-shadow: none; }
 .chat-container.ph-theme .footer-action { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--pv-accent-light); color: var(--pv-accent); padding: 0; flex-shrink: 0; }
-.chat-container.ph-theme .chat-input-pill { background: var(--pv-input-bg); color: var(--pv-text) !important; border-radius: 24px; font-family: 'Nunito', sans-serif; }
-.chat-container.ph-theme .chat-input-pill::placeholder { color: var(--pv-sub); }
+.chat-container.ph-theme .chat-input-pill { background: var(--pv-input-bg); color: var(--pv-text) !important; border: 1.5px solid var(--pv-accent-light); border-radius: 24px; font-family: 'Nunito', sans-serif; font-size: 15px; }
+.chat-container.ph-theme .chat-input-pill::placeholder { color: var(--pv-accent); opacity: .85; font-weight: 600; }
 .chat-container.ph-theme .send-action-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--pv-accent); color: #fff; padding: 0; justify-content: center; flex-shrink: 0; }
 .chat-container.ph-theme .send-action-btn:disabled { opacity: .35; }
 
