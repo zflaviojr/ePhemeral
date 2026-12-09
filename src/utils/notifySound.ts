@@ -9,6 +9,21 @@ function getContext(): AudioContext | null {
   return ctx;
 }
 
+// Navegadores só liberam o áudio depois de um gesto do usuário. Destrava o contexto no primeiro
+// toque, clique ou tecla, para que o blip possa tocar quando a DM chegar.
+if (typeof window !== 'undefined') {
+  const unlock = () => {
+    const audio = getContext();
+    if (audio && audio.state !== 'running') void audio.resume();
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+    window.removeEventListener('touchstart', unlock);
+  };
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
+  window.addEventListener('touchstart', unlock);
+}
+
 export function playDirectMessageBlip(): void {
   const audio = getContext();
   if (!audio) return;
@@ -22,9 +37,9 @@ export function playDirectMessageBlip(): void {
   // Pequena queda de frequência, para soar como um "blip" e não como um tom seco.
   osc.frequency.setValueAtTime(880, now);
   osc.frequency.exponentialRampToValueAtTime(660, now + 0.12);
-  // Volume baixo: pico de 0,06 e queda em 0,16 s.
+  // Baixo, mas audível: pico de 0,2 e queda em 0,16 s.
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.06, now + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.2, now + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
   osc.connect(gain).connect(audio.destination);
   osc.start(now);
