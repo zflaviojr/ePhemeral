@@ -36,75 +36,132 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const [showAdhocList, setShowAdhocList] = React.useState(true);
   const [roomToDelete, setRoomToDelete] = React.useState<string | null>(null);
 
+  // Localização: watchPosition em alta precisão. IP só entra como último recurso, marcado como aproximado.
+  const LAST_LOC_KEY = 'ephemeral-last-location';
+  const LAST_LOC_MAX_AGE = 2 * 60 * 60 * 1000;
+  const GOOD_ACCURACY_M = 100;
+  const IP_DELAY_MS = 20000;
+  const FRESH_GPS_MS = 60 * 1000;
+  const watchIdRef = React.useRef<number | null>(null);
+  const ipTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastGpsAtRef = React.useRef<number>(0);
+
+  const currentLocation = () => useEphemeralStore.getState().location;
+
+  const fetchIPLocation = async (): Promise<{ lat: number; lng: number } | null> => {
+    const sources: Array<() => Promise<{ latitude?: string | number; longitude?: string | number }>> = [
+      () => fetch('https://get.geojs.io/v1/ip/geo.json').then(r => r.json()),
+      () => fetch('https://ipapi.co/json/').then(r => r.json()),
+    ];
+    for (const load of sources) {
+      try {
+        const d = await load();
+        const lat = Number(d.latitude);
+        const lng = Number(d.longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng };
+      } catch {
+        // Tenta a próxima fonte.
+      }
+    }
+    return null;
+  };
+
+  const fallbackToIP = async () => {
+    const cur = currentLocation();
+    if (cur && !cur.approx) return; // Já há posição precisa: não troca por IP.
+    const ip = await fetchIPLocation();
+    if (currentLocation() && !currentLocation()?.approx) return;
+    if (ip) {
+      setLocation({ ...ip, approx: true });
+      setLocationError('Aproximada pela rede (IP)');
+    } else {
+      setLocationError('Localização indisponível');
+    }
+  };
+
+  const stopWatch = React.useCallback(() => {
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    if (ipTimerRef.current) {
+      clearTimeout(ipTimerRef.current);
+      ipTimerRef.current = null;
+    }
+  }, []);
+
   const requestLocation = React.useCallback(() => {
     if (!('geolocation' in navigator)) {
-      setLocationError("Não suportada pelo navegador");
+      setLocationError('Não suportada pelo navegador');
+      void fallbackToIP();
       return;
     }
+    stopWatch();
+    setLocationError('Obtendo GPS...');
 
-    setLocationError('Obtendo sensor GPS do aparelho...');
-
-    // Último recurso: IP (Se o GPS do celular falhar criticamente)
-    const getNetworkIP = (motivo: string) => {
-      setLocationError(`${motivo} - Tentando Rastreador de Rede...`);
-      fetch('https://get.geojs.io/v1/ip/geo.json')
-        .then(res => res.ok ? res.json() : null)
-        .then(data => {
-          if (data && data.latitude) {
-            setLocation({ lat: parseFloat(data.latitude), lng: parseFloat(data.longitude) });
-            setLocationError(null);
-          } else throw new Error("No IP");
-        })
-        .catch(() => {
-          fetch('https://ipapi.co/json/').then(r => r.json()).then(d => {
-            if (d.latitude) {
-               setLocation({ lat: parseFloat(d.latitude), lng: parseFloat(d.longitude) });
-               setLocationError(null);
-            } else throw new Error();
-          }).catch(() => {
-            setLocationError(`GPS Inativo: ${motivo}`);
-            if (!location) setLocation({ lat: -23.5505, lng: -46.6333 });
-          });
-        });
-    };
-
-    // Segunda tentativa: Usar antenas WiFi locais no O.S
-    const getLowAccuracy = () => {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          setLocationError(null);
-        },
-        (err) => {
-          console.error("GPS Baixa Precisão falhou:", err.code, err.message);
-          let errorMsg = err.code === 3 ? "Tempo Esgotado" : err.message;
-          getNetworkIP(errorMsg);
-        },
-        { enableHighAccuracy: false, timeout: 25000, maximumAge: 300000 }
-      );
-    };
-
-    // Primeira tentativa = Hardware GPS direto
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setLocationError(null);
-      },
-      (err) => {
-        console.error("GPS Alta Precisão falhou:", err.code, err.message);
-        if (err.code === 1) {
-          getNetworkIP("Permissão Negada");
-        } else {
-          getLowAccuracy();
+    // Mostra a última posição precisa (recente) enquanto o GPS não responde.
+    if (!currentLocation()) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(LAST_LOC_KEY) ?? 'null');
+        if (saved && Date.now() - saved.at < LAST_LOC_MAX_AGE) {
+          setLocation({ lat: saved.lat, lng: saved.lng, accuracy: saved.accuracy, approx: false });
         }
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
-    );
-  }, [setLocation]);
+      } catch {
+        // Dado inválido no storage: ignora.
+      }
+    }
+
+    const hasFreshGps = () => Date.now() - lastGpsAtRef.current < FRESH_GPS_MS;
+
+    const onFix = (pos: GeolocationPosition) => {
+      const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+      const cur = currentLocation();
+      // Aceita a leitura se não há posição, se a atual é IP, se esta é igual ou mais precisa, ou se a atual está velha.
+      const better = !cur || cur.approx || accuracy <= (cur.accuracy ?? Infinity) || !hasFreshGps();
+      if (!better) return;
+      lastGpsAtRef.current = Date.now();
+      setLocation({ lat, lng, accuracy, approx: false });
+      setLocationError(null);
+      if (ipTimerRef.current) {
+        clearTimeout(ipTimerRef.current);
+        ipTimerRef.current = null;
+      }
+      if (accuracy <= GOOD_ACCURACY_M) {
+        localStorage.setItem(LAST_LOC_KEY, JSON.stringify({ lat, lng, accuracy, at: Date.now() }));
+      }
+    };
+
+    const onError = (err: GeolocationPositionError) => {
+      console.error('Localização falhou:', err.code, err.message);
+      if (err.code === 1) {
+        // Permissão negada: para de observar e usa IP como aproximação.
+        stopWatch();
+        setLocationError('Permissão negada');
+        void fallbackToIP();
+        return;
+      }
+      // Sem sinal ou tempo esgotado: continua observando e usa IP se o GPS não responder a tempo.
+      setLocationError(err.code === 3 ? 'GPS sem resposta' : 'GPS indisponível');
+      if (!ipTimerRef.current && !hasFreshGps()) {
+        ipTimerRef.current = setTimeout(() => { ipTimerRef.current = null; void fallbackToIP(); }, IP_DELAY_MS);
+      }
+    };
+
+    watchIdRef.current = navigator.geolocation.watchPosition(onFix, onError, {
+      enableHighAccuracy: true,
+      timeout: 30000,
+      maximumAge: 15000,
+    });
+    if (!hasFreshGps()) {
+      ipTimerRef.current = setTimeout(() => { ipTimerRef.current = null; void fallbackToIP(); }, IP_DELAY_MS);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setLocation, stopWatch]);
 
   useEffect(() => {
     requestLocation();
-  }, [requestLocation]);
+    return () => stopWatch();
+  }, [requestLocation, stopWatch]);
 
   useEffect(() => {
     const interval = setInterval(pruneRecentInteractions, 60000);
@@ -152,14 +209,14 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   // Filtra salas que estão num raio de 100m (0.1km)
   const nearbyAdhocRooms = rooms.filter(r => {
     if (r.type !== 'adhoc') return false;
-    if (!location || !r.lat || !r.lng) return true;
+    if (!location || location.approx || !r.lat || !r.lng) return true;
     const dist = calculateDistance(location.lat, location.lng, r.lat, r.lng);
     return dist <= 0.1;
   });
 
   const nearbyFixedRooms = rooms.filter(r => {
     if (r.type !== 'fixed') return false;
-    if (!location || !r.lat || !r.lng) return true;
+    if (!location || location.approx || !r.lat || !r.lng) return true;
     const dist = calculateDistance(location.lat, location.lng, r.lat, r.lng);
     const radiusLimit = (r.radius || 50) / 1000;
     const isOwner = r.createdBy === user?.name;
@@ -186,7 +243,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                   {locationError.replace('GPS: ', '')} ↺
                 </span>
               ) : (
-                <span>{location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : (locationError ?? 'Sincronizando...')}</span>
+                <span>{location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}${location.approx ? ' (aprox., IP)' : location.accuracy ? ` ±${Math.round(location.accuracy)} m` : ''}` : (locationError ?? 'Sincronizando...')}</span>
               )}
             </div>
           </div>

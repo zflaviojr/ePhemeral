@@ -58,7 +58,7 @@ interface RecentInteraction {
 
 interface EphemeralState {
   user: User | null;
-  location: { lat: number; lng: number } | null;
+  location: { lat: number; lng: number; accuracy?: number; approx?: boolean } | null;
   activeRoom: Room | null;
   activeDirectChat: User | null;
   messages: Message[];
@@ -74,7 +74,7 @@ interface EphemeralState {
   initSocket: () => void;
   setUser: (user: User | null) => void;
   updateUser: (data: Partial<User>) => void;
-  setLocation: (location: { lat: number; lng: number }) => void;
+  setLocation: (location: { lat: number; lng: number; accuracy?: number; approx?: boolean }) => void;
   setActiveRoom: (room: Room | null) => void;
   setActiveDirectChat: (user: User | null) => void;
   addRoom: (room: Omit<Room, 'participants'>) => void;

@@ -2,6 +2,11 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Localização com watchPosition e IP aproximado
+- **Localização (`Discovery.tsx`)**: troca a leitura única do GPS por `watchPosition` em alta precisão. Mostra a precisão (±m) e guarda a última posição precisa por até 2 h. A cascata antiga, que caía no IP após qualquer erro, é removida.
+- **IP como último recurso**: só entra se não houver posição precisa após 20 s, e aparece como "aprox., IP". Posição aproximada não filtra salas por raio. Uma posição precisa nunca é trocada pelo IP.
+- **Correção**: o fallback antigo usava um `location` obsoleto do closure e sobrescrevia qualquer posição anterior pelo ponto de São Paulo.
+
 ## [2026-12-09] - Foto que não aparece em mensagem privada
 - **Mensagem privada (`DirectChat.tsx`)**: a DM fica montada duas vezes (cópia oculta em `ChatRoom` e cópia visível em `Discovery`). O botão de foto abria o input pelo `id`, e o navegador pegava o da cópia oculta, então a foto escolhida não aparecia na tela. Agora cada instância usa o próprio ref do input.
 
