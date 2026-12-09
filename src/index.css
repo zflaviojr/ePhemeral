@@ -355,7 +355,7 @@ body {
 .chat-container.ph-theme .members-sidebar.participants-strip { background: radial-gradient(60% 100% at 50% 100%, var(--pv-bg) 99%, transparent 100%) bottom / 100% 22px no-repeat, var(--pv-header); border: none; border-radius: 0; padding: 4px 14px 26px; margin: 0; backdrop-filter: none; flex-shrink: 0; z-index: 1; position: relative; overflow: hidden; }
 /* Recolhida: esconde bolinhas e nomes, mas mantém a curva decorativa do final da barra */
 /* Recolhida: sem bolinhas e nomes, mas com a mesma altura e a curva do final */
-.chat-container.ph-theme .members-sidebar.participants-strip.closed { opacity: 1; width: 100%; height: auto; padding: 0 14px 22px; overflow: hidden; }
+.chat-container.ph-theme .members-sidebar.participants-strip.closed { opacity: 1; width: 100%; height: auto; padding: 8px 14px 30px; overflow: hidden; }
 .chat-container.ph-theme .members-sidebar.participants-strip.closed .sidebar-scroll { display: none; }
 .chat-container.ph-theme .member-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
 .chat-container.ph-theme .member-name { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.85); max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
