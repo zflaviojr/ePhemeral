@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { io, Socket } from 'socket.io-client';
+import { playDirectMessageBlip } from '../utils/notifySound';
 
 // Interfaces
 interface User {
@@ -172,6 +173,12 @@ export const useEphemeralStore = create<EphemeralState>()(
           });
         });
         socket.on('new-direct-message', (msg) => {
+          // Toca o blip só para DM recebida de outra pessoa e que ainda não estava na lista.
+          const current = get();
+          const chatIdForSound = msg.senderId === current.user?.id ? msg.recipientId : msg.senderId;
+          const alreadyHad = (current.directMessages[chatIdForSound] || []).some(m => m.id === msg.id);
+          if (msg.senderId !== current.user?.id && !alreadyHad) playDirectMessageBlip();
+
           set(state => {
             const chatId = msg.senderId === state.user?.id ? msg.recipientId : msg.senderId;
             const currentMsgs = state.directMessages[chatId] || [];

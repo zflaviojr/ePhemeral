@@ -2,6 +2,9 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Blip ao receber mensagem privada
+- **Som (`src/utils/notifySound.ts`, `useEphemeralStore.ts`)**: ao chegar uma mensagem privada de outra pessoa, toca um blip curto e baixo, gerado com Web Audio (sem arquivo de som). Não toca para mensagens próprias nem para mensagens já recebidas.
+
 ## [2026-12-09] - Correções de salas efêmeras e troca de sala
 - **Barra de contatos (`ChatRoom.tsx`)**: ao entrar em outra sala, a barra mostrava os participantes da sala anterior (com animação de saída) antes de exibir os da sala nova. Agora a troca de sala zera a barra e cancela timers pendentes da sala anterior.
 - **Sala que some ao voltar para a tela principal (`useEphemeralStore.ts`)**: trocar de sala emitia `leave-room` da sala anterior. Com o usuário sozinho, a sala efêmera era removida. Agora trocar de sala não sai da anterior: só voltar para a tela principal ou trocar de sala não remove ninguém, e a sala só some quando o último participante sai de verdade.
