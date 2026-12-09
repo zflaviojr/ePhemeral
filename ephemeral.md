@@ -124,7 +124,8 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 ---
 
 ## 6. Known Constraints & Next Steps for AI Continuation
-- **Geolocation**: Native browser geolocation requires HTTPS in production; local HTTP uses a cascade fallback (cached coords / IP / default).
+- **Geolocation**: o navegador só libera o GPS em página segura (HTTPS). Sem HTTPS, o app avisa "Use https para ativar a localização" e usa IP aproximado, marcado como aprox. O GPS é observado com `watchPosition` (alta precisão), mostra a precisão e guarda a última posição precisa por até 2 h. Posição por IP não filtra salas por raio. Se o usuário negar a permissão, o app mostra a orientação para liberar nas configurações do navegador, com ↺ para tentar de novo.
+- **HTTPS na VPS**: o site está em `https://169-58-44-95.sslip.io` (certificado Let's Encrypt, renovação automática pelo timer do certbot). A configuração fica no arquivo separado `/etc/nginx/sites-available/ephemeral-ssl`, que o `build.sh` não sobrescreve. O endereço HTTP `:8080` continua no ar.
 - **Direct Messaging**: Ephemeral 1-on-1 private chats are implemented with a 10-minute expiration lifecycle, unread indicators in Discovery, and recipient-only system notifications in rooms.
 - **Free-Tier Backend Sleep**: Free hosting tiers (Render/Railway) may sleep after inactivity, causing initial WebSocket connection delay.
 - **High-Concurrency Testing**: Current in-memory room/participant pruning is tested for standard usage; load testing recommended before scaling.

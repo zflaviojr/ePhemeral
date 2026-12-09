@@ -2,6 +2,9 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - HTTPS na VPS para a localização
+- **Infra (VPS)**: site servido também em `https://169-58-44-95.sslip.io`, com certificado Let's Encrypt via certbot (renovação automática). Configuração no arquivo separado `/etc/nginx/sites-available/ephemeral-ssl`, para o `build.sh` não sobrescrever. Motivo: o GPS só funciona em página segura, e o `:8080` em HTTP fazia o app cair sempre no IP.
+
 ## [2026-12-09] - Localização com watchPosition e IP aproximado
 - **Localização (`Discovery.tsx`)**: troca a leitura única do GPS por `watchPosition` em alta precisão. Mostra a precisão (±m) e guarda a última posição precisa por até 2 h. A cascata antiga, que caía no IP após qualquer erro, é removida.
 - **IP como último recurso**: só entra se não houver posição precisa após 20 s, e aparece como "aprox., IP". Posição aproximada não filtra salas por raio. Uma posição precisa nunca é trocada pelo IP.
