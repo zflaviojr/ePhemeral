@@ -4,6 +4,7 @@ import { useEphemeralStore, getUserColor } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { MapPin, Clock, Plus, X, ChevronRight, ShieldCheck, Zap, User, MessageCircle, Trash2, Users } from 'lucide-react';
 import { DirectChat } from './DirectChat';
+import { RoomScene } from '../base/RoomScene';
 
 interface DiscoveryProps {
   onViewChange: (view: 'chat' | 'settings') => void;
@@ -230,6 +231,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                     <><ShieldCheck size={14} className="unverified-icon" /> <span className="unverified-text">{t('common.unverified', 'Não Verificada')}</span></>
                   )}
                 </div>
+                <RoomScene name={room.name} size={44} />
                 <h3>{room.name}</h3>
                 <div className="room-details">
                    <div className="room-stats">
@@ -287,9 +289,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
           <div className={`horizontal-scroll ${showAdhocList ? '' : 'collapsed'}`}>
             {nearbyAdhocRooms.map(room => (
               <Card key={room.id} className="room-card adhoc-type-v2" onClick={() => handleJoinRoom(room)}>
-                <div className="adhoc-timer-centered">
-                   <Clock size={16} />
-                </div>
+                <RoomScene name={room.name} ephemeral size={52} />
                 <h3>{room.name}</h3>
                 <div className="room-footer-stats">
                   <div className="creator-tag">
@@ -482,7 +482,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .fixed-type .card-top .pending-icon { color: #2196F3; }
         .fixed-type .creator-tag, .fixed-type .participant-count { background: rgba(255,255,255,0.22); border-radius: 999px; padding: 3px 8px; color: #FFFFFF; }
         .fixed-type .creator-tag span, .fixed-type .participant-count span, .fixed-type .creator-tag svg, .fixed-type .participant-count svg { color: #FFFFFF; }
-        .room-card.fixed-type { width: 160px; height: 140px; min-width: 160px; flex-shrink: 0; box-sizing: border-box; display: grid; grid-template-rows: 26px 24px 26px 34px; row-gap: 3px; align-content: start; justify-items: center; padding: 14px 10px 6px; overflow: hidden; }
+        .room-card.fixed-type { width: 160px; height: 196px; min-width: 160px; flex-shrink: 0; box-sizing: border-box; display: grid; grid-template-rows: 26px 68px 24px 26px 34px; row-gap: 3px; align-content: start; justify-items: center; padding: 14px 10px 6px; overflow: hidden; }
         .room-card.fixed-type h3 { margin: 0; line-height: 24px; height: 24px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.85rem; }
         .fixed-type .room-details { display: contents; }
         .fixed-type .room-details > * { width: 100%; display: flex; justify-content: center; align-items: center; }
@@ -496,8 +496,9 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .delete-room-btn { background: rgba(255, 126, 103, 0.1); color: #FF7E67; border: none; padding: 4px; border-radius: 8px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
         .delete-room-btn:hover { background: #FF7E67; color: white; }
 
-        .adhoc-type-v2 { 
+        .adhoc-type-v2 {
           border: none;
+          padding-top: 12px;
           background: linear-gradient(135deg, #ffffff 0%, #f3f2ff 100%);
           box-shadow: 0 10px 25px rgba(138, 136, 251, 0.12);
           border-bottom: 4px solid var(--primary-color);
