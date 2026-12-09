@@ -2,6 +2,10 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Foto de perfil no cadastro some nas salas
+- **Cadastro (`Onboarding.tsx`, `src/utils/compressImage.ts`)**: a foto e o banner escolhidos no cadastro eram enviados sem compressão. Foto de celular passa fácil de 1 MB e o servidor descartava o campo em silêncio (`sanitizeUser`), então a foto não aparecia nas salas. Agora cadastro e edição usam a mesma compressão (avatar 300 px, banner 800 px, JPEG 70%).
+- **Usuários já criados**: a foto continua no cadastro antigo; basta editar o perfil e salvar a foto de novo.
+
 ## [2026-12-09] - Localização com watchPosition e IP aproximado
 - **Localização (`Discovery.tsx`)**: troca a leitura única do GPS por `watchPosition` em alta precisão. Mostra a precisão (±m) e guarda a última posição precisa por até 2 h. A cascata antiga, que caía no IP após qualquer erro, é removida.
 - **IP como último recurso**: só entra se não houver posição precisa após 20 s, e aparece como "aprox., IP". Posição aproximada não filtra salas por raio. Uma posição precisa nunca é trocada pelo IP.

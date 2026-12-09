@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { Camera, Image as ImageIcon, Check } from 'lucide-react';
+import { compressImage } from '../../utils/compressImage';
 
 interface OnboardingProps {
   onViewChange: (view: 'discovery') => void;
@@ -114,9 +115,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
                    onChange={(e) => {
                      const file = e.target.files?.[0];
                      if (file) {
-                       const reader = new FileReader();
-                       reader.onloadend = () => setFormData({...formData, avatar: reader.result as string});
-                       reader.readAsDataURL(file);
+                       // Comprimido: foto crua pode passar do limite do servidor e sumir nas salas
+                       compressImage(file, 300).then((avatar) => setFormData((prev) => ({...prev, avatar})));
                      }
                    }}
                  />
@@ -137,9 +137,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
                    onChange={(e) => {
                      const file = e.target.files?.[0];
                      if (file) {
-                       const reader = new FileReader();
-                       reader.onloadend = () => setFormData({...formData, banner: reader.result as string});
-                       reader.readAsDataURL(file);
+                       compressImage(file, 800).then((banner) => setFormData((prev) => ({...prev, banner})));
                      }
                    }}
                  />
