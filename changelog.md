@@ -7,6 +7,8 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **IP como último recurso**: só entra se não houver posição precisa após 20 s, e aparece como "aprox., IP". Posição aproximada não filtra salas por raio. Uma posição precisa nunca é trocada pelo IP.
 - **Exibição**: a posição (com rótulo "aprox., IP" ou a precisão) aparece sempre que existir. O erro só aparece quando não há posição nenhuma.
 - **Permissão negada**: o navegador não pede de novo depois de negada, então o app mostra a orientação para liberar nas configurações do navegador, com botão ↺ para tentar outra vez.
+- **Pedido de localização no clique**: o app não pede localização ao abrir (iPhone e PC bloqueiam). O pedido é feito pelo botão, com a primeira leitura por `getCurrentPosition` e depois `watchPosition`. Os erros têm mensagens específicas.
+- **HTTPS**: a localização só existe em página segura. Sem HTTPS, o app avisa "Use https para ativar a localização" e usa IP aproximado.
 - **Correção**: o fallback antigo usava um `location` obsoleto do closure e sobrescrevia qualquer posição anterior pelo ponto de São Paulo.
 
 ## [2026-12-09] - Foto que não aparece em mensagem privada
