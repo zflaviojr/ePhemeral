@@ -514,7 +514,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-link-btn.danger { background: rgba(255,126,103,.15); color: #ff7e67; }
 
         .bolinha-wrapper { padding: 3px; border: 2px solid var(--primary-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: white; box-shadow: 0 5px 15px rgba(138, 136, 251, 0.2); }
-        .bolinha-avatar { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: white; background-size: cover; background-position: center; position: relative; }
+        .bolinha-avatar { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: white; background-size: cover; background-position: center; position: relative; }
         .unread-dot { position: absolute; top: -2px; right: -2px; width: 14px; height: 14px; background: #FF476F; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(255, 71, 111, 0.5); z-index: 10; }
         .unread-pulse { animation: unreadPulseAnimate 1.5s infinite; }
         @keyframes unreadPulseAnimate {
@@ -523,7 +523,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
           100% { box-shadow: 0 0 0 0 rgba(255, 71, 111, 0); }
         }
         .recent-contacts-horizontal { display: flex; gap: 12px; overflow-x: auto; padding: 5px 0 15px; }
-        .recent-contact-bolinha { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 65px; cursor: pointer; transition: transform 0.2s; }
+        .recent-contact-bolinha { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 75px; cursor: pointer; transition: transform 0.2s; }
         .recent-contact-bolinha:active { transform: scale(0.9); }
         .recent-contact-bolinha span { font-size: 0.7rem; font-weight: 700; color: var(--pv-sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
