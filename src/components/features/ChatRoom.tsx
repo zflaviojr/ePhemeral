@@ -16,7 +16,6 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const { activeRoom, messages, addMessage, user, setActiveRoom, joinRoom, leaveRoom, socket, toggleMessageLike } = useEphemeralStore();
   const [inputText, setInputText] = useState('');
   const [showMembers, setShowMembers] = useState(true);
-  const [isLeaving, setIsLeaving] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [activeSenders, setActiveSenders] = useState<Record<string, boolean>>({});
   const [pendingImage, setPendingImage] = useState<string | null>(null);

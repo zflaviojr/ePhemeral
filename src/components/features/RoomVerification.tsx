@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
-import { Shield, FileText, Camera, CheckCircle, ChevronLeft, Upload, Loader2 } from 'lucide-react';
+import { Shield, FileText, Camera, CheckCircle, ChevronLeft, Loader2 } from 'lucide-react';
 
 interface RoomVerificationProps {
   onBack: () => void;

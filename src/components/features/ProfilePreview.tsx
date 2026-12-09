@@ -15,7 +15,6 @@ const InstagramIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
   </svg>
 );
 import { Button, Card } from '../base/Base';
-import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 
 interface ProfilePreviewProps {
   user: any;
