@@ -2,6 +2,11 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Correções de salas efêmeras e troca de sala
+- **Barra de contatos (`ChatRoom.tsx`)**: ao entrar em outra sala, a barra mostrava os participantes da sala anterior (com animação de saída) antes de exibir os da sala nova. Agora a troca de sala zera a barra e cancela timers pendentes da sala anterior.
+- **Sala que some ao voltar para a tela principal (`useEphemeralStore.ts`)**: trocar de sala emitia `leave-room` da sala anterior. Com o usuário sozinho, a sala efêmera era removida. Agora trocar de sala não sai da anterior: só voltar para a tela principal ou trocar de sala não remove ninguém, e a sala só some quando o último participante sai de verdade.
+- **Mensagens de outra sala (`server.cjs`, `useEphemeralStore.ts`)**: o servidor envia `roomId` em `new-message`, e o cliente ignora mensagens de sala que não é a ativa. Assim, o socket que continua na sala anterior não mistura mensagens entre salas.
+
 ## [2026-12-09] - Animação ao recolher a barra de contatos
 - **Chat da sala (`index.css`)**: a barra de participantes agora anima ao recolher e expandir, em vez de sumir de uma vez. A altura, a opacidade e a escala mudam com transição suave, e os avatares entram e saem em sequência escalonada, no mesmo estilo dos ícones da tela principal. Respeita `prefers-reduced-motion`.
 

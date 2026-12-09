@@ -41,22 +41,35 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const [previewUser, setPreviewUser] = useState<any | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const roomIdRef = useRef<string | null>(null);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A entrada na sala é feita por setActiveRoom (store). Não reentrar aqui:
   // cada join extra fazia o servidor reenviar todo o histórico.
 
   useEffect(() => {
     if (!activeRoom) return;
     const storeParts = activeRoom.participants || [];
+
+    // Sala trocada: não há "saída" a animar. Mostra só os participantes da sala nova
+    // e descarta qualquer animação ou timer da sala anterior.
+    if (roomIdRef.current !== activeRoom.id) {
+      roomIdRef.current = activeRoom.id;
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+      setExitingIds(new Set());
+      setLocalParticipants(storeParts);
+      return;
+    }
+
     const currentIds = new Set(storeParts.map(p => p.id));
     const leftParticipants = localParticipants.filter(p => !currentIds.has(p.id) && !exitingIds.has(p.id));
-    
+
     if (leftParticipants.length > 0) {
       setExitingIds(prev => {
         const next = new Set(prev);
         leftParticipants.forEach(p => next.add(p.id));
         return next;
       });
-      setTimeout(() => {
+      exitTimerRef.current = setTimeout(() => {
         setExitingIds(prev => {
           const next = new Set(prev);
           leftParticipants.forEach(p => next.delete(p.id));
@@ -67,7 +80,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
     } else {
       setLocalParticipants(storeParts);
     }
-  }, [activeRoom?.participants]);
+  }, [activeRoom?.id, activeRoom?.participants]);
 
   useEffect(() => {
     if (isAutoScrollEnabled && scrollRef.current) {

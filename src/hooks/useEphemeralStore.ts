@@ -156,6 +156,10 @@ export const useEphemeralStore = create<EphemeralState>()(
         });
         socket.on('new-message', (msg) => {
           set(state => {
+            // O socket pode continuar na sala anterior (ex.: voltou pelo botão inferior).
+            // Mensagens de outra sala não entram na sala ativa.
+            if (msg.roomId && state.activeRoom?.id !== msg.roomId) return state;
+
             // Se a mensagem já existe (optimistic update), não duplica
             if (state.messages.find(m => m.id === msg.id)) return state;
             
@@ -246,10 +250,8 @@ export const useEphemeralStore = create<EphemeralState>()(
           return;
         }
 
-        // Trocou de sala: sai da anterior para não receber as mensagens dela.
-        if (socket && user && previous && previous.id !== room?.id) {
-          socket.emit('leave-room', { roomId: previous.id, userId: user.id });
-        }
+        // Trocar de sala não é sair dela: a sala anterior continua existindo
+        // (o usuário só voltou para a tela principal). Mensagens dela são filtradas no cliente.
         if (socket && room && user) {
           socket.emit('join-room', { roomId: room.id, user });
         }

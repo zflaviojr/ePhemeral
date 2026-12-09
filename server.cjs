@@ -195,7 +195,7 @@ function systemMessage(roomId, text) {
   }
   list.push(msg);
   if (list.length > MAX_MESSAGES_PER_ROOM) list.splice(0, list.length - MAX_MESSAGES_PER_ROOM);
-  io.to(roomId).emit('new-message', msg);
+  io.to(roomId).emit('new-message', { ...msg, roomId });
 }
 
 function liveMessages(roomId) {
@@ -460,7 +460,7 @@ io.on('connection', (socket) => {
     list.push(msg);
     if (list.length > MAX_MESSAGES_PER_ROOM) list.splice(0, list.length - MAX_MESSAGES_PER_ROOM);
 
-    io.to(roomId).emit('new-message', msg);
+    io.to(roomId).emit('new-message', { ...msg, roomId });
   });
 
   socket.on('send-direct-message', (payload) => {
