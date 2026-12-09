@@ -1,4 +1,4 @@
-import { Heart, HeartCrack } from 'lucide-react';
+import { Heart } from 'lucide-react';
 
 interface LikeButtonProps {
   liked: boolean;
@@ -6,7 +6,7 @@ interface LikeButtonProps {
   onToggle: () => void;
 }
 
-// Coração roxo para curtir; quando já curtido, o botão vira coração roxo quebrado para descurtir.
+// Coração roxo vazio = não curtido; coração roxo preenchido = curtido. Tocar alterna o estado.
 export const LikeButton: React.FC<LikeButtonProps> = ({ liked, count, onToggle }) => (
   <button
     type="button"
@@ -16,7 +16,7 @@ export const LikeButton: React.FC<LikeButtonProps> = ({ liked, count, onToggle }
     aria-label={liked ? 'Descurtir' : 'Curtir'}
     title={liked ? 'Descurtir' : 'Curtir'}
   >
-    {liked ? <HeartCrack size={14} strokeWidth={2.2} /> : <Heart size={14} strokeWidth={2.2} />}
+    <Heart size={14} strokeWidth={2.2} fill={liked ? 'currentColor' : 'none'} />
     {count > 0 && <span>{count}</span>}
   </button>
 );
