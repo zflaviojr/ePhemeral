@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
-import { User, Moon, Sun, Shield, FileText, CheckCircle, ChevronRight, X } from 'lucide-react';
+import { User, Moon, Sun, ChevronRight, X } from 'lucide-react';
 
 interface SettingsProps {
   onViewChange: (view: 'discovery' | 'edit-profile') => void;
@@ -10,11 +10,9 @@ interface SettingsProps {
 
 export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { user, rooms } = useEphemeralStore();
+  const { user } = useEphemeralStore();
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-
-  const pendingOrVerifiedRooms = rooms.filter(r => r.type === 'fixed' && (r.isPending || r.isVerified));
 
   const toggleDarkMode = () => {
     setIsDarkMode(!isDarkMode);
@@ -66,25 +64,6 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
               <div className="switch-knob"></div>
            </div>
         </Card>
-
-        <div className="tracking-section">
-           <h3 className="section-subtitle">{t('profile.verification_tracking', 'Acompanhamento de Verificações')}</h3>
-           {pendingOrVerifiedRooms.length === 0 ? (
-             <p className="empty-tracking">{t('profile.no_verifications', 'Nenhuma solicitação ativa.')}</p>
-           ) : (
-             pendingOrVerifiedRooms.map(room => (
-               <Card key={room.id} className="tracking-item">
-                 <div className="tracking-info">
-                   <Shield size={16} className="icon-main-color" />
-                   <span className="room-name-tracking">{room.name}</span>
-                 </div>
-                 <div className={`status-pill ${room.isVerified ? 'verified' : 'pending'}`}>
-                   {room.isVerified ? t('common.verified', 'Verificada') : t('common.pending', 'Pendente')}
-                 </div>
-               </Card>
-             ))
-           )}
-        </div>
 
         <Card className="setting-item logout-item" onClick={() => setShowLogoutConfirm(true)}>
            <div className="setting-label danger-text">

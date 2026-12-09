@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from './hooks/useEphemeralStore';
@@ -7,12 +8,23 @@ import { ChatRoom } from './components/features/ChatRoom';
 import { Settings } from './components/features/Settings';
 import { EditProfile } from './components/features/EditProfile';
 import { RoomVerification } from './components/features/RoomVerification';
+import { SideTab } from './components/base/SideTab';
+import { Home, MessageCircle } from 'lucide-react';
 
 type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-verification';
 
 function App() {
   const { t } = useTranslation();
-  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore();
+  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore(useShallow(s => ({
+    user: s.user,
+    activeRoom: s.activeRoom,
+    pruneMessages: s.pruneMessages,
+    initSocket: s.initSocket,
+    pruneRecentInteractions: s.pruneRecentInteractions,
+    activeDirectChat: s.activeDirectChat,
+    verifyingRoomId: s.verifyingRoomId,
+    setVerifyingRoomId: s.setVerifyingRoomId,
+  })));
   const [currentView, setCurrentView] = useState<View>('auth');
 
   useEffect(() => {
@@ -47,7 +59,8 @@ function App() {
       case 'discovery':
         return <Discovery onViewChange={setCurrentView} />;
       case 'chat':
-        return activeRoom ? <ChatRoom onViewChange={setCurrentView} /> : <Discovery onViewChange={setCurrentView} />;
+        // A sala fica montada (oculta) em renderView abaixo; sem sala, mostra a descoberta.
+        return <Discovery onViewChange={setCurrentView} />;
       case 'settings':
         return <Settings onViewChange={setCurrentView} />;
       case 'edit-profile':
@@ -70,8 +83,36 @@ function App() {
   return (
     <div className="app-container">
       <main className="main-content">
-        {renderView()}
+        {/* A sala fica montada enquanto houver sala ativa, para não sair dela ao abrir outra tela */}
+        {activeRoom && (
+          <div style={{ display: currentView === 'chat' ? 'contents' : 'none' }}>
+            <ChatRoom onViewChange={setCurrentView} />
+          </div>
+        )}
+        {!(currentView === 'chat' && activeRoom) && renderView()}
       </main>
+
+      {/* Aba esquerda: abre a tela principal sem sair da sala */}
+      {user && activeRoom && currentView === 'chat' && !activeDirectChat && (
+        <SideTab
+          side="left"
+          variant="white"
+          icon={<Home size={14} />}
+          label="Início"
+          onAction={() => setCurrentView('discovery')}
+        />
+      )}
+
+      {/* Aba direita: volta para a sala de onde partiu */}
+      {user && activeRoom && currentView !== 'chat' && !activeDirectChat && (
+        <SideTab
+          side="right"
+          variant="room"
+          icon={<MessageCircle size={14} />}
+          label="Sala"
+          onAction={() => setCurrentView('chat')}
+        />
+      )}
       
       {/* Navegação inferior para mobile */}
       {user && currentView !== 'chat' && !activeDirectChat && (

@@ -11,6 +11,9 @@ interface User {
   banner?: string;
   welcomeMessage?: string;
   isOwner?: boolean;
+  instagram?: string;
+  showInstagram?: boolean;
+  showWhatsapp?: boolean;
 }
 
 interface Message {
@@ -22,6 +25,7 @@ interface Message {
   type: 'text' | 'media';
   mediaUrl?: string;
   senderAvatar?: string;
+  likes?: string[];
 }
 
 interface Room {
@@ -36,6 +40,7 @@ interface Room {
   radius?: number;
   expiresAt?: number;
   participants?: User[];
+  participantCount?: number;
   createdBy?: string;
   lat?: number;
   lng?: number;
@@ -74,6 +79,8 @@ interface EphemeralState {
   addRoom: (room: Omit<Room, 'participants'>) => void;
   addMessage: (msg: Omit<Message, 'timestamp'>) => void;
   addDirectMessage: (msg: Omit<DirectMessage, 'timestamp'>) => void;
+  toggleMessageLike: (messageId: string) => void;
+  toggleDirectLike: (messageId: string, otherUserId: string) => void;
   pruneMessages: () => void;
   setRooms: (rooms: Room[]) => void;
   addContact: (user: User) => void;
@@ -108,6 +115,30 @@ export const useEphemeralStore = create<EphemeralState>()(
       initSocket: () => {
         if (get().socket) return;
         const socket = io(SERVER_URL);
+
+        // Reconexão: o servidor não guarda mais o vínculo do socket antigo,
+        // então reanuncia a identidade e volta para a sala ativa.
+        socket.on('connect', () => {
+          const { user, activeRoom } = get();
+          if (!user) return;
+          socket.emit('identify', { user });
+          if (activeRoom) socket.emit('join-room', { roomId: activeRoom.id, user });
+        });
+
+        socket.on('server-error', (err) => {
+          console.warn('[socket] evento recusado pelo servidor:', err);
+        });
+
+        socket.on('room-participants', ({ roomId, participants }) => {
+          const current = get().activeRoom;
+          if (current && current.id === roomId) set({ activeRoom: { ...current, participants } });
+        });
+
+        socket.on('room-closed', ({ roomId }) => {
+          const current = get().activeRoom;
+          set(state => ({ rooms: state.rooms.filter(r => r.id !== roomId) }));
+          if (current?.id === roomId) set({ activeRoom: null, messages: [] });
+        });
         
         socket.on('update-rooms', (rooms) => {
           set({ rooms });
@@ -115,7 +146,8 @@ export const useEphemeralStore = create<EphemeralState>()(
           if (currentActive) {
             const updated = rooms.find((r: Room) => r.id === currentActive.id);
             if (updated) {
-              set({ activeRoom: updated });
+              // A lista de descoberta não traz participantes: preserva os recebidos por 'room-participants'.
+              set({ activeRoom: { ...updated, participants: currentActive.participants } });
             } else if (currentActive.type === 'adhoc') {
               // Ad-hoc room was closed/deleted, return to discovery
               set({ activeRoom: null });
@@ -174,15 +206,50 @@ export const useEphemeralStore = create<EphemeralState>()(
           });
         });
         socket.on('room-history', (history) => set({ messages: history }));
+        socket.on('message-liked', ({ roomId, messageId, likes }) => {
+          set(state => {
+            if (state.activeRoom?.id !== roomId) return state;
+            return { messages: state.messages.map(m => (m.id === messageId ? { ...m, likes } : m)) };
+          });
+        });
+        socket.on('direct-message-liked', ({ messageId, userId, liked }) => {
+          set(state => {
+            const next: Record<string, DirectMessage[]> = {};
+            for (const [chatId, list] of Object.entries(state.directMessages)) {
+              next[chatId] = list.map(m => {
+                if (m.id !== messageId) return m;
+                const current = (m.likes || []).filter(id => id !== userId);
+                return { ...m, likes: liked ? [...current, userId] : current };
+              });
+            }
+            return { directMessages: next };
+          });
+        });
 
         set({ socket });
       },
 
-      setUser: (user) => set({ user }),
+      setUser: (user) => {
+        set({ user });
+        const socket = get().socket;
+        if (socket?.connected && user) socket.emit('identify', { user });
+      },
       setLocation: (location) => set({ location }),
       
       setActiveRoom: (room) => {
-        const { socket, user } = get();
+        const { socket, user, activeRoom: previous } = get();
+
+        // Mesma sala (ex.: saiu pelo botão inferior e voltou clicando na sala):
+        // o socket continua dentro dela, então mantém o histórico e não reentra.
+        if (room && previous && previous.id === room.id) {
+          set({ activeRoom: { ...previous, ...room, participants: previous.participants } });
+          return;
+        }
+
+        // Trocou de sala: sai da anterior para não receber as mensagens dela.
+        if (socket && user && previous && previous.id !== room?.id) {
+          socket.emit('leave-room', { roomId: previous.id, userId: user.id });
+        }
         if (socket && room && user) {
           socket.emit('join-room', { roomId: room.id, user });
         }
@@ -209,7 +276,7 @@ export const useEphemeralStore = create<EphemeralState>()(
       },
 
       addDirectMessage: (msg) => {
-        const { socket, user, activeRoom } = get();
+        const { socket, user } = get();
         const fullMsg = { ...msg, timestamp: Date.now() } as DirectMessage;
         
         // Optimistic update
@@ -229,18 +296,42 @@ export const useEphemeralStore = create<EphemeralState>()(
         }
       },
 
+      toggleMessageLike: (messageId) => {
+        const { socket, activeRoom } = get();
+        if (socket && activeRoom) {
+          socket.emit('toggle-message-like', { roomId: activeRoom.id, messageId });
+        }
+      },
+
+      toggleDirectLike: (messageId, otherUserId) => {
+        const { socket, user, directMessages } = get();
+        if (!user) return;
+        const msg = (directMessages[otherUserId] || []).find(m => m.id === messageId);
+        const liked = !(msg?.likes || []).includes(user.id);
+        if (socket) {
+          socket.emit('toggle-direct-like', { messageId, otherUserId, liked });
+        }
+      },
+
       pruneMessages: () => {
         const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
         set((state) => {
-          const newDirectMessages = { ...state.directMessages };
-          Object.keys(newDirectMessages).forEach(key => {
-            newDirectMessages[key] = newDirectMessages[key].filter(m => m.timestamp > tenMinutesAgo);
-            if (newDirectMessages[key].length === 0) delete newDirectMessages[key];
-          });
+          // Retorna o mesmo estado quando nada expirou: evita re-render a cada 5 s.
+          let dmChanged = false;
+          const newDirectMessages: Record<string, DirectMessage[]> = {};
+          for (const [key, list] of Object.entries(state.directMessages)) {
+            const kept = list.filter(m => m.timestamp > tenMinutesAgo);
+            if (kept.length !== list.length || kept.length === 0) dmChanged = true;
+            if (kept.length > 0) newDirectMessages[key] = kept;
+          }
 
+          const keptMessages = state.messages.filter((m) => m.timestamp > tenMinutesAgo);
+          const msgsChanged = keptMessages.length !== state.messages.length;
+
+          if (!dmChanged && !msgsChanged) return state;
           return {
-            messages: state.messages.filter((m) => m.timestamp > tenMinutesAgo),
-            directMessages: newDirectMessages
+            messages: msgsChanged ? keptMessages : state.messages,
+            directMessages: dmChanged ? newDirectMessages : state.directMessages
           };
         });
       },
@@ -254,9 +345,13 @@ export const useEphemeralStore = create<EphemeralState>()(
         }
       },
 
-      updateUser: (data) => set((state) => ({
-        user: state.user ? { ...state.user, ...data } : null
-      })),
+      updateUser: (data) => {
+        set((state) => ({
+          user: state.user ? { ...state.user, ...data } : null
+        }));
+        const { socket, user } = get();
+        if (socket?.connected && user) socket.emit('identify', { user });
+      },
       
       addContact: (user) => set((state) => {
         if (state.contacts.find(c => c.id === user.id)) return state;
@@ -276,9 +371,10 @@ export const useEphemeralStore = create<EphemeralState>()(
 
       pruneRecentInteractions: () => {
         const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
-        set((state) => ({
-          recentInteractions: state.recentInteractions.filter(ri => ri.timestamp > tenMinutesAgo)
-        }));
+        set((state) => {
+          const kept = state.recentInteractions.filter(ri => ri.timestamp > tenMinutesAgo);
+          return kept.length === state.recentInteractions.length ? state : { recentInteractions: kept };
+        });
       },
 
       joinRoom: (roomId, user) => {

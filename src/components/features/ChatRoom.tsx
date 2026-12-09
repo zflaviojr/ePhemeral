@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useShallow } from 'zustand/react/shallow';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X } from 'lucide-react';
 import { Button, Card } from '../base/Base';
 import { ProfilePreview } from './ProfilePreview';
 import { DirectChat } from './DirectChat';
+import { LikeButton } from './LikeButton';
 
 interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
@@ -12,13 +14,25 @@ interface ChatRoomProps {
 
 export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { activeRoom, messages, addMessage, user, setActiveRoom, joinRoom, leaveRoom, socket } = useEphemeralStore();
+  // Assina só os campos usados aqui: sem isso, a sala (montada mesmo oculta)
+  // re-renderiza a cada atualização de descoberta, contatos ou limpeza de mensagens.
+  const { activeRoom, messages, addMessage, user, setActiveRoom, leaveRoom, toggleMessageLike, activeDirectChat, setActiveDirectChat } = useEphemeralStore(useShallow(s => ({
+    activeRoom: s.activeRoom,
+    messages: s.messages,
+    addMessage: s.addMessage,
+    user: s.user,
+    setActiveRoom: s.setActiveRoom,
+    leaveRoom: s.leaveRoom,
+    toggleMessageLike: s.toggleMessageLike,
+    activeDirectChat: s.activeDirectChat,
+    setActiveDirectChat: s.setActiveDirectChat,
+  })));
   const [inputText, setInputText] = useState('');
   const [showMembers, setShowMembers] = useState(true);
-  const [isLeaving, setIsLeaving] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [activeSenders, setActiveSenders] = useState<Record<string, boolean>>({});
   const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [viewerImage, setViewerImage] = useState<string | null>(null);
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(true);
   
   // Exit animation state
@@ -26,24 +40,9 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const [exitingIds, setExitingIds] = useState<Set<string>>(new Set());
   const [previewUser, setPreviewUser] = useState<any | null>(null);
 
-  const { activeDirectChat, setActiveDirectChat } = useEphemeralStore();
-
   const scrollRef = useRef<HTMLDivElement>(null);
-  const hasAnnounced = useRef(false);
-
-  useEffect(() => {
-    if (socket && user && activeRoom && !hasAnnounced.current) {
-      joinRoom(activeRoom.id, user);
-      addMessage({
-        id: Math.random().toString(36).substr(2, 9),
-        senderId: 'system',
-        senderName: 'Sistema',
-        text: `${user.name} entrou na sala`,
-        type: 'text'
-      });
-      hasAnnounced.current = true;
-    }
-  }, [socket?.id, activeRoom?.id, user?.id]);
+  // A entrada na sala é feita por setActiveRoom (store). Não reentrar aqui:
+  // cada join extra fazia o servidor reenviar todo o histórico.
 
   useEffect(() => {
     if (!activeRoom) return;
@@ -131,14 +130,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
   const confirmLeave = () => {
     if (user && activeRoom) {
-      addMessage({
-        id: Math.random().toString(36).substr(2, 9),
-        senderId: 'system',
-        senderName: 'Sistema',
-        senderAvatar: '',
-        text: `${user.name} saiu da sala`,
-        type: 'text'
-      });
+      // A mensagem "saiu da sala" é gerada pelo servidor (senderId "system").
       leaveRoom(activeRoom.id, user.id);
     }
     setActiveRoom(null);
@@ -164,7 +156,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   ].filter((v, i, a) => a.findIndex(t => t.id === v.id) === i);
 
   return (
-    <div className="chat-container">
+    <div className="chat-container ph-theme">
       <header className="chat-header glass-panel rounded-header shadow-glow">
         <button className="header-btn" onClick={() => setShowLeaveConfirm(true)}>
           <ArrowLeft size={22} />
@@ -173,7 +165,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
           <h2>{activeRoom.name}</h2>
           <div className="room-meta">
             <span className="room-type-tag">{activeRoom.type === 'fixed' ? 'Premium' : 'Efêmera'}</span>
-            <span className="creator-header-tag">by {activeRoom.createdBy || 'Sistema'}</span>
+            <span className="creator-header-tag">by {activeRoom.createdBy || 'Sistema'} · {displayParticipants.length} {displayParticipants.length === 1 ? 'pessoa' : 'pessoas'}</span>
           </div>
         </div>
         <button className="header-btn" onClick={() => setShowMembers(!showMembers)}>
@@ -183,12 +175,13 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
 
       <div className="chat-body-v-layout">
         <div className="chat-middle-section">
-          <aside className={`members-sidebar glass-panel ${showMembers ? 'open' : 'closed'}`}>
+          <aside className={`members-sidebar participants-strip glass-panel ${showMembers ? 'open' : 'closed'}`}>
             <div className="sidebar-scroll">
               {displayParticipants.map(p => (
-                <div 
-                  key={p.id} 
-                  className={`member-avatar ${activeSenders[p.id] ? 'pulse-glow' : ''} ${exitingIds.has(p.id) ? 'member-exit' : ''}`}
+                <div className="member-wrap" key={p.id}>
+                <div
+                  key={p.id}
+                  className={`member-avatar ${activeSenders[p.id] ? 'speaking-glow' : ''} ${exitingIds.has(p.id) ? 'member-exit' : ''}`}
                   style={{ 
                     backgroundImage: p.avatar ? `url(${p.avatar})` : 'none',
                     backgroundColor: p.avatar ? 'transparent' : 'white',
@@ -201,6 +194,8 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                   onClick={() => p.id !== user?.id && setPreviewUser(p)}
                 >
                   {!p.avatar && p.name[0]}
+                </div>
+                <span className="member-name">{p.name.split(' ')[0]}</span>
                 </div>
               ))}
             </div>
@@ -226,10 +221,15 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
               
               return (
                 <div key={msg.id} className={`msg-row ${isOwn ? 'row-own' : ''}`}>
-                  {!isOwn && (
+                  {(
                     <div 
                       className="msg-avatar-pill"
-                      style={{ 
+                      role="button"
+                      title={msg.senderName}
+                      onClick={() => setPreviewUser(
+                        activeRoom?.participants?.find((p: any) => p.id === msg.senderId) ?? { id: msg.senderId, name: msg.senderName, avatar: msg.senderAvatar }
+                      )}
+                      style={{ cursor: 'pointer', 
                         backgroundImage: msg.senderAvatar ? `url(${msg.senderAvatar})` : 'none',
                         backgroundColor: msg.senderAvatar ? 'transparent' : 'white',
                         backgroundSize: 'cover',
@@ -241,15 +241,22 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                     </div>
                   )}
                   <div className={`msg-wrapper ${isOwn ? 'msg-own' : ''} ${isDissolving ? 'msg-dissolve' : ''}`}>
-                    {!isOwn && <div className="msg-sender">{msg.senderName}</div>}
+                    {!isOwn && <div className="msg-sender" style={{ cursor: 'pointer' }} onClick={() => setPreviewUser(activeRoom?.participants?.find((p: any) => p.id === msg.senderId) ?? { id: msg.senderId, name: msg.senderName, avatar: msg.senderAvatar })}>{msg.senderName}</div>}
                     <div className="msg-bubble shadow-sm">
                       {msg.type === 'media' && msg.mediaUrl && (
                         <div className="msg-media">
-                          <img src={msg.mediaUrl} alt="Content" />
+                          <img src={msg.mediaUrl} alt="Content" onClick={() => setViewerImage(msg.mediaUrl!)} style={{ cursor: 'zoom-in' }} />
                         </div>
                       )}
                       {msg.text && <div className="msg-text">{msg.text}</div>}
                       <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                    </div>
+                    <div className="msg-like-row">
+                      <LikeButton
+                        liked={!!user && !!msg.likes?.includes(user.id)}
+                        count={msg.likes?.length ?? 0}
+                        onToggle={() => toggleMessageLike(msg.id)}
+                      />
                     </div>
                   </div>
                 </div>
@@ -258,7 +265,13 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
           </div>
         </div>
 
-        {pendingImage && (
+        {viewerImage && (
+        <div className="image-viewer-overlay" onClick={() => setViewerImage(null)}>
+          <img className="image-viewer-img" src={viewerImage} alt="Imagem ampliada" onClick={(e) => e.stopPropagation()} />
+          <button className="image-viewer-close" onClick={() => setViewerImage(null)} aria-label="Fechar"><X size={22} /></button>
+        </div>
+      )}
+      {pendingImage && (
           <div className="image-preview-stage-full glass-panel shadow-glow">
             <div className="preview-container">
               <img src={pendingImage} alt="Pending" />

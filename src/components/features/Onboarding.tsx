@@ -16,6 +16,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
     phone: '',
     name: '',
     welcomeMessage: '',
+    instagram: '',
+    showInstagram: false,
+    showWhatsapp: false,
     avatar: '',
     banner: ''
   });
@@ -82,6 +85,25 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
               />
             </div>
 
+            <div className="form-group">
+              <label>Instagram</label>
+              <input
+                className="input-base"
+                type="text"
+                placeholder="@seuusuario"
+                value={formData.instagram}
+                onChange={(e) => setFormData({...formData, instagram: e.target.value.replace(/^@+/, '').trim()})}
+              />
+              <label className="social-field-row">
+                <input type="checkbox" checked={formData.showInstagram} onChange={(e) => setFormData({...formData, showInstagram: e.target.checked})} />
+                Mostrar Instagram no meu cartão
+              </label>
+              <label className="social-field-row">
+                <input type="checkbox" checked={formData.showWhatsapp} onChange={(e) => setFormData({...formData, showWhatsapp: e.target.checked})} />
+                Mostrar meu WhatsApp no meu cartão
+              </label>
+            </div>
+
             <div className="profile-uploads-grid">
                <div className="upload-item">
                  <input 
@@ -137,6 +159,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
       </Card>
       
       <style>{`
+        .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--text-secondary, #666); cursor: pointer; }
+        .social-field-row input { width: 16px; height: 16px; accent-color: var(--primary-color); }
+
         .onboarding-container { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-lg); background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg-grey) 100%); font-family: 'Inter', sans-serif; }
         .brand-section { text-align: center; margin-bottom: var(--space-xl); }
         .brand-section h1 { color: var(--primary-dark); font-size: 3.5rem; margin: 0; font-weight: 900; letter-spacing: -2px; }

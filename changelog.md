@@ -2,6 +2,93 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-09] - Versão estável v1.2.0 e otimização de lentidões
+- **Versão estável (`v1.2.0`)**: tag criada sobre o estado da `feature/design-proposta` (novo design de salas em cenas, cabeçalho e chats, curtidas) com o build passando.
+- **Build (`ChatRoom.tsx`, `ProfilePreview.tsx`, `RoomVerification.tsx`)**: removidas variáveis e imports não usados que impediam `npm run build`.
+- **Performance (`useEphemeralStore.ts`)**:
+  - `pruneMessages` e `pruneRecentInteractions` (rodam a cada 5 s) devolvem o mesmo estado quando nada expirou. Antes, criavam novos arrays e re-renderizavam o app inteiro a cada ciclo.
+  - `setActiveRoom` não reentra na mesma sala: ao voltar clicando na sala (depois de sair pelo botão inferior), mantém o histórico em vez de limpar e pedir tudo de novo ao servidor.
+  - Ao trocar de sala, envia `leave-room` da anterior, para que as mensagens dela não apareçam na sala nova.
+- **Renderização (`ChatRoom.tsx`, `Discovery.tsx`, `App.tsx`)**: seletores com `useShallow`, assinando só os campos usados. A sala fica montada oculta e antes re-renderizava a cada atualização da store.
+- **Entrada na sala (`ChatRoom.tsx`)**: removido o `join-room` duplicado, que fazia o servidor reenviar todo o histórico (com mídia em base64) uma segunda vez.
+- **Descoberta (`RoomScene.tsx`)**: cena das salas memoizada (`React.memo`), para não recalcular os SVGs a cada atualização da lista.
+
+## [2026-12-08] - Curtir mensagens com coração roxo
+- **Salas (`server.cjs`, `useEphemeralStore.ts`)**: eventos `toggle-message-like` e `message-liked`. O servidor guarda a lista de quem curtiu cada mensagem e envia a lista atualizada à sala.
+- **Mensagens privadas (`server.cjs`)**: evento `toggle-direct-like` repassado a remetente e destinatário (`direct-message-liked`). DMs não são persistidas, então as curtidas também não são.
+- **Interface (`LikeButton.tsx`, `ChatRoom.tsx`, `DirectChat.tsx`)**: botão com coração roxo para curtir. Depois de curtido, o botão mostra um coração roxo quebrado para descurtir, com a contagem ao lado.
+
+## [2026-12-08] - Mensagens informativas de entrar/sair
+- **Cliente (`ChatRoom.tsx`)**: ao sair da sala, deixou de enviar a mensagem "saiu da sala" pelo `send-message`. Esse envio fazia o servidor reescrever o remetente para o usuário (bolha comum) e duplicava a mensagem gerada pelo servidor.
+- **Servidor (`server.cjs`)**: a mensagem informativa de entrada e saída continua gerada só pelo servidor, com `senderId: 'system'`, exibida como texto centralizado e discreto.
+
+## [2026-12-08] - Robustez e escala do backend
+- **Backend (`server.cjs`)**:
+  - Porta padrão `3101` (a documentação antiga citava `3001`). O proxy do Vite (`vite.config.ts`) passou a apontar para `3101`, com override por `VITE_BACKEND_URL`.
+  - `send-message` só aceita salas existentes em que o socket está dentro. Mensagens usam o `senderId` do socket, nunca o do payload.
+  - Limite de taxa por socket (token bucket, rajada 40, 10/s) e limites de tamanho para texto, mídia e imagens de perfil/sala.
+  - Poda por `setInterval` de 30 s, com limite de 200 mensagens por sala. Não há mais `filter` a cada envio.
+  - Reconexão: evento `identify` com a identidade do usuário. O grupo de sockets por usuário só agenda a remoção (carência de 2 min) quando o último socket sai.
+  - Persistência: só salas `fixed` vão para `rooms.json`, com escrita com debounce, atômica (arquivo temporário e `rename`) e gravação no encerramento. Um `rooms.json` inválido é preservado como backup.
+  - Salas efêmeras (`adhoc`) vivem só em memória e expiram por `expiresAt` (padrão 1 h, máximo 2 h). Salas fixas aceitam `expiresAt` opcional, pronto para o prazo pago.
+  - DMs: entregues por sala de socket `user:<id>`. Se o destinatário está offline, a mensagem fica numa fila curta (100 por usuário, 10 min) e é entregue na volta.
+  - `update-rooms` leve (`participantCount`, sem lista de participantes). A lista completa vai só para os membros, no evento `room-participants`.
+  - Autorização: só o criador (`createdById`) pode excluir a sala ou pedir verificação. `isVerified` não pode mais ser definido pelo cliente na criação.
+  - Eventos `server-error` (recusas) e `room-closed` (sala encerrada ou removida).
+  - Endpoint `GET /health` com contadores de sockets, usuários, salas e memória.
+- **Cliente (`useEphemeralStore.ts`, `Discovery.tsx`)**:
+  - Reenvia `identify` e `join-room` em cada `connect`, incluindo reconexões. Reenvia `identify` quando o perfil muda.
+  - Recebe `room-participants` e `room-closed`. Contador de participantes da descoberta usa `participantCount`.
+- **Testes (`tools/`)**:
+  - `tools/load-test.cjs`: simulação de carga (`USERS`, `ROOMS`, `DURATION_S`). Com 1000 usuários, 100 salas e 25 s: 25 mil mensagens, 253 mil entregas, latência p95 de 139 ms, 8 mil DMs e reconexões 10/10.
+  - `tools/integration-check.cjs`: 13 verificações de persistência, posse de sala, DMs offline e recarga após reinício.
+
+## [2026-12-08] - Restore Discreet Join/Leave Messages (`server.cjs`)
+- **Backend (`server.cjs`)**:
+  - `buildMessage` passou a preservar `senderId: 'system'` nas mensagens informativas de entrada e saída, que voltavam a ser tratadas como mensagens de usuário (bolhas).
+- **Chat (`ChatRoom.tsx`, `index.css`)**:
+  - Mensagens informativas voltam a ser texto centralizado e discreto, sem bolha.
+
+## [2026-12-08] - Instagram & WhatsApp on Profile (`74312cc`)
+- **Profile Fields (`Onboarding.tsx`, `EditProfile.tsx`, `useEphemeralStore.ts`)**:
+  - Added an Instagram field to sign-up and profile editing; a leading `@` is stripped automatically.
+  - Added options to show Instagram and WhatsApp on the user's profile card.
+- **Profile Card (`ProfilePreview.tsx`)**:
+  - The card shows Instagram and WhatsApp only when the user has allowed it.
+
+## [2026-12-07] - Deploy na VPS e scripts de operação
+- **Backend (`server.cjs`)**:
+  - Porta do backend alterada de `3001` para `3101` na VPS, porque a `3001` já é usada por outro serviço. Esta é uma mudança específica da VPS.
+- **Scripts de operação (`build.sh`, `start.sh`, `stop.sh`)**:
+  - Versionados no repositório. `build.sh` instala dependências, gera o frontend com Vite, configura o serviço systemd do backend e o site do nginx na porta 8080.
+- **Ambiente de produção**:
+  - `/opt/ephemeral` passou a ser um clone Git do branch `claude/project-thread-km4n4a`, servido pelo nginx e pelo `ephemeral-backend`.
+
+## [2026-12-07] - Chat Image Viewer & Side Tabs
+- **Image Viewer (`ChatRoom.tsx`, `DirectChat.tsx`, `index.css`)**:
+  - Images in room and private chats open full screen on tap, with a close button and tap-outside to close.
+  - Styled with `.image-viewer-*` classes that fit the mobile viewport and respect safe-area insets.
+- **Side Tabs (`SideTab.tsx`, `App.tsx`, `index.css`)**:
+  - Added a collapsible white tab on the left inside a room to open the home screen without leaving the room.
+  - Added a collapsible room-colored tab on the right on home screens to return to the room.
+  - Tabs are small, sit above the message bar, stay anchored to the 480px app column, and collapse to a handle at the edge.
+- **Room Persistence (`App.tsx`)**:
+  - The active room stays mounted while another screen is open, so returning does not re-announce the join.
+
+## [2026-12-07] - Discovery Header, Room Section Toggles & Server Port
+- **Discovery Header (`Discovery.tsx`)**:
+  - Reduced header top padding from `58px` to `16px` and bottom padding from `64px` to `40px`.
+  - Reduced the stats bar vertical padding from `14px` to `8px` and the number size from `1.25rem` to `1.1rem`.
+- **Collapsible Room Sections (`Discovery.tsx`)**:
+  - Added a collapse/expand toggle to the left of the "+" button in the Fixed Rooms (`Salas Fixas`) and Ephemeral Rooms (`Salas Efêmeras`) sections, with a fade and collapse animation of about 0.35s (commit `ce51217`).
+- **Deployment Scripts**:
+  - Added `build.sh` to build the app.
+  - Added `start.sh` to start the app.
+  - Added `stop.sh` to stop the app.
+  - Pushed to GitHub in commit `e2e4c26` on branch `claude/project-thread-km4n4a`.
+- **Server (`server.cjs`)**:
+  - Changed the server port to `3101`.
+
 ## [2026-04-27] - Ephemeral Direct Messaging & UI Refinements
 - **Profile Preview (`ProfilePreview.tsx`)**:
   - Created user profile preview modal triggered when clicking a participant's avatar in a room sidebar, with a button to start a 1-on-1 direct chat.

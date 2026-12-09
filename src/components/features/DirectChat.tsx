@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { ArrowLeft, Send, Image as ImageIcon, Info, X } from 'lucide-react';
+import { LikeButton } from './LikeButton';
 
 interface DirectChatProps {
   onBack: () => void;
@@ -9,10 +10,11 @@ interface DirectChatProps {
 
 export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   const { t } = useTranslation();
-  const { activeDirectChat, directMessages, addDirectMessage, user } = useEphemeralStore();
+  const { activeDirectChat, directMessages, addDirectMessage, user, toggleDirectLike } = useEphemeralStore();
   const [inputText, setInputText] = useState('');
   const [isLeaving, setIsLeaving] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [viewerImage, setViewerImage] = useState<string | null>(null);
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(true);
   
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -73,7 +75,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   if (!activeDirectChat) return null;
 
   return (
-    <div className={`chat-container ${isLeaving ? 'animate-leave' : ''}`}>
+    <div className={`chat-container ph-theme ${isLeaving ? 'animate-leave' : ''}`}>
       <header className="chat-header glass-panel rounded-header shadow-glow">
         <button className="header-btn" onClick={handleExit}>
           <ArrowLeft size={22} />
@@ -124,11 +126,18 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
                   <div className={`msg-bubble shadow-sm`}>
                     {msg.type === 'media' && msg.mediaUrl && (
                       <div className="msg-media">
-                        <img src={msg.mediaUrl} alt="Content" />
+                        <img src={msg.mediaUrl} alt="Content" onClick={() => setViewerImage(msg.mediaUrl!)} style={{ cursor: 'zoom-in' }} />
                       </div>
                     )}
                     {msg.text && <div className="msg-text">{msg.text}</div>}
                     <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                  </div>
+                  <div className="msg-like-row">
+                    <LikeButton
+                      liked={!!user && !!msg.likes?.includes(user.id)}
+                      count={msg.likes?.length ?? 0}
+                      onToggle={() => activeDirectChat && toggleDirectLike(msg.id, activeDirectChat.id)}
+                    />
                   </div>
                 </div>
               </div>
@@ -136,7 +145,13 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
           })}
         </div>
 
-        {pendingImage && (
+        {viewerImage && (
+        <div className="image-viewer-overlay" onClick={() => setViewerImage(null)}>
+          <img className="image-viewer-img" src={viewerImage} alt="Imagem ampliada" onClick={(e) => e.stopPropagation()} />
+          <button className="image-viewer-close" onClick={() => setViewerImage(null)} aria-label="Fechar"><X size={22} /></button>
+        </div>
+      )}
+      {pendingImage && (
           <div className="image-preview-stage-full glass-panel shadow-glow">
             <div className="preview-container">
               <img src={pendingImage} alt="Pending" />
