@@ -184,10 +184,13 @@ const scenes: Record<SceneKind, React.ReactNode> = {
     <rect x="16" y="46" width="32" height="3" fill="#9b7dd4" />
   </>),
   shop: (<>
-    <path d="M14 26 h36 l-3 -8 h-30z" fill="#7c5cbf" />
-    <rect x="16" y="26" width="32" height="24" fill="#9b7dd4" />
-    <rect x="22" y="36" width="8" height="14" fill="#ffeaa7" className="rs-glow" />
-    <rect x="34" y="36" width="8" height="8" fill="#c4b0e8" />
+    <path d="M18 26 Q18 14 24 14 Q30 14 30 26" fill="none" stroke="#7c5cbf" strokeWidth="2.5" strokeLinecap="round" />
+    <rect x="11" y="26" width="20" height="22" rx="2" fill="#9b7dd4" />
+    <circle className="rs-glow" cx="21" cy="36" r="2.2" fill="#ffeaa7" />
+    <path d="M40 30 Q40 20 46 20 Q52 20 52 30" fill="none" stroke="#6b4aa0" strokeWidth="2.5" strokeLinecap="round" />
+    <rect x="34" y="30" width="20" height="18" rx="2" fill="#7c5cbf" />
+    <circle className="rs-glow d2" cx="43" cy="40" r="2.2" fill="#ffeaa7" />
+    <rect x="8" y="50" width="48" height="3" rx="1.5" fill="#c4b0e8" />
   </>),
   bank: (<>
     <path d="M12 26 L32 14 L52 26Z" fill="#7c5cbf" />
