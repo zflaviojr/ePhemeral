@@ -6,6 +6,7 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Localização (`Discovery.tsx`)**: troca a leitura única do GPS por `watchPosition` em alta precisão. Mostra a precisão (±m) e guarda a última posição precisa por até 2 h. A cascata antiga, que caía no IP após qualquer erro, é removida.
 - **IP como último recurso**: só entra se não houver posição precisa após 20 s, e aparece como "aprox., IP". Posição aproximada não filtra salas por raio. Uma posição precisa nunca é trocada pelo IP.
 - **Exibição**: a posição (com rótulo "aprox., IP" ou a precisão) aparece sempre que existir. O erro só aparece quando não há posição nenhuma.
+- **Permissão negada**: o navegador não pede de novo depois de negada, então o app mostra a orientação para liberar nas configurações do navegador, com botão ↺ para tentar outra vez.
 - **Correção**: o fallback antigo usava um `location` obsoleto do closure e sobrescrevia qualquer posição anterior pelo ponto de São Paulo.
 
 ## [2026-12-09] - Foto que não aparece em mensagem privada

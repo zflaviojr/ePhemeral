@@ -73,7 +73,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
     if (currentLocation() && !currentLocation()?.approx) return;
     if (ip) {
       setLocation({ ...ip, approx: true });
-      setLocationError('Aproximada pela rede (IP)');
     } else {
       setLocationError('Localização indisponível');
     }
@@ -136,7 +135,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       if (err.code === 1) {
         // Permissão negada: para de observar e usa IP como aproximação.
         stopWatch();
-        setLocationError('Permissão negada');
+        setLocationError('Permissão negada. Libere a localização nas configurações do navegador e toque em ↺');
         void fallbackToIP();
         return;
       }
@@ -246,7 +245,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                 >
                   {`${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`}
                   {location.approx ? ' (aprox., IP)' : location.accuracy ? ` ±${Math.round(location.accuracy)} m` : ''}
-                  {locationError ? ' ↺' : ''}
+                  {locationError ? ` · ${locationError} ↺` : ''}
                 </span>
               ) : locationError && !locationError.includes('Obtendo') ? (
                 <span onClick={requestLocation} className="clickable" title="Tentar novamente">
