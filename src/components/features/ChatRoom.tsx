@@ -2,11 +2,12 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
-import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X } from 'lucide-react';
+import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X, LogOut } from 'lucide-react';
 import { Button, Card } from '../base/Base';
 import { ProfilePreview } from './ProfilePreview';
 import { DirectChat } from './DirectChat';
 import { LikeButton } from './LikeButton';
+import { SideTab } from '../base/SideTab';
 
 interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
@@ -171,7 +172,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   return (
     <div className="chat-container ph-theme">
       <header className="chat-header glass-panel rounded-header shadow-glow">
-        <button className="header-btn" onClick={() => setShowLeaveConfirm(true)}>
+        <button className="header-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar para a tela inicial" title="Voltar para a tela inicial">
           <ArrowLeft size={22} />
         </button>
         <div className="room-info-header">
@@ -314,6 +315,14 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
           </button>
         </footer>
       </div>
+
+      <SideTab
+        side="left"
+        variant="white"
+        icon={<LogOut size={14} />}
+        label="Sair"
+        onAction={() => setShowLeaveConfirm(true)}
+      />
 
       {showLeaveConfirm && (
         <div className="modal-overlay">

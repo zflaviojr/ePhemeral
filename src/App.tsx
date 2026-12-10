@@ -7,19 +7,16 @@ import { ChatRoom } from './components/features/ChatRoom';
 import { Settings } from './components/features/Settings';
 import { EditProfile } from './components/features/EditProfile';
 import { RoomVerification } from './components/features/RoomVerification';
-import { SideTab } from './components/base/SideTab';
-import { Home, MessageCircle } from 'lucide-react';
 
 type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-verification';
 
 function App() {
-  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore(useShallow(s => ({
+  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore(useShallow(s => ({
     user: s.user,
     activeRoom: s.activeRoom,
     pruneMessages: s.pruneMessages,
     initSocket: s.initSocket,
     pruneRecentInteractions: s.pruneRecentInteractions,
-    activeDirectChat: s.activeDirectChat,
     verifyingRoomId: s.verifyingRoomId,
     setVerifyingRoomId: s.setVerifyingRoomId,
   })));
@@ -90,28 +87,7 @@ function App() {
         {!(currentView === 'chat' && activeRoom) && renderView()}
       </main>
 
-      {/* Aba esquerda: abre a tela principal sem sair da sala */}
-      {user && activeRoom && currentView === 'chat' && !activeDirectChat && (
-        <SideTab
-          side="left"
-          variant="white"
-          icon={<Home size={14} />}
-          label="Início"
-          onAction={() => setCurrentView('discovery')}
-        />
-      )}
-
-      {/* Aba direita: volta para a sala de onde partiu */}
-      {user && activeRoom && currentView !== 'chat' && !activeDirectChat && (
-        <SideTab
-          side="right"
-          variant="room"
-          icon={<MessageCircle size={14} />}
-          label="Sala"
-          onAction={() => setCurrentView('chat')}
-        />
-      )}
-      
+      {/* A aba de Sair da sala fica dentro de ChatRoom (só existe nas salas de chat). */}
     </div>
   );
 }

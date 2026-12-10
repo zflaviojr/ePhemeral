@@ -64,15 +64,15 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
   };
 
   return (
-    <div className="edit-profile-container">
-      <header className="edit-header glass-panel rounded-header shadow-glow">
+    <div className="edit-profile-container ph-theme">
+      <header className="edit-header">
         <button type="button" className="back-btn" onClick={() => onViewChange('settings')}>
-          <ArrowLeft size={22} className="icon-main-color" />
+          <ArrowLeft size={22} />
         </button>
         <div className="header-title-wrapper">
-          <h2 className="title-main-color">{t('profile.edit_profile')}</h2>
+          <h2>{t('profile.edit_profile')}</h2>
         </div>
-        <div style={{ width: 40 }}></div>
+        <div style={{ width: 36 }}></div>
       </header>
 
       <form className="edit-content" onSubmit={handleSubmit}>
@@ -131,27 +131,28 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
       </form>
 
       <style>{`
-
-        .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--text-secondary, #666); cursor: pointer; }
-        .social-field-row input { width: 16px; height: 16px; accent-color: var(--primary-color); }
-        .edit-profile-container { height: 100%; display: flex; flex-direction: column; background: var(--bg-grey); font-family: 'Inter', sans-serif; overflow: hidden; }
-        .edit-header { display: flex; align-items: center; padding: 15px 20px; gap: 15px; z-index: 100; flex-shrink: 0; background: rgba(248, 249, 250, 0.8); backdrop-filter: blur(10px); }
-        .rounded-header { border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; margin: 0 4px; }
-        .shadow-glow { box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
-        .icon-main-color { color: var(--primary-dark); }
-        .title-main-color { color: var(--primary-dark); font-size: 1.1rem; margin: 0; font-weight: 800; }
-        .label-main-color { font-size: 0.9rem; color: var(--primary-dark); font-weight: 700; margin-left: 5px; opacity: 0.8; }
+        .edit-profile-container { flex-shrink: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
+        .edit-header { position: relative; display: flex; align-items: center; padding: 12px 16px 40px; gap: 12px; flex-shrink: 0; background: var(--pv-header); color: #fff; }
+        .edit-header::after { content: ''; position: absolute; bottom: -20px; left: -10%; right: -10%; height: 40px; background: var(--pv-bg); border-radius: 50% 50% 0 0; }
+        .edit-header h2 { font-family: 'Quicksand', sans-serif; font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -0.3px; color: #fff; }
         .header-title-wrapper { flex: 1; text-align: center; }
-        .edit-content { flex: 1; overflow-y: auto; padding: 25px 20px 120px; -webkit-overflow-scrolling: touch; }
+        .back-btn { background: rgba(255,255,255,.18); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; padding: 0; -webkit-tap-highlight-color: transparent; }
+        .back-btn:active { transform: scale(.92); }
+        .edit-content { padding: 20px 16px 120px; }
         .image-edit { position: relative; margin-bottom: 60px; }
-        .banner-edit { height: 150px; background-color: var(--primary-light); background-size: cover; background-position: center; border-radius: 20px; position: relative; overflow: hidden; }
-        .avatar-edit { width: 100px; height: 100px; background-color: white; background-size: cover; background-position: center; border-radius: 50%; border: 4px solid var(--bg-grey); position: absolute; bottom: -50px; left: 20px; z-index: 5; }
-        .edit-img-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.25); border: none; color: white; display: flex; align-items: center; justify-content: center; opacity: 1; cursor: pointer; border-radius: inherit; }
-        .back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; padding: 8px; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
-        .form-card { display: flex; flex-direction: column; gap: 20px; margin-top: 20px; border-radius: 30px; }
+        .banner-edit { height: 150px; background: var(--pv-header); background-size: cover; background-position: center; border-radius: 24px; position: relative; overflow: hidden; }
+        .avatar-edit { width: 100px; height: 100px; background-color: var(--pv-accent-light); background-size: cover; background-position: center; border-radius: 50%; border: 4px solid var(--pv-bg); position: absolute; bottom: -50px; left: 20px; z-index: 5; box-shadow: 0 6px 18px rgba(124,92,191,.25); }
+        .edit-img-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(124,92,191,0.35); border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: inherit; }
+        .form-card { display: flex; flex-direction: column; gap: 20px; margin-top: 20px; border-radius: 24px; padding: 22px 18px; background: var(--pv-card) !important; box-shadow: 0 4px 20px rgba(124,92,191,.12) !important; }
         .form-group { display: flex; flex-direction: column; gap: 8px; }
-        .input-base { border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-md); outline: none; font-size: 1rem; color: var(--text-main); background: white; -webkit-tap-highlight-color: transparent; }
+        .label-main-color { font-size: 0.9rem; color: var(--pv-accent); font-weight: 700; margin-left: 5px; }
+        .input-base { border: 1.5px solid var(--pv-accent-light); padding: 12px 14px; border-radius: 16px; outline: none; font-family: 'Nunito', sans-serif; font-size: 1rem; color: var(--pv-text); background: var(--pv-input-bg); -webkit-tap-highlight-color: transparent; }
+        .input-base::placeholder { color: var(--pv-sub); opacity: .8; }
+        .input-base:focus { border-color: var(--pv-accent); }
         textarea.input-base { min-height: 100px; resize: none; }
+        .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.88rem; color: var(--pv-sub); font-weight: 600; cursor: pointer; }
+        .social-field-row input { width: 16px; height: 16px; accent-color: var(--pv-accent); }
+        .form-card .button-primary { background: var(--pv-accent); box-shadow: 0 6px 16px rgba(124,92,191,.35); height: 50px; border-radius: 18px; font-family: 'Quicksand', sans-serif; font-size: 1rem; }
       `}</style>
     </div>
   );
