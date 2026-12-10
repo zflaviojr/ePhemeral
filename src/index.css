@@ -59,84 +59,6 @@ body {
   flex-direction: column;
 }
 
-/* Bottom Navigation */
-.bottom-nav {
-  position: fixed;
-  bottom: var(--space-md);
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 32px);
-  max-width: 440px;
-  height: 64px;
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  border-radius: var(--radius-full);
-  z-index: 50;
-  padding: 0 var(--space-md);
-  box-shadow: var(--shadow-md);
-}
-
-.bottom-nav button {
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  font-weight: 600;
-  font-size: 0.9rem;
-  padding: 8px 16px;
-  border-radius: var(--radius-full);
-  transition: all 0.2s;
-  cursor: pointer;
-}
-
-.bottom-nav button.active {
-  color: #FFFFFF;
-  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
-}
-
-/* Barra inferior recolhível: fechada por padrão, com um botão pequeno no final da tela para reabrir */
-.bottom-nav {
-  transition: transform 0.3s ease, opacity 0.3s ease;
-}
-
-.bottom-nav.collapsed {
-  transform: translate(-50%, calc(100% + 24px));
-  opacity: 0;
-  pointer-events: none;
-}
-
-.bottom-nav.open {
-  transform: translateX(-50%);
-  opacity: 1;
-}
-
-.bottom-nav button.bottom-nav-toggle {
-  padding: 4px 8px;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-}
-
-.bottom-nav-reveal {
-  position: fixed;
-  bottom: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 50;
-  width: 44px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: var(--radius-full);
-  background: var(--primary-color);
-  color: #FFFFFF;
-  cursor: pointer;
-  box-shadow: var(--shadow-md);
-  padding: 0;
-}
-
 /* Modular Input Classes */
 .input-base {
   width: 100%;
@@ -288,7 +210,7 @@ body {
 .msg-own .msg-time { color: rgba(255,255,255,0.5); }
 .msg-like-row { display: flex; margin-top: 2px; padding: 0 4px; }
 .msg-own .msg-like-row { justify-content: flex-end; }
-.msg-like-btn { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: none; padding: 2px 4px; cursor: pointer; color: #7c3aed; font-size: 0.7rem; font-weight: 700; border-radius: 999px; transition: transform 0.15s ease; }
+.msg-like-btn { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: none; padding: 2px 4px; cursor: pointer; color: #c4b5fd; font-size: 0.7rem; font-weight: 700; border-radius: 999px; transition: transform 0.15s ease; }
 .msg-like-btn:hover { transform: scale(1.1); }
 .msg-like-btn:active { transform: scale(0.92); }
 .msg-like-btn.is-liked { color: #7c3aed; }

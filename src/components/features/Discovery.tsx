@@ -3,7 +3,7 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore, getUserColor } from '../../hooks/useEphemeralStore';
 import { Button } from '../base/Base';
-import { MapPin, Plus, X, ChevronRight, Trash2 } from 'lucide-react';
+import { MapPin, Plus, X, ChevronRight, Trash2, Settings } from 'lucide-react';
 import { DirectChat } from './DirectChat';
 import { RoomScene } from '../base/RoomScene';
 
@@ -256,11 +256,22 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               )}
             </div>
           </div>
-          <div
-            className="pv-avatar"
-            style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none' } as any}
-          >
-            {!user?.avatar && (user?.name?.[0] ?? '?')}
+          <div className="pv-top-actions">
+            <button
+              type="button"
+              className="pv-settings-btn"
+              onClick={() => onViewChange('settings')}
+              aria-label="Configurações"
+              title="Configurações"
+            >
+              <Settings size={20} />
+            </button>
+            <div
+              className="pv-avatar"
+              style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none' } as any}
+            >
+              {!user?.avatar && (user?.name?.[0] ?? '?')}
+            </div>
           </div>
         </div>
       </header>
@@ -476,6 +487,9 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .pv-titles h1 { font-family: 'Quicksand', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; margin: 0; }
         .pv-location { display: flex; align-items: center; gap: 4px; font-size: 13px; opacity: .85; margin-top: 4px; }
+        .pv-top-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; flex-shrink: 0; }
+        .pv-settings-btn { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.45); color: #fff; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; }
+        .pv-settings-btn:active { transform: scale(0.92); }
         .pv-avatar { width: 70px; height: 70px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.3) center/cover no-repeat; border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
 
         .pv-sections { padding: 0 16px; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }

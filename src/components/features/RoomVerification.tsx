@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
-import { Shield, FileText, Camera, CheckCircle, ChevronLeft, Loader2 } from 'lucide-react';
+import { Shield, Receipt, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode } from 'lucide-react';
+import { PIX_CONFIG } from '../../config/pix';
+import { buildPixPayload } from '../../utils/pix';
 
 interface RoomVerificationProps {
   onBack: () => void;
@@ -15,19 +18,52 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   const room = rooms.find(r => r.id === roomId);
   
   const [idPhoto, setIdPhoto] = useState<string | null>(null);
-  const [billPhoto, setBillPhoto] = useState<string | null>(null);
+  const [paymentPhoto, setPaymentPhoto] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  const pixReady = PIX_CONFIG.key.trim().length > 0;
+  const pixCode = useMemo(
+    () => (pixReady ? buildPixPayload({
+      key: PIX_CONFIG.key,
+      amount: PIX_CONFIG.amount,
+      merchantName: PIX_CONFIG.merchantName,
+      merchantCity: PIX_CONFIG.merchantCity,
+      txid: PIX_CONFIG.txid,
+    }) : ''),
+    [pixReady]
+  );
+
+  useEffect(() => {
+    if (!pixCode) return;
+    let active = true;
+    QRCode.toDataURL(pixCode, { margin: 1, width: 220 })
+      .then(url => { if (active) setQrDataUrl(url); })
+      .catch(() => { if (active) setQrDataUrl(null); });
+    return () => { active = false; };
+  }, [pixCode]);
+
+  const copyPixCode = async () => {
+    try {
+      await navigator.clipboard.writeText(pixCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   if (!room) return null;
 
   const handleSubmit = () => {
-    if (!idPhoto || !billPhoto) return;
+    if (!idPhoto || !paymentPhoto) return;
     
     setIsSubmitting(true);
     // Simula upload para o servidor
     setTimeout(() => {
-      submitVerification(roomId);
+      submitVerification(roomId, { idDocument: !!idPhoto, paymentProof: !!paymentPhoto });
       setIsSubmitting(false);
       setIsSuccess(true);
     }, 2000);
@@ -75,6 +111,29 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
           </div>
         </Card>
 
+        <section className="pix-section">
+          <h3 className="section-title">Pagamento via Pix</h3>
+          <p className="upload-desc">
+            Valor: <strong>R$ {PIX_CONFIG.amount.toFixed(2).replace('.', ',')}</strong>. Pague e anexe o comprovante abaixo.
+          </p>
+          {pixReady ? (
+            <div className="pix-card">
+              {qrDataUrl ? (
+                <img className="pix-qr" src={qrDataUrl} alt="QR Code Pix para pagamento da verificação" />
+              ) : (
+                <div className="pix-qr pix-qr-placeholder"><QrCode size={40} /></div>
+              )}
+              <button type="button" className="pix-copy-btn" onClick={copyPixCode} disabled={!pixCode}>
+                <Copy size={16} /> {copied ? 'Código copiado!' : 'Copiar código Pix (copia e cola)'}
+              </button>
+            </div>
+          ) : (
+            <div className="pix-card pix-pending">
+              <p>Chave Pix de recebimento ainda não configurada. O pagamento será liberado assim que a chave for informada.</p>
+            </div>
+          )}
+        </section>
+
         <section className="upload-section">
           <h3 className="section-title">{t('profile.upload_id', 'Documento de Identidade')}</h3>
           <p className="upload-desc">Foto nítida do RG, CNH ou Passaporte do proprietário.</p>
@@ -94,17 +153,17 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         </section>
 
         <section className="upload-section">
-          <h3 className="section-title">{t('profile.upload_bill', 'Comprovante de Endereço')}</h3>
-          <p className="upload-desc">Conta de luz, água ou contrato que comprove o vínculo com o endereço da sala.</p>
-          <div className={`upload-box ${billPhoto ? 'has-file' : ''}`} onClick={() => setBillPhoto('mock-bill.jpg')}>
-            {billPhoto ? (
+          <h3 className="section-title">Comprovante de Pagamento</h3>
+          <p className="upload-desc">Print ou foto do comprovante do Pix pago para esta verificação.</p>
+          <div className={`upload-box ${paymentPhoto ? 'has-file' : ''}`} onClick={() => setPaymentPhoto('mock-payment.jpg')}>
+            {paymentPhoto ? (
               <div className="file-preview">
                 <CheckCircle size={20} className="icon-success" />
-                <span>Comprovante anexado</span>
+                <span>Comprovante de pagamento anexado</span>
               </div>
             ) : (
               <>
-                <FileText size={32} className="upload-icon" />
+                <Receipt size={32} className="upload-icon" />
                 <span>Tirar ou anexar foto</span>
               </>
             )}
@@ -115,7 +174,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
            <Button 
              onClick={handleSubmit} 
              fluid 
-             disabled={!idPhoto || !billPhoto || isSubmitting}
+             disabled={!idPhoto || !paymentPhoto || isSubmitting}
              className="submit-btn shadow-glow"
            >
              {isSubmitting ? <><Loader2 size={20} className="spin" /> Enviando...</> : 'Enviar Documentação'}
@@ -125,6 +184,13 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
       </div>
 
       <style>{`
+        .pix-section { display: flex; flex-direction: column; }
+        .pix-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; border-radius: 20px; background: white; border: 1px solid rgba(0,0,0,0.04); }
+        .pix-qr { width: 220px; height: 220px; border-radius: 12px; }
+        .pix-qr-placeholder { display: flex; align-items: center; justify-content: center; background: #f1f1f1; color: #999; }
+        .pix-copy-btn { display: inline-flex; align-items: center; gap: 8px; border: none; border-radius: 999px; padding: 10px 16px; background: var(--primary-color); color: #fff; font-weight: 700; cursor: pointer; }
+        .pix-copy-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .pix-pending p { margin: 0; text-align: center; font-size: 0.9rem; }
         .verification-screen { min-height: 100vh; background: var(--bg-grey); padding-bottom: 40px; font-family: 'Inter', sans-serif; }
         .verification-header { padding: 25px 20px; display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
         .back-btn { background: none; border: none; color: var(--primary-dark); cursor: pointer; padding: 5px; }

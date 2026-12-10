@@ -90,7 +90,7 @@ interface EphemeralState {
   pruneRecentInteractions: () => void;
   joinRoom: (roomId: string, user: User) => void;
   leaveRoom: (roomId: string, userId: string) => void;
-  submitVerification: (roomId: string) => void;
+  submitVerification: (roomId: string, evidence?: { idDocument: boolean; paymentProof: boolean }) => void;
   deleteRoom: (roomId: string) => void;
   setVerifyingRoomId: (roomId: string | null) => void;
 }
@@ -396,9 +396,9 @@ export const useEphemeralStore = create<EphemeralState>()(
         if (socket) socket.emit('leave-room', { roomId, userId });
       },
 
-      submitVerification: (roomId: string) => {
+      submitVerification: (roomId: string, evidence) => {
         const { socket } = get();
-        if (socket) socket.emit('submit-verification', roomId);
+        if (socket) socket.emit('submit-verification', { roomId, evidence });
       },
 
       deleteRoom: (roomId) => {

@@ -12,6 +12,7 @@ const { Server } = require('socket.io');
 // Configuração
 // ---------------------------------------------------------------------------
 const PORT = Number(process.env.PORT) || 3101;
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const ROOMS_FILE = process.env.ROOMS_FILE || path.join(__dirname, 'rooms.json');
 
 const MESSAGE_TTL_MS = 10 * 60 * 1000;            // mensagens de sala e DMs somem em 10 min
@@ -411,15 +412,51 @@ io.on('connection', (socket) => {
     console.log(`[ROOM] Sala ${room.id} removida pelo criador.`);
   });
 
-  socket.on('submit-verification', (roomId) => {
+  // Envio da verificação: o dono anexa documento de identidade e comprovante do pagamento Pix.
+  // Só marca a sala como pendente; a liberação é feita por admin-approve-verification.
+  socket.on('submit-verification', (payload) => {
+    const roomId = typeof payload === 'string' ? payload : payload?.roomId;
     const room = rooms.get(str(roomId, MAX_ID_LENGTH));
     if (!room) return;
     if (!socket.userId || room.createdById !== socket.userId) {
       return reject(socket, 'submit-verification', 'forbidden');
     }
+    const evidence = typeof payload === 'object' && payload ? payload.evidence : null;
+    console.log(`[VERIF] Sala ${room.id} enviada para verificação. Evidências: id=${!!evidence?.idDocument} pagamento=${!!evidence?.paymentProof}`);
     room.isPending = true;
     if (room.type === 'fixed') schedulePersist();
     scheduleRoomsBroadcast();
+  });
+
+  // Liberação manual da verificação (após conferir o comprovante de pagamento).
+  // Exige ADMIN_TOKEN definido no ambiente do servidor; sem ele, a ação é recusada.
+  const adminAllowed = (token) => {
+    if (!ADMIN_TOKEN || typeof token !== 'string') return false;
+    const a = Buffer.from(token);
+    const b = Buffer.from(ADMIN_TOKEN);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  };
+
+  socket.on('admin-approve-verification', (payload) => {
+    if (!adminAllowed(payload?.token)) return reject(socket, 'admin-approve-verification', 'forbidden');
+    const room = rooms.get(str(payload?.roomId, MAX_ID_LENGTH));
+    if (!room) return reject(socket, 'admin-approve-verification', 'room_not_found');
+    room.isVerified = true;
+    room.isPending = false;
+    if (room.type === 'fixed') schedulePersist();
+    scheduleRoomsBroadcast();
+    console.log(`[VERIF] Sala ${room.id} verificada (liberada) pelo admin.`);
+  });
+
+  socket.on('admin-reject-verification', (payload) => {
+    if (!adminAllowed(payload?.token)) return reject(socket, 'admin-reject-verification', 'forbidden');
+    const room = rooms.get(str(payload?.roomId, MAX_ID_LENGTH));
+    if (!room) return reject(socket, 'admin-reject-verification', 'room_not_found');
+    room.isVerified = false;
+    room.isPending = false;
+    if (room.type === 'fixed') schedulePersist();
+    scheduleRoomsBroadcast();
+    console.log(`[VERIF] Verificação da sala ${room.id} recusada pelo admin.`);
   });
 
   socket.on('join-room', (payload) => {
