@@ -474,7 +474,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
 
       <style>{`
         .discovery-container { min-height: 100vh; padding-bottom: 200px; background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
-        .pv-header { position: relative; padding: 24px 20px 40px; background: var(--pv-header); color: #fff; border-radius: 0; }
+        .pv-header { position: relative; padding: 12px 20px 40px; background: var(--pv-header); color: #fff; border-radius: 0; }
         .pv-header::after { content: ''; position: absolute; bottom: -20px; left: -10%; right: -10%; height: 40px; background: var(--pv-bg); border-radius: 50% 50% 0 0; }
         .pv-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .pv-titles h1 { font-family: 'Quicksand', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; margin: 0; }
