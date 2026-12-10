@@ -339,7 +339,9 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                     {room.isVerified ? (
                       <span className="pv-badge ok">VERIFICADA</span>
                     ) : room.isPending ? (
-                      <span className="pv-badge pending">PENDENTE</span>
+                      <span className="pv-badge pending">EM VERIFICAÇÃO</span>
+                    ) : room.verification?.status === 'unvalidated' || room.verification?.status === 'not_validated' ? (
+                      <span className="pv-badge warn">NÃO VALIDADA</span>
                     ) : (
                       <span className="pv-badge warn">NÃO VERIF.</span>
                     )}

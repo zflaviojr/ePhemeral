@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { useEphemeralStore, type PixPayment } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { compressImage } from '../../utils/compressImage';
-import { Shield, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt } from 'lucide-react';
+import { Shield, Camera, CheckCircle, XCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt } from 'lucide-react';
 import { brl } from '../../utils/plans';
 
 
@@ -33,6 +33,11 @@ const SUBMIT_ERRORS: Record<string, string> = {
   room_not_found: 'Sala não encontrada.',
   offline: 'Sem conexão com o servidor. Tente novamente.',
   timeout: 'O servidor não respondeu a tempo. Tente novamente.',
+  already_queued: 'Este comprovante já está na fila de verificação.',
+  already_verified: 'Esta sala já foi verificada.',
+  unvalidated: 'Esta sala não foi validada e não aceita novos comprovantes.',
+  attempts_exhausted: 'Limite de tentativas atingido.',
+  same_receipt: 'Envie outro comprovante. Este já foi analisado.',
 };
 
 const centsLabel = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
@@ -106,16 +111,30 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
     setSubmitError(SUBMIT_ERRORS[res.error] ?? 'Não foi possível enviar. Tente novamente.');
   };
 
-  if (isSuccess) {
+  // Estados de resultado: comprovante na fila (ou enviado agora) e sala não validada de vez.
+  const verifyStatus = room.verification?.status;
+  const resultState: 'queued' | 'unvalidated' | null =
+    verifyStatus === 'unvalidated' ? 'unvalidated'
+      : (isSuccess || room.isPending || verifyStatus === 'queued') ? 'queued'
+        : null;
+
+  if (resultState) {
+    const unvalidated = resultState === 'unvalidated';
     return (
       <div className="verification-screen success-state animate-fade-in">
         <div className="success-content">
           <div className="success-icon-wrapper shadow-glow">
-            <CheckCircle size={60} className="icon-success" />
+            {unvalidated
+              ? <XCircle size={60} className="icon-danger" />
+              : <CheckCircle size={60} className="icon-success" />}
           </div>
-          <h2 className="title-main-color">Comprovante enviado!</h2>
-          <p>A sala <strong>{room.name}</strong> será liberada assim que o pagamento for conferido. O tempo de vida começa na liberação.</p>
-          <Button onClick={onBack} fluid className="mt-xl">Voltar para Descoberta</Button>
+          <h2 className="title-main-color">{unvalidated ? 'Sala não validada' : 'Comprovante na fila'}</h2>
+          {unvalidated ? (
+            <p>A sala <strong>{room.name}</strong> não foi validada{room.verification?.reason ? `: ${room.verification.reason}` : '.'} Ela some da descoberta em 10 minutos.</p>
+          ) : (
+            <p>A sala <strong>{room.name}</strong> está na fila de verificação. O resultado aparece na descoberta.</p>
+          )}
+          <Button onClick={onBack} fluid className="mt-xl">Finalizar e Voltar</Button>
         </div>
         <style>{`
           .verification-screen { padding: 40px 20px; min-height: 100vh; background: var(--bg-grey); display: flex; align-items: center; justify-content: center; text-align: center; }
@@ -146,6 +165,15 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
       </header>
 
       <div className="verification-body">
+        {verifyStatus === 'not_validated' && (
+          <Card className="info-card glass-panel shadow-sm">
+            <XCircle size={24} className="icon-danger" />
+            <div className="info-text">
+              <h3>Comprovante não validado</h3>
+              <p>{room.verification?.reason || 'O comprovante não pôde ser conferido.'} Envie outro comprovante e o documento. Se não validar de novo, a sala fica não validada e some em 10 minutos.</p>
+            </div>
+          </Card>
+        )}
         <Card className="info-card glass-panel shadow-sm">
           <Shield size={24} className="icon-main-color" />
           <div className="info-text">
@@ -307,6 +335,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
         .shadow-glow { box-shadow: 0 10px 30px rgba(138, 136, 251, 0.2); }
+        .icon-danger { color: #e74c3c; flex-shrink: 0; }
         .icon-success { color: #06D6A0; }
         .amount-label { font-size: 0.85rem; font-weight: 700; color: #666; margin-left: 5px; }
         .amount-label span { font-weight: 600; color: #999; }

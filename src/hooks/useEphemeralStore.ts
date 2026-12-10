@@ -38,6 +38,7 @@ interface Room {
   photo?: string;
   isVerified?: boolean;
   isPending?: boolean;
+  verification?: { status: 'queued' | 'verified' | 'not_validated' | 'unvalidated' | 'rejected'; attempts?: number; reason?: string | null };
   radius?: number;
   durationKey?: DurationKey;
   charge?: { amountCents: number; paidCents?: number; promo?: boolean };
@@ -165,6 +166,9 @@ const SERVER_URL = window.location.origin;
 let lastActivitySentAt = 0;
 
 const SERVER_ERROR_TEXT: Record<string, string> = {
+  adhoc_limit: 'Você já tem 2 salas efêmeras. Espere uma expirar para criar outra.',
+  fixed_limit: 'Você já tem 10 salas fixas de menos de 1 ano.',
+  yearly_limit: 'Você já tem o limite de salas fixas de 1 ano.',
   amount_mismatch: 'O valor informado não confere com o valor da sala. Confira o comprovante.',
   invalid_plan: 'Escolha um tempo de vida para a sala.',
   payment_proof_required: 'Anexe o comprovante de pagamento.',

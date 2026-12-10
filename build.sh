@@ -10,11 +10,9 @@ SITE=ephemeral
 
 cd "$APP_DIR"
 
-# 1) Dependências (só se faltarem)
-if [ ! -d node_modules ]; then
-  echo ">> npm ci"
-  npm ci --no-audit --no-fund
-fi
+# 1) Dependências: sempre sincronizadas com o package-lock (OCR e e-mail entram aqui)
+echo ">> npm ci"
+npm ci --no-audit --no-fund
 
 # 2) Build do frontend (vite direto: o `npm run build` quebra por erros TS pré-existentes)
 echo ">> build do frontend (vite)"

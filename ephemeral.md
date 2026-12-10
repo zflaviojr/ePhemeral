@@ -128,7 +128,9 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 
 ## 6. Known Constraints & Next Steps for AI Continuation
 - **Geolocation**: Native browser geolocation requires HTTPS in production; local HTTP uses a cascade fallback (cached coords / IP / default).
-- **Liberação de verificação**: a sala fica pendente após o envio. A liberação é manual via socket `admin-approve-verification` com `{ roomId, token }`, usando `ADMIN_TOKEN` do servidor.
+- **Verificação automática**: o comprovante entra numa fila e é lido por OCR (Tesseract.js). Até 2 tentativas: na 2ª sem validação a sala fica não validada e some em 10 min. Registros em `verification-records.json`; relatório por e-mail (SMTP). Salas efêmeras existem só em memória e somem ao reiniciar o backend (comportamento atual, não persistido).
+- **Limites por usuário**: 2 salas efêmeras; 10 fixas de menos de 1 ano; 1000 fixas de 1 ano.
+- **Liberação manual (admin)**: continua disponível pelas rotas `/admin/...` com `ADMIN_TOKEN`.
 - **Direct Messaging**: Ephemeral 1-on-1 private chats are implemented with a 10-minute expiration lifecycle, unread indicators in Discovery, and recipient-only system notifications in rooms.
 - **Free-Tier Backend Sleep**: Free hosting tiers (Render/Railway) may sleep after inactivity, causing initial WebSocket connection delay.
 - **Pix (verificação de salas)**: configurado por variáveis em `/etc/ephemeral.env` (`PIX_KEY`, `PIX_MERCHANT_NAME`, `PIX_MERCHANT_CITY`, `PROMO_START`, `ADMIN_TOKEN`). O valor da cobrança é o do tempo de vida escolhido na sala (tabela em `PLANS` no `server.cjs`). Sem `PIX_KEY` a cobrança fica indisponível. Liberação e recusa: rotas `/admin/...` com token. Comprovantes em `verifications/` (fora do Git).

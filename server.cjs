@@ -56,6 +56,23 @@ const MAX_PAID_TEXT = 12;
 const SAFE_ROOM_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const INACTIVITY_MS = Number(process.env.INACTIVITY_MS) || 10 * 60 * 1000; // removido da sala após 10 min sem atividade
 
+// Limites por usuário (salas criadas e ainda ativas).
+const MAX_ADHOC_ROOMS_PER_USER = 2;          // salas efêmeras
+const MAX_SHORT_FIXED_ROOMS_PER_USER = 10;   // salas fixas com duração menor que 1 ano
+const MAX_YEARLY_ROOMS_PER_USER = 1000;      // salas fixas de 1 ano
+
+// Verificação assíncrona: fila consumida por VERIFY_CONCURRENCY worker(s), com OCR no comprovante.
+const VERIFY_CONCURRENCY = Math.max(1, Number(process.env.VERIFY_CONCURRENCY) || 1);
+const VERIFY_MAX_ATTEMPTS = 2;               // após a 2ª tentativa sem validação, a sala fica não validada
+const UNVALIDATED_TTL_MS = 10 * 60 * 1000;   // sala não validada definitivamente some em 10 min
+const VERIFY_RECORDS_FILE = process.env.VERIFY_RECORDS_FILE || path.join(__dirname, 'verification-records.json');
+const REPORT_EMAIL = (process.env.REPORT_EMAIL || 'joseflavioj@gmail.com').trim();
+const SMTP_HOST = (process.env.SMTP_HOST || '').trim();
+const SMTP_PORT = Number(process.env.SMTP_PORT) || 587;
+const SMTP_USER = (process.env.SMTP_USER || '').trim();
+const SMTP_PASS = process.env.SMTP_PASS || '';
+const SMTP_FROM = (process.env.SMTP_FROM || SMTP_USER || 'ePhemeral <no-reply@localhost>').trim();
+
 // Tempo de vida das salas fixas e preços em centavos (R$ 0,99 = 99).
 // promoCents vale até PROMO_VALID_UNTIL (90 dias a partir de 10/12/2026), inclusive.
 const PROMO_VALID_UNTIL = '2027-03-10';
@@ -105,6 +122,18 @@ function sanitizeUser(raw) {
 
 function reject(socket, event, code) {
   socket.emit('server-error', { event, code });
+}
+
+// Quantas salas ativas o usuário criou, por tipo (exceto a sala informada).
+function userRoomCounts(userId, exceptRoomId) {
+  const counts = { adhoc: 0, shortFixed: 0, yearly: 0 };
+  for (const r of rooms.values()) {
+    if (r.createdById !== userId || r.id === exceptRoomId) continue;
+    if (r.type === 'adhoc') counts.adhoc += 1;
+    else if (r.type === 'fixed' && r.durationKey === '1y') counts.yearly += 1;
+    else if (r.type === 'fixed' && r.durationKey) counts.shortFixed += 1;
+  }
+  return counts;
 }
 
 // Limite de taxa por socket (token bucket) aplicado a todos os eventos recebidos.
@@ -518,6 +547,249 @@ function setLatestVerificationStatus(roomId, status, reason) {
   writeVerificationMeta(path.join(roomDir, latest), { ...meta, status, reason: reason || null, reviewedAt: new Date().toISOString() });
 }
 
+// ---------------------------------------------------------------------------
+// Verificação assíncrona: fila + OCR do comprovante + registros + relatório por e-mail
+// ---------------------------------------------------------------------------
+// Pasta mais recente com os comprovantes de uma sala (a verificação em análise).
+function latestVerificationDir(roomId) {
+  if (!SAFE_ROOM_ID.test(roomId)) return null;
+  const roomDir = path.join(VERIFICATIONS_DIR, roomId);
+  if (!fs.existsSync(roomDir)) return null;
+  const latest = fs.readdirSync(roomDir).sort().pop();
+  return latest ? path.join(roomDir, latest) : null;
+}
+
+// Registros de verificação (banco): todas as conclusões ficam aqui, inclusive as não validadas.
+let verifyRecords = [];
+function loadVerifyRecords() {
+  try {
+    if (fs.existsSync(VERIFY_RECORDS_FILE)) verifyRecords = JSON.parse(fs.readFileSync(VERIFY_RECORDS_FILE, 'utf8')) || [];
+    if (!Array.isArray(verifyRecords)) verifyRecords = [];
+  } catch (err) {
+    console.error('[VERIFY] verification-records.json inválido:', err.message);
+    verifyRecords = [];
+  }
+}
+function saveVerifyRecords() {
+  try {
+    const tmp = `${VERIFY_RECORDS_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(verifyRecords, null, 2));
+    fs.renameSync(tmp, VERIFY_RECORDS_FILE);
+  } catch (err) {
+    console.error('[VERIFY] Falha ao salvar registros:', err.message);
+  }
+}
+
+// OCR (Tesseract.js, português) com um único worker reaproveitado.
+let ocrWorkerPromise = null;
+function ocrWorker() {
+  if (!ocrWorkerPromise) {
+    const { createWorker } = require('tesseract.js');
+    ocrWorkerPromise = createWorker('por').catch((err) => { ocrWorkerPromise = null; throw err; });
+  }
+  return ocrWorkerPromise;
+}
+async function ocrText(filePath) {
+  const worker = await ocrWorker();
+  const { data } = await worker.recognize(filePath);
+  return data?.text || '';
+}
+
+// Valores em reais encontrados no texto, em centavos ("19,90", "19.90", "1.019,90").
+function amountsInText(text) {
+  const found = new Set();
+  for (const m of text.matchAll(/(\d{1,3}(?:\.\d{3})+|\d{1,6})[,.](\d{2})(?!\d)/g)) {
+    found.add(Number(m[1].replace(/\./g, '')) * 100 + Number(m[2]));
+  }
+  return found;
+}
+
+// Confere o comprovante: valor da cobrança e menção a Pix. O destinatário é só registrado (ver relatório).
+async function checkPaymentReceipt(room, dir) {
+  const file = fs.readdirSync(dir).find((f) => f.startsWith('comprovante-pagamento.'));
+  if (!file) return { ok: false, reason: 'Comprovante de pagamento não encontrado. Envie novamente.' };
+  const text = await ocrText(path.join(dir, file));
+  const normalized = text.replace(/\s+/g, ' ');
+  const amounts = amountsInText(normalized);
+  const expected = room.charge.amountCents;
+  const amountFound = amounts.has(expected);
+  const pixFound = /\bpix\b/i.test(normalized);
+  const recipientFound = PIX_MERCHANT_NAME ? new RegExp(PIX_MERCHANT_NAME.replace(/[^A-Za-z0-9]/g, '.?'), 'i').test(normalized) : false;
+  const base = { ocrChars: normalized.trim().length, amountFound, pixFound, recipientFound };
+  if (normalized.trim().length < 10) return { ...base, ok: false, reason: 'Não foi possível ler o comprovante. Envie uma foto ou print mais nítido.' };
+  if (!amountFound) {
+    return { ...base, ok: false, reason: `O valor ${centsLabelServer(expected)} da cobrança não foi encontrado no comprovante.` };
+  }
+  if (!pixFound) return { ...base, ok: false, reason: 'O comprovante não parece ser de uma transferência Pix.' };
+  return { ...base, ok: true, reason: null };
+}
+
+function centsLabelServer(cents) {
+  return `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
+}
+
+// Fila: cada sala aparece uma vez. Consumida com VERIFY_CONCURRENCY por vez, sem sobrecarregar a máquina.
+const verifyQueue = [];
+let verifyActive = 0;
+function enqueueVerification(roomId) {
+  if (!verifyQueue.includes(roomId)) verifyQueue.push(roomId);
+  pumpVerifyQueue();
+}
+function pumpVerifyQueue() {
+  while (verifyActive < VERIFY_CONCURRENCY && verifyQueue.length > 0) {
+    const roomId = verifyQueue.shift();
+    verifyActive += 1;
+    processVerification(roomId)
+      .catch((err) => console.error(`[VERIFY] Erro ao verificar sala ${roomId}:`, err.message))
+      .finally(() => {
+        verifyActive -= 1;
+        pumpVerifyQueue();
+      });
+  }
+}
+
+function setVerification(room, patch) {
+  room.verification = { ...(room.verification || {}), ...patch };
+}
+
+async function processVerification(roomId) {
+  const room = rooms.get(roomId);
+  if (!room || room.type !== 'fixed' || !room.verification || room.verification.status !== 'queued' || !room.charge) return;
+  const dir = latestVerificationDir(roomId);
+  const attempts = room.verification.attempts || 1;
+  let outcome;
+  try {
+    outcome = dir ? await checkPaymentReceipt(room, dir) : { ok: false, reason: 'Comprovante não encontrado. Envie novamente.' };
+  } catch (err) {
+    console.error(`[VERIFY] OCR falhou na sala ${roomId}:`, err.message);
+    outcome = { ok: false, reason: 'Não foi possível analisar o comprovante agora. Envie novamente.', error: err.message };
+  }
+  finalizeVerification(room, attempts, outcome);
+}
+
+function finalizeVerification(room, attempts, outcome) {
+  const now = Date.now();
+  const tier = tierFor(room.durationKey);
+  let status;
+  if (outcome.ok) {
+    status = 'verified';
+    room.isVerified = true;
+    room.isPending = false;
+    setVerification(room, { status, attempts, reason: null, decidedAt: now });
+    if (tier) room.expiresAt = now + tier.ms; // o tempo de vida começa na validação
+    setLatestVerificationStatus(room.id, 'released');
+  } else if (attempts >= VERIFY_MAX_ATTEMPTS) {
+    status = 'unvalidated';
+    room.isVerified = false;
+    room.isPending = false;
+    setVerification(room, { status, attempts, reason: outcome.reason, decidedAt: now });
+    room.expiresAt = now + UNVALIDATED_TTL_MS; // some da descoberta em 10 min
+    setLatestVerificationStatus(room.id, 'unvalidated', outcome.reason);
+  } else {
+    status = 'not_validated';
+    room.isPending = false;
+    setVerification(room, { status, attempts, reason: outcome.reason, decidedAt: now });
+    setLatestVerificationStatus(room.id, 'not_validated', outcome.reason);
+  }
+
+  const record = {
+    roomId: room.id,
+    roomName: room.name,
+    createdBy: room.createdBy,
+    durationKey: room.durationKey,
+    expectedCents: room.charge.amountCents,
+    paidCents: room.charge.paidCents ?? null,
+    attempt: attempts,
+    status,
+    reason: outcome.reason ?? null,
+    ocr: { amountFound: !!outcome.amountFound, pixFound: !!outcome.pixFound, recipientFound: !!outcome.recipientFound, chars: outcome.ocrChars ?? 0 },
+    submittedAt: room.charge.submittedAt ? new Date(room.charge.submittedAt).toISOString() : null,
+    decidedAt: new Date(now).toISOString(),
+    reportedAt: null,
+  };
+  verifyRecords.push(record);
+  saveVerifyRecords();
+  if (status === 'unvalidated') sendUnvalidatedReport(record);
+
+  console.log(`[VERIFY] Sala ${room.id} (${room.name}): ${status} (tentativa ${attempts})${outcome.reason ? ` - ${outcome.reason}` : ''}`);
+  schedulePersist();
+  scheduleRoomsBroadcast();
+}
+
+// Relatório de pendências não validadas por e-mail (SMTP). Sem SMTP, fica marcado para reenvio.
+let mailTransport = null;
+function mailer() {
+  if (!SMTP_HOST) return null;
+  if (!mailTransport) {
+    const nodemailer = require('nodemailer');
+    mailTransport = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_PORT === 465,
+      auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined,
+    });
+  }
+  return mailTransport;
+}
+
+function reportBody(record) {
+  return [
+    'Sala não validada na verificação automática.',
+    '',
+    `Sala: ${record.roomName} (${record.roomId})`,
+    `Criada por: ${record.createdBy || '-'}`,
+    `Tempo de vida: ${record.durationKey || '-'}`,
+    `Valor esperado: ${centsLabelServer(record.expectedCents)}`,
+    `Valor informado: ${record.paidCents != null ? centsLabelServer(record.paidCents) : '-'}`,
+    `Tentativas: ${record.attempt}`,
+    `Motivo: ${record.reason || '-'}`,
+    `Enviado em: ${record.submittedAt || '-'}`,
+    `Decidido em: ${record.decidedAt}`,
+    `Pasta dos comprovantes: verifications/${record.roomId}/`,
+    '',
+    'A sala some da descoberta em 10 minutos. O registro permanece no banco (verification-records.json).',
+  ].join('\n');
+}
+
+async function sendReport(record) {
+  const transport = mailer();
+  if (!transport) return false;
+  await transport.sendMail({
+    from: SMTP_FROM,
+    to: REPORT_EMAIL,
+    subject: `[ePhemeral] Verificação não validada: ${record.roomName}`,
+    text: reportBody(record),
+  });
+  return true;
+}
+
+function sendUnvalidatedReport(record) {
+  sendReport(record)
+    .then((sent) => {
+      if (!sent) {
+        console.log(`[REPORT] SMTP não configurado; relatório da sala ${record.roomId} ficou pendente de envio.`);
+        return;
+      }
+      record.reportedAt = new Date().toISOString();
+      saveVerifyRecords();
+    })
+    .catch((err) => console.error(`[REPORT] Falha ao enviar e-mail da sala ${record.roomId}:`, err.message));
+}
+
+// Reenvio dos relatórios ainda não enviados (ex.: SMTP estava indisponível).
+setInterval(() => {
+  for (const record of verifyRecords) {
+    if (record.status === 'unvalidated' && !record.reportedAt) sendUnvalidatedReport(record);
+  }
+}, 10 * 60 * 1000).unref();
+
+// Salas que estavam na fila quando o servidor reiniciou voltam para a fila.
+function resumeQueuedVerifications() {
+  for (const room of rooms.values()) {
+    if (room.type === 'fixed' && room.verification?.status === 'queued') enqueueVerification(room.id);
+  }
+}
+
 const app = express();
 app.use(cors());
 
@@ -563,6 +835,7 @@ app.post('/admin/rooms/:id/release', requireAdmin, (req, res) => {
   const tier = tierFor(room.durationKey);
   room.isVerified = true;
   room.isPending = false;
+  setVerification(room, { status: 'verified', reason: null, decidedAt: Date.now() });
   // O tempo de vida da sala começa na liberação.
   if (tier) room.expiresAt = Date.now() + tier.ms;
   setLatestVerificationStatus(room.id, 'released');
@@ -577,7 +850,9 @@ app.post('/admin/rooms/:id/reject', requireAdmin, express.json({ limit: '4kb' })
   const room = rooms.get(req.params.id);
   if (!room || room.type !== 'fixed') return res.status(404).json({ ok: false, error: 'room_not_found' });
   room.isPending = false;
-  setLatestVerificationStatus(room.id, 'rejected', asciiField(req.body?.reason || '', 200));
+  const reason = asciiField(req.body?.reason || '', 200) || 'Recusada pelo administrador.';
+  setVerification(room, { status: 'rejected', reason, decidedAt: Date.now() });
+  setLatestVerificationStatus(room.id, 'rejected', reason);
   schedulePersist();
   scheduleRoomsBroadcast();
   console.log(`[VERIFY] Sala ${room.id} (${room.name}) recusada.`);
@@ -632,6 +907,9 @@ io.on('connection', (socket) => {
     if (rooms.size >= MAX_ROOMS) return reject(socket, 'create-room', 'too_many_rooms');
 
     const type = payload.type === 'fixed' ? 'fixed' : 'adhoc';
+    if (type === 'adhoc' && userRoomCounts(socket.userId).adhoc >= MAX_ADHOC_ROOMS_PER_USER) {
+      return reject(socket, 'create-room', 'adhoc_limit');
+    }
     const now = Date.now();
     let expiresAt;
     let durationKey;
@@ -694,10 +972,15 @@ io.on('connection', (socket) => {
     if (!room) return reply({ ok: false, error: 'room_not_found' });
     if (!socket.userId || room.createdById !== socket.userId) return reply({ ok: false, error: 'forbidden' });
     if (room.type !== 'fixed') return reply({ ok: false, error: 'not_fixed_room' });
-    if (room.isVerified || room.isPending) return reply({ ok: false, error: 'already_submitted' });
+    if (room.isVerified || room.isPending || room.verification?.status === 'unvalidated') {
+      return reply({ ok: false, error: 'already_submitted' });
+    }
     const tier = tierFor(payload?.durationKey);
     if (!tier) return reply({ ok: false, error: 'invalid_duration' });
     if (room.durationKey !== tier.key) {
+      const counts = userRoomCounts(socket.userId, room.id);
+      if (tier.key === '1y' && counts.yearly >= MAX_YEARLY_ROOMS_PER_USER) return reply({ ok: false, error: 'yearly_limit' });
+      if (tier.key !== '1y' && counts.shortFixed >= MAX_SHORT_FIXED_ROOMS_PER_USER) return reply({ ok: false, error: 'fixed_limit' });
       room.durationKey = tier.key;
       room.charge = undefined;
       schedulePersist();
@@ -755,6 +1038,11 @@ io.on('connection', (socket) => {
       return reply({ ok: false, error: 'forbidden' });
     }
     if (room.type !== 'fixed') return reply({ ok: false, error: 'not_fixed_room' });
+    if (room.isVerified) return reply({ ok: false, error: 'already_verified' });
+    if (room.isPending) return reply({ ok: false, error: 'already_queued' });
+    if (room.verification?.status === 'unvalidated') return reply({ ok: false, error: 'unvalidated' });
+    const attempts = (room.verification?.attempts || 0) + 1;
+    if (attempts > VERIFY_MAX_ATTEMPTS) return reply({ ok: false, error: 'attempts_exhausted' });
     if (!room.charge) return reply({ ok: false, error: 'charge_not_found' });
     if (!isProofDataUrl(payload?.paymentProof)) return reply({ ok: false, error: 'payment_proof_required' });
 
@@ -769,10 +1057,12 @@ io.on('connection', (socket) => {
     const receiptHash = crypto.createHash('sha256').update(payload.paymentProof).digest('hex');
     const reused = Array.from(rooms.values()).some((r) => r.id !== room.id && r.charge?.receiptHash === receiptHash);
     if (reused) return reply({ ok: false, error: 'receipt_already_used' });
+    // Nova tentativa exige outro comprovante (não o mesmo já analisado).
+    if (room.charge.receiptHash === receiptHash) return reply({ ok: false, error: 'same_receipt' });
 
     const idDoc = isProofDataUrl(payload?.idDoc) ? payload.idDoc : null;
     try {
-      saveVerificationRequest(room, { paymentProof: payload.paymentProof, idDoc, paidCents, receiptHash });
+      saveVerificationRequest(room, { paymentProof: payload.paymentProof, idDoc, paidCents, receiptHash, attempt: attempts });
     } catch (err) {
       console.error(`[VERIFY] Falha ao salvar comprovante da sala ${room.id}:`, err.message);
       return reply({ ok: false, error: 'save_failed' });
@@ -781,10 +1071,12 @@ io.on('connection', (socket) => {
     room.charge.paidCents = paidCents;
     room.charge.submittedAt = Date.now();
     room.isPending = true;
+    setVerification(room, { status: 'queued', attempts, reason: null, submittedAt: room.charge.submittedAt });
+    enqueueVerification(room.id);
     schedulePersist();
     scheduleRoomsBroadcast();
-    console.log(`[VERIFY] Comprovante recebido para a sala ${room.id} (${room.name}): ${paidCents} centavos.`);
-    reply({ ok: true, roomId: room.id, status: 'pending' });
+    console.log(`[VERIFY] Comprovante recebido para a sala ${room.id} (${room.name}): ${paidCents} centavos, tentativa ${attempts}.`);
+    reply({ ok: true, roomId: room.id, status: 'queued', attempt: attempts });
   });
 
   socket.on('join-room', (payload) => {
@@ -939,6 +1231,9 @@ const sweeper = setInterval(() => {
   }
 }, SWEEP_INTERVAL_MS);
 sweeper.unref();
+
+loadVerifyRecords();
+resumeQueuedVerifications();
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Ephemeral Backend running on port ${PORT}`);

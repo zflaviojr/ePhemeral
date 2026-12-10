@@ -25,4 +25,6 @@ dist-ssr
 
 # Estado de execução do servidor
 rooms.json
+verification-records.json
 verifications/
+*.traineddata

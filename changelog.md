@@ -53,6 +53,17 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Visual (`Settings.tsx`, `EditProfile.tsx`, `RoomVerification.tsx`)**: configurações, edição de perfil e verificação usam a mesma paleta e o mesmo cabeçalho da descoberta.
 - **Testes**: `tools/pricing-check.cjs` cobre tabela, cobrança, comprovante, liberação e inatividade. `tools/integration-check.cjs` foi atualizado para o novo fluxo de verificação (sala fixa exige tempo).
 
+## [2026-12-10] - Fila de verificação com OCR, limites por usuário e status de verificação
+- **Fila (`server.cjs`)**: o envio do comprovante entra numa fila de verificação. Um worker consome a fila por vez (`VERIFY_CONCURRENCY`, padrão 1). Ao reiniciar, as salas que estavam na fila voltam para ela.
+- **OCR (`server.cjs`, Tesseract.js em português)**: o comprovante é lido e precisa mostrar o valor da cobrança da sala e a menção a Pix. O destinatário é registrado, mas não é exigido, porque o nome que o banco mostra não é fixo.
+- **Status da sala**: `em verificação` (na fila), `não validada` com motivo (1ª tentativa, o proprietário pode enviar outro comprovante) e `não validada` definitiva na 2ª tentativa. Essa sala some da descoberta em 10 minutos. Comprovante repetido é recusado.
+- **Registros e e-mail**: cada conclusão vai para `verification-records.json`, e as não validadas ficam lá. O relatório é enviado a `REPORT_EMAIL` (padrão joseflavioj@gmail.com) por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`). Sem SMTP, o relatório fica pendente e é reenviado a cada 10 min.
+- **Limites por usuário (`server.cjs`)**: 2 salas efêmeras; 10 salas fixas de duração menor que 1 ano; 1000 salas fixas de 1 ano. Ao passar do limite, o servidor recusa com `adhoc_limit`, `fixed_limit` ou `yearly_limit`.
+- **Verificação (`RoomVerification.tsx`)**: mostra o estado da sala e o motivo da recusa. O botão "Voltar para Descoberta" virou "Finalizar e Voltar". Os botões de voltar das telas de verificação vão sempre para a descoberta.
+- **Descoberta (`Discovery.tsx`)**: os selos são EM VERIFICAÇÃO e NÃO VALIDADA, no lugar de PENDENTE.
+- **Build (`build.sh`)**: `npm ci` roda sempre, para instalar `tesseract.js` e `nodemailer`.
+- **Testes (`tools/verification-check.cjs`)**: 15 verificações de limites, fila, duas tentativas, expiração de 10 min e registro.
+
 ## [2026-12-10] - Header da Discovery: avatar mais alto e engrenagem flutuando na borda
 - **Discovery (`Discovery.tsx`)**: o avatar subiu para o topo, alinhado ao título, e o padding superior do header caiu de 48 px para 12 px, eliminando o espaço vazio.
 - O ícone de Configurações saiu da coluna do avatar e ficou no canto inferior direito, sobre a curva entre o lilás e o fundo claro, com fundo sólido e borda na cor do fundo para parecer flutuando.
