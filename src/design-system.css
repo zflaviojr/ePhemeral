@@ -65,51 +65,48 @@ html {
   border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
+/* Botão padrão (referência: "Seguir →" da tela Tempo da sala) */
 .button-base {
-  border-radius: var(--radius-full);
-  padding: var(--space-sm) var(--space-lg);
-  font-weight: 600;
-  transition: all 0.2s ease;
+  height: 56px;
+  border-radius: 20px;
+  padding: 0 var(--space-lg);
+  font-family: 'Quicksand', sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  transition: transform 0.2s ease, opacity 0.2s ease;
   border: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-sm);
+  gap: 8px;
+}
+
+.button-base:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button-base:not(:disabled):active {
+  transform: scale(0.98);
 }
 
 .button-primary {
-  background-color: var(--primary-color);
+  background-color: #7c5cbf;
   color: var(--text-inverse);
-  box-shadow: 0 4px 12px rgba(138, 136, 251, 0.3);
-}
-
-.button-primary:hover {
-  background-color: var(--primary-dark);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 15px rgba(138, 136, 251, 0.4);
+  box-shadow: none;
 }
 
 .button-secondary {
   background-color: var(--primary-light);
-  color: var(--primary-dark);
-}
-
-.button-secondary:hover {
-  background-color: #d1cfff;
-  transform: translateY(-1px);
+  color: #7c5cbf;
+  box-shadow: none;
 }
 
 .button-danger {
   background-color: #FF7E67;
   color: var(--text-inverse);
-  box-shadow: 0 4px 12px rgba(255, 126, 103, 0.3);
-}
-
-.button-danger:hover {
-  background-color: #FF6B50;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 15px rgba(255, 126, 103, 0.4);
+  box-shadow: none;
 }
 
 .modal-overlay {

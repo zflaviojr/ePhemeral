@@ -270,7 +270,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
             onClick={handleSubmit}
             fluid
             disabled={!paymentProof || !paidAmount.trim() || isSubmitting}
-            className="submit-btn shadow-glow"
+            className="submit-btn"
           >
             {isSubmitting ? <><Loader2 size={20} className="spin" /> Enviando...</> : 'Enviar para verificação'}
           </Button>
@@ -323,8 +323,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         .file-preview { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #06D6A0; }
 
         .submission-actions { margin-top: 10px; text-align: center; }
-        .submit-btn { height: 55px; border-radius: 18px; font-weight: 800; font-size: 1rem; }
-        .verification-screen .button-primary { background: var(--pv-accent); }
         .verification-screen .info-card, .verification-screen .pix-card { background: var(--pv-card); }
         .verification-screen .info-text h3, .verification-screen .section-title { color: var(--pv-text); }
         .verification-screen .upload-desc, .verification-screen .pix-hint, .verification-screen .pix-key, .verification-screen .security-note { color: var(--pv-sub); }
