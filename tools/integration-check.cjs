@@ -47,7 +47,7 @@ async function main() {
   await sleep(100);
 
   // Sala fixa (persistida) e efêmera (só em memória).
-  sa.emit('create-room', { id: 'f1', name: 'Fixa', type: 'fixed', isVerified: true, createdBy: 'Alice' });
+  sa.emit('create-room', { id: 'f1', name: 'Fixa', type: 'fixed', plan: '24h', isVerified: true, createdBy: 'Alice' });
   sa.emit('create-room', { id: 'a1', name: 'Efêmera', type: 'adhoc', expiresAt: Date.now() + 3600000, createdBy: 'Alice' });
   await sleep(1200);
   let saved = readFile();
@@ -66,7 +66,9 @@ async function main() {
   check('sala de A ainda existe após tentativa de B', (await fetch(`${URL}/health`).then((r) => r.json())).rooms === 3);
 
   // Dono solicita verificação: persiste.
-  sa.emit('submit-verification', 'f1');
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const paidOk = readFile().find((r) => r.id === 'f1')?.amount;
+  sa.emit('submit-verification', { roomId: 'f1', paymentProof: PNG, paidAmount: paidOk });
   await sleep(1200);
   saved = readFile();
   check('verificação pendente persistida', saved.find((r) => r.id === 'f1')?.isPending === true);
@@ -108,7 +110,7 @@ async function main() {
 
   // Recarga após reinício: sala fixa restaurada, efêmera ausente.
   // Recria uma fixa para validar a recarga.
-  sa.emit('create-room', { id: 'f2', name: 'Fixa 2', type: 'fixed', createdBy: 'Alice' });
+  sa.emit('create-room', { id: 'f2', name: 'Fixa 2', type: 'fixed', plan: '24h', createdBy: 'Alice' });
   await sleep(1200);
   sa.close(); sb2.close();
   server.kill('SIGTERM');

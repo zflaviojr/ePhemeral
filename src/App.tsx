@@ -8,12 +8,15 @@ import { Settings } from './components/features/Settings';
 import { EditProfile } from './components/features/EditProfile';
 import { RoomVerification } from './components/features/RoomVerification';
 import { SideTab } from './components/base/SideTab';
-import { Home, MessageCircle } from 'lucide-react';
+import { LogOut } from 'lucide-react';
+import { INACTIVITY_LIMIT_MS } from './hooks/useEphemeralStore';
 
 type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-verification';
 
+const IDLE_WARNING_MS = INACTIVITY_LIMIT_MS - 60 * 1000; // aviso 1 min antes da remoção
+
 function App() {
-  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore(useShallow(s => ({
+  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId, notice, setNotice, setLeavePromptOpen, touchRoomActivity, lastRoomActivityAt } = useEphemeralStore(useShallow(s => ({
     user: s.user,
     activeRoom: s.activeRoom,
     pruneMessages: s.pruneMessages,
@@ -22,12 +25,48 @@ function App() {
     activeDirectChat: s.activeDirectChat,
     verifyingRoomId: s.verifyingRoomId,
     setVerifyingRoomId: s.setVerifyingRoomId,
+    notice: s.notice,
+    setNotice: s.setNotice,
+    setLeavePromptOpen: s.setLeavePromptOpen,
+    touchRoomActivity: s.touchRoomActivity,
+    lastRoomActivityAt: s.lastRoomActivityAt,
   })));
   const [currentView, setCurrentView] = useState<View>('auth');
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     initSocket();
   }, [initSocket]);
+
+  // Atividade na sala: qualquer toque, tecla ou rolagem no app mantém o usuário na sala.
+  useEffect(() => {
+    if (!activeRoom) return;
+    const events = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
+    const onActivity = () => touchRoomActivity();
+    events.forEach(e => window.addEventListener(e, onActivity, { capture: true, passive: true }));
+    return () => events.forEach(e => window.removeEventListener(e, onActivity, { capture: true }));
+  }, [activeRoom, touchRoomActivity]);
+
+  // Relógio para o aviso de inatividade (checa a cada 10 s, só com sala ativa).
+  useEffect(() => {
+    if (!activeRoom) return;
+    const id = setInterval(() => setNow(Date.now()), 10000);
+    return () => clearInterval(id);
+  }, [activeRoom]);
+
+  // Saiu da sala (ex.: removido por inatividade) estando no chat: volta para a descoberta.
+  useEffect(() => {
+    if (!activeRoom && currentView === 'chat') setCurrentView('discovery');
+  }, [activeRoom, currentView]);
+
+  // Aviso some sozinho depois de alguns segundos.
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(id);
+  }, [notice, setNotice]);
+
+  const idleWarning = !!activeRoom && now - lastRoomActivityAt > IDLE_WARNING_MS;
 
   // Timer Global para mensagens efêmeras (10 minutos)
   // No demo, vamos rodar a cada 5 segundos para limpar mensagens expiradas
@@ -90,28 +129,33 @@ function App() {
         {!(currentView === 'chat' && activeRoom) && renderView()}
       </main>
 
-      {/* Aba esquerda: abre a tela principal sem sair da sala */}
+      {/* Aba de saída: existe só dentro da sala (fixa ou efêmera), não em conversa privada nem nas outras telas */}
       {user && activeRoom && currentView === 'chat' && !activeDirectChat && (
         <SideTab
           side="left"
           variant="white"
-          icon={<Home size={14} />}
-          label="Início"
-          onAction={() => setCurrentView('discovery')}
+          icon={<LogOut size={14} />}
+          label="Sair"
+          onAction={() => setLeavePromptOpen(true)}
         />
       )}
 
-      {/* Aba direita: volta para a sala de onde partiu */}
-      {user && activeRoom && currentView !== 'chat' && !activeDirectChat && (
-        <SideTab
-          side="right"
-          variant="room"
-          icon={<MessageCircle size={14} />}
-          label="Sala"
-          onAction={() => setCurrentView('chat')}
-        />
+      {idleWarning && (
+        <div className="app-toast app-toast-warning" role="status">
+          Sem atividade há 9 minutos. Toque na tela para continuar na sala.
+        </div>
       )}
-      
+
+      {notice && !idleWarning && (
+        <button type="button" className="app-toast" onClick={() => setNotice(null)} role="status">
+          {notice}
+        </button>
+      )}
+
+      <style>{`
+        .app-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 32px)); z-index: 3000; background: #2d1b4e; color: #fff; border: none; border-radius: 16px; padding: 12px 16px; font: 700 13px 'Nunito', sans-serif; box-shadow: 0 10px 30px rgba(45,27,78,.35); text-align: center; cursor: pointer; }
+        .app-toast-warning { background: #7c5cbf; cursor: default; }
+      `}</style>
     </div>
   );
 }

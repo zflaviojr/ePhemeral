@@ -2,6 +2,18 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Mudanças finais de lançamento v0 (`mudancas-finais-lancamento-v0`)
+- **Tempo de vida da sala (`Discovery.tsx`, `server.cjs`)**: ao criar sala fixa, escolhe-se 1 hora, 12 horas, 24 horas, 30 dias ou 1 ano. Preços: R$ 0,99, R$ 2,99, R$ 5,99, R$ 29,99 e R$ 199,00. Promocionais: R$ 0,49, R$ 0,99, R$ 1,99, R$ 9,99 e R$ 59,99, válidos por 90 dias a partir de `PROMO_START` (padrão 10/12/2026; validade mostrada na tela). O preço vale o que estiver em vigor na criação e fica salvo na sala (`plan`, `amount`, `promo`).
+- **Prazo (`server.cjs`)**: o tempo de vida da sala fixa começa na liberação pelo admin. Ao liberar, a sala ganha `expiresAt` e some quando vence.
+- **Pix (`server.cjs`, `RoomVerification.tsx`)**: a cobrança sai com o valor do tempo escolhido, não mais de `PIX_AMOUNT`. O código Pix mostra o tempo da sala.
+- **Verificação (`RoomVerification.tsx`, `server.cjs`)**: antes do formulário, tela informativa com a tabela de preços (normal e promocional) e o tempo escolhido, com botão Seguir. O proprietário informa o valor pago; o servidor recusa se não bater com o valor da sala (`amount_mismatch`). O `meta.json` do comprovante guarda plano, valor esperado, valor pago e txid. Conferir o comprovante na imagem continua manual (rota `/admin`).
+- **Navegação das salas (`App.tsx`, `ChatRoom.tsx`)**: a seta do topo só volta para a tela principal e não sai da sala. A aba inferior esquerda virou **Sair** e só aparece dentro da sala (fixa ou efêmera), com confirmação. A aba direita "Sala" saiu.
+- **Inatividade (`server.cjs`, `useEphemeralStore.ts`, `App.tsx`)**: quem fica 10 minutos sem interação com o app enquanto está numa sala é removido dela. O servidor avisa a sala ("foi removido por inatividade") e o cliente volta à tela principal com um aviso. Aos 9 minutos aparece um aviso para tocar na tela. Qualquer evento do socket e toques/rolagens no app contam como atividade.
+- **Card de perfil (`ProfilePreview.tsx`)**: ícones de WhatsApp e Instagram maiores, número do WhatsApp exibido, bloco centralizado na tela com as linhas alinhadas à esquerda a partir do mesmo ponto.
+- **Tela principal (`index.css`)**: o fundo da área de rolagem acompanha o crescimento das salas (antes a cor mudava depois de certo ponto).
+- **Design (`Settings.tsx`, `EditProfile.tsx`)**: configurações e edição de perfil usam o padrão visual da tela principal (`ph-theme`).
+- **Testes (`tools/lancamento-check.cjs`, `tools/integration-check.cjs`)**: 20 verificações novas (tabela, promoção, Pix, valor pago, liberação, inatividade). As 13 antigas continuam passando.
+
 ## [2026-12-10] - Header da Discovery: avatar mais alto e engrenagem flutuando na borda
 - **Discovery (`Discovery.tsx`)**: o avatar subiu para o topo, alinhado ao título, e o padding superior do header caiu de 48 px para 12 px, eliminando o espaço vazio.
 - O ícone de Configurações saiu da coluna do avatar e ficou no canto inferior direito, sobre a curva entre o lilás e o fundo claro, com fundo sólido e borda na cor do fundo para parecer flutuando.

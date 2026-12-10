@@ -49,6 +49,14 @@ body {
   flex-direction: column;
 }
 
+/* Tela principal: o fundo da área de rolagem tem a mesma cor da tela, então cresce junto com as salas. */
+.main-content:has(> .discovery-container) {
+  background-color: #f0edf6;
+}
+@media (prefers-color-scheme: dark) {
+  .main-content:has(> .discovery-container) { background-color: #1a1226; }
+}
+
 .main-content {
   flex: 1;
   height: 100%;

@@ -4,7 +4,8 @@ import QRCode from 'qrcode';
 import { useEphemeralStore, type PixPayment } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { compressImage } from '../../utils/compressImage';
-import { Shield, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt } from 'lucide-react';
+import { Shield, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt, Clock, ArrowRight } from 'lucide-react';
+import { brl, formatPromoDate } from '../../utils/plans';
 
 interface RoomVerificationProps {
   onBack: () => void;
@@ -15,15 +16,96 @@ const PIX_ERRORS: Record<string, string> = {
   pix_not_configured: 'O pagamento via Pix ainda não está disponível. Tente novamente mais tarde.',
   forbidden: 'Somente o criador da sala pode verificá-la.',
   room_not_found: 'Sala não encontrada.',
+  no_plan: 'Esta sala não tem tempo de vida definido. Crie uma nova sala fixa.',
   offline: 'Sem conexão com o servidor. Tente novamente.',
   timeout: 'O servidor não respondeu a tempo. Tente novamente.',
 };
 
-// Fluxo de verificação: 1) pagar via Pix, 2) enviar o comprovante de PAGAMENTO e o documento.
+// Tela informativa antes da verificação: tabela de preços (normal e promocional) por tempo de sala.
+const VerificationIntro: React.FC<{ roomName: string; planKey?: string; onContinue: () => void; onBack: () => void }> = ({ roomName, planKey, onContinue, onBack }) => {
+  const plans = useEphemeralStore(s => s.plans);
+  return (
+    <div className="verification-screen animate-fade-in ph-theme">
+      <header className="verification-header">
+        <button className="back-btn" onClick={onBack} aria-label="Voltar"><ChevronLeft size={24} /></button>
+        <div className="header-text">
+          <h1 className="intro-title">Verificar sala</h1>
+          <p className="subtitle">Sala: <strong>{roomName}</strong></p>
+        </div>
+      </header>
+
+      <div className="verification-body">
+        <div className="intro-hero">
+          <Clock size={26} />
+          <div>
+            <h2>Tempo de vida da sala</h2>
+            <p>Cada tempo tem um valor. O Pix sai com o valor do tempo escolhido na criação da sala.</p>
+          </div>
+        </div>
+
+        {plans?.promoActive && (
+          <div className="intro-promo">
+            Promoção de lançamento: valores reduzidos até <strong>{formatPromoDate(plans.promoUntil)}</strong>.
+          </div>
+        )}
+
+        <div className="intro-table">
+          {(plans?.plans ?? []).map(p => (
+            <div key={p.key} className={`intro-row ${p.key === planKey ? 'chosen' : ''}`}>
+              <span className="intro-row-label">
+                {p.label}
+                {p.key === planKey && <em>escolhido</em>}
+              </span>
+              <span className="intro-row-prices">
+                {plans?.promoActive && <s>{brl(p.price)}</s>}
+                <strong>{brl(p.activePrice)}</strong>
+              </span>
+            </div>
+          ))}
+          {!plans && <div className="pix-loading"><Loader2 size={22} className="spin" /> Carregando valores...</div>}
+        </div>
+
+        <Button onClick={onContinue} fluid className="intro-continue">
+          Seguir <ArrowRight size={18} />
+        </Button>
+      </div>
+
+      <style>{`
+        .verification-screen { min-height: 100%; background: var(--pv-bg); padding-bottom: 40px; font-family: 'Nunito', sans-serif; color: var(--pv-text); }
+        .verification-header { display: flex; align-items: center; gap: 12px; padding: 22px 20px 26px; background: var(--pv-header); color: #fff; }
+        .verification-header .back-btn { color: #fff; background: rgba(255,255,255,.18); border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0; cursor: pointer; }
+        .intro-title { margin: 0; font-family: 'Quicksand', sans-serif; font-size: 20px; font-weight: 700; }
+        .verification-header .subtitle { color: rgba(255,255,255,.9); margin: 2px 0 0; }
+        .verification-body { padding: 20px 16px 0; display: flex; flex-direction: column; gap: 14px; }
+        .intro-hero { display: flex; gap: 14px; align-items: center; background: var(--pv-card); border-radius: 24px; padding: 18px; color: var(--pv-accent); box-shadow: 0 4px 20px rgba(124,92,191,.12); }
+        .intro-hero h2 { margin: 0 0 4px; font-family: 'Quicksand', sans-serif; font-size: 16px; color: var(--pv-text); }
+        .intro-hero p { margin: 0; font-size: 13px; color: var(--pv-sub); line-height: 1.4; }
+        .intro-promo { background: #fff3e0; color: #b0561c; border-radius: 16px; padding: 12px 14px; font-size: 13px; font-weight: 700; text-align: center; }
+        .intro-table { background: var(--pv-card); border-radius: 24px; padding: 6px 8px; box-shadow: 0 4px 20px rgba(124,92,191,.12); }
+        .intro-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 12px; border-radius: 16px; }
+        .intro-row + .intro-row { border-top: 1px solid rgba(124,92,191,.1); }
+        .intro-row.chosen { background: rgba(124,92,191,.12); }
+        .intro-row-label { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+        .intro-row-label em { font-style: normal; font-size: 10px; font-weight: 800; background: var(--pv-accent); color: #fff; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: .4px; }
+        .intro-row-prices { display: flex; flex-direction: column; align-items: flex-end; }
+        .intro-row-prices s { font-size: 12px; color: var(--pv-sub); }
+        .intro-row-prices strong { font-size: 17px; color: var(--pv-accent); }
+        .intro-continue { margin-top: 8px; height: 54px; border-radius: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .pix-loading { display: flex; align-items: center; gap: 8px; color: var(--pv-sub); font-size: 14px; padding: 16px; justify-content: center; }
+        .spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      `}</style>
+    </div>
+  );
+};
+
+// Fluxo de verificação: 0) tela informativa com os valores, 1) pagar via Pix, 2) comprovante de PAGAMENTO e documento.
 export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, roomId }) => {
   const { t } = useTranslation();
   const { rooms, submitVerification, getPixPayment } = useEphemeralStore();
   const room = rooms.find(r => r.id === roomId);
+  const [started, setStarted] = useState(false);
+  const [paidAmount, setPaidAmount] = useState('');
 
   const [pix, setPix] = useState<PixPayment | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
@@ -52,6 +134,10 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
 
   if (!room) return null;
 
+  if (!started) {
+    return <VerificationIntro roomName={room.name} planKey={room.plan} onContinue={() => setStarted(true)} onBack={onBack} />;
+  }
+
   const pickImage = (file: File | undefined, maxWidth: number, setter: (v: string) => void) => {
     if (!file) return;
     compressImage(file, maxWidth, 0.8).then(setter).catch(() => setter(''));
@@ -68,10 +154,15 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
     }
   };
 
+  // Valor que a sala deve ter pago (definido na criação pelo tempo escolhido).
+  const expectedAmount = room.amount ?? (pix && pix.ok ? pix.amount : '');
+  const amountMatches = !!expectedAmount && paidAmount.trim() !== ''
+    && Math.round(Number(paidAmount.replace(',', '.')) * 100) === Math.round(Number(expectedAmount) * 100);
+
   const handleSubmit = () => {
-    if (!paymentProof || !idPhoto) return;
+    if (!paymentProof || !idPhoto || !amountMatches) return;
     setIsSubmitting(true);
-    submitVerification(roomId, paymentProof, idPhoto);
+    submitVerification(roomId, paymentProof, idPhoto, paidAmount.replace(',', '.'));
     setIsSubmitting(false);
     setIsSuccess(true);
   };
@@ -99,7 +190,8 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
     );
   }
 
-  const amountLabel = pix && pix.ok && pix.amount ? `R$ ${pix.amount.replace('.', ',')}` : null;
+  const amountLabel = expectedAmount ? brl(expectedAmount) : null;
+  const planLabel = room.planLabel ?? (pix && pix.ok ? pix.planLabel : undefined);
 
   return (
     <div className="verification-screen animate-fade-in">
@@ -132,6 +224,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
             {pix && pix.ok && (
               <>
                 {amountLabel && <p className="pix-amount">{amountLabel}</p>}
+                {planLabel && <p className="pix-hint">Tempo de vida da sala: <strong>{planLabel}</strong></p>}
                 {qrUrl ? (
                   <img className="pix-qr" src={qrUrl} alt="QR code para pagamento via Pix" width={220} height={220} />
                 ) : (
@@ -154,6 +247,20 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         <section className="upload-section">
           <h3 className="section-title"><Receipt size={16} /> 2. Comprovante de pagamento</h3>
           <p className="upload-desc">Print ou foto do comprovante do Pix (valor, data e destinatário visíveis).</p>
+          <div className="input-group">
+            <label className="amount-label" htmlFor="paid-amount">Valor pago (R$) {expectedAmount && <span>· esperado {brl(expectedAmount)}</span>}</label>
+            <input
+              id="paid-amount"
+              className="amount-input"
+              inputMode="decimal"
+              placeholder={expectedAmount ? expectedAmount.replace('.', ',') : '0,00'}
+              value={paidAmount}
+              onChange={e => setPaidAmount(e.target.value)}
+            />
+            {paidAmount.trim() !== '' && !amountMatches && (
+              <p className="amount-warn">O valor não confere com o valor da sala.</p>
+            )}
+          </div>
           <input ref={proofInputRef} type="file" accept="image/*" hidden onChange={e => pickImage(e.target.files?.[0], 1200, setPaymentProof)} />
           <div className={`upload-box ${paymentProof ? 'has-file' : ''}`} onClick={() => proofInputRef.current?.click()}>
             {paymentProof ? (
@@ -181,7 +288,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
           <Button
             onClick={handleSubmit}
             fluid
-            disabled={!paymentProof || !idPhoto || isSubmitting}
+            disabled={!paymentProof || !idPhoto || !amountMatches || isSubmitting}
             className="submit-btn shadow-glow"
           >
             {isSubmitting ? <><Loader2 size={20} className="spin" /> Enviando...</> : 'Enviar para verificação'}
@@ -239,6 +346,11 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
 
         .shadow-glow { box-shadow: 0 10px 30px rgba(138, 136, 251, 0.2); }
         .icon-success { color: #06D6A0; }
+        .amount-label { font-size: 0.85rem; font-weight: 700; color: #666; margin-left: 5px; }
+        .amount-label span { font-weight: 600; color: #999; }
+        .amount-input { height: 48px; border-radius: 16px; border: 2px solid #eee; padding: 0 14px; font-size: 1rem; font-weight: 700; color: var(--primary-dark); background: white; }
+        .amount-input:focus { outline: none; border-color: var(--primary-color); }
+        .amount-warn { margin: 0 0 0 5px; font-size: 0.75rem; font-weight: 700; color: #e67e22; }
       `}</style>
     </div>
   );

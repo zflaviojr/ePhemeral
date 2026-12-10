@@ -25,8 +25,8 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
   };
 
   return (
-    <div className="settings-container">
-      <header className="settings-header glass-panel rounded-header shadow-glow">
+    <div className="settings-container ph-theme">
+      <header className="settings-header">
         <button type="button" className="back-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar">
           <ChevronLeft size={24} className="icon-main-color" />
         </button>
@@ -97,6 +97,22 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
       )}
 
       <style>{`
+        /* Mesmo padrão visual da tela principal (cores e cabeçalho do ph-theme). */
+        .settings-container.ph-theme { padding: 0 0 100px; min-height: 100%; background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
+        .settings-container .settings-header { background: var(--pv-header); color: #fff; border-radius: 0 0 28px 28px; margin: 0 0 24px; padding: 14px 16px 26px; box-shadow: none; }
+        .settings-container .settings-header h1 { color: #fff; font-family: 'Quicksand', sans-serif; font-size: 20px; font-weight: 700; }
+        .settings-container .settings-header .back-btn { color: #fff; }
+        .settings-container .settings-header .back-btn svg { color: #fff; }
+        .settings-container .title-main-color, .settings-container .icon-main-color, .settings-container .text-main-color { color: var(--pv-accent); }
+        .settings-container .text-info h2 { color: var(--pv-text); font-family: 'Quicksand', sans-serif; }
+        .settings-container .text-info p { color: var(--pv-sub); }
+        .settings-container .banner-mock { background: var(--pv-header); }
+        .settings-container .avatar-large { border: 4px solid var(--pv-bg); background-color: var(--pv-card); color: var(--pv-accent); }
+        .settings-container .welcome-card { background: var(--pv-card); color: var(--pv-sub); box-shadow: 0 4px 20px rgba(124,92,191,.12); }
+        .settings-container .setting-item { background: var(--pv-card); border-radius: 20px; box-shadow: 0 4px 20px rgba(124,92,191,.12); }
+        .settings-container .setting-item span { color: var(--pv-accent); }
+        .settings-container .logout-item .setting-label, .settings-container .logout-item .danger-text { color: #ff7e67; }
+        .settings-container .chevron-muted { color: var(--pv-accent-light); }
         .settings-container { padding: 0 0 100px; min-height: 100vh; background-color: var(--bg-grey); font-family: 'Inter', sans-serif; }
         .settings-header { display: flex; align-items: center; justify-content: space-between; padding: 25px 20px; margin-bottom: 20px; }
         .settings-header h1 { font-size: 1.5rem; margin: 0; font-weight: 800; text-align: center; }

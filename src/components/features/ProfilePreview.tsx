@@ -56,19 +56,21 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
 
           <div className="profile-info-text">
             <h2>{user.name}</h2>
-            {user.showWhatsapp && user.phone && (
-              <p className="profile-phone-hint">
-                <a href={`https://wa.me/${String(user.phone).replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="social-link">
-                  <WhatsAppIcon size={12} /> WhatsApp
-                </a>
-              </p>
-            )}
-            {user.showInstagram && user.instagram && (
-              <p className="profile-phone-hint">
-                <a href={`https://instagram.com/${encodeURIComponent(user.instagram)}`} target="_blank" rel="noopener noreferrer" className="social-link">
-                  <InstagramIcon size={12} /> @{user.instagram}
-                </a>
-              </p>
+            {((user.showWhatsapp && user.phone) || (user.showInstagram && user.instagram)) && (
+              <div className="profile-contacts">
+                {user.showWhatsapp && user.phone && (
+                  <a href={`https://wa.me/${String(user.phone).replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="social-link profile-contact-row">
+                    <WhatsAppIcon size={18} />
+                    <span>{user.phone}</span>
+                  </a>
+                )}
+                {user.showInstagram && user.instagram && (
+                  <a href={`https://instagram.com/${encodeURIComponent(user.instagram)}`} target="_blank" rel="noopener noreferrer" className="social-link profile-contact-row">
+                    <InstagramIcon size={18} />
+                    <span>@{user.instagram}</span>
+                  </a>
+                )}
+              </div>
             )}
             
             <div className="profile-bio-box">
@@ -159,15 +161,23 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
           color: var(--primary-color) !important;
         }
 
-        .profile-phone-hint {
-          font-size: 0.85rem;
-          color: #888;
-          margin: 5px 0 20px;
+        /* Bloco centralizado na tela; as linhas são alinhadas à esquerda e partem do mesmo ponto. */
+        .profile-contacts {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 8px;
+          width: fit-content;
+          margin: 6px auto 20px;
+        }
+        .profile-contact-row {
           display: flex;
           align-items: center;
-          justify-content: center;
-          gap: 5px;
+          gap: 8px;
+          font-size: 0.95rem;
+          text-align: left;
         }
+        .profile-contact-row .inline-icon { flex-shrink: 0; }
 
         .profile-bio-box {
           background: #f8f9fa;

@@ -1,11 +1,12 @@
 import { useShallow } from 'zustand/react/shallow';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEphemeralStore, getUserColor } from '../../hooks/useEphemeralStore';
+import { useEphemeralStore, getUserColor, type PlanKey } from '../../hooks/useEphemeralStore';
 import { Button } from '../base/Base';
 import { MapPin, Plus, X, ChevronRight, Trash2, Settings } from 'lucide-react';
 import { DirectChat } from './DirectChat';
 import { RoomScene } from '../base/RoomScene';
+import { brl, formatPromoDate } from '../../utils/plans';
 
 interface DiscoveryProps {
   onViewChange: (view: 'chat' | 'settings') => void;
@@ -13,7 +14,7 @@ interface DiscoveryProps {
 
 export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages } = useEphemeralStore(useShallow(s => ({
+  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages, plans } = useEphemeralStore(useShallow(s => ({
     rooms: s.rooms,
     setActiveRoom: s.setActiveRoom,
     addRoom: s.addRoom,
@@ -25,11 +26,13 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
     activeDirectChat: s.activeDirectChat,
     setActiveDirectChat: s.setActiveDirectChat,
     unreadDirectMessages: s.unreadDirectMessages,
+    plans: s.plans,
   })));
   const [showCreateModal, setShowCreateModal] = React.useState(false);
   const [createType, setCreateType] = React.useState<'fixed' | 'adhoc'>('adhoc');
   const [newRoomName, setNewRoomName] = React.useState('');
   const [newRoomRadius, setNewRoomRadius] = React.useState(10);
+  const [newRoomPlan, setNewRoomPlan] = React.useState<PlanKey>('24h');
   const [locationError, setLocationError] = React.useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const [showFixedList, setShowFixedList] = React.useState(true);
@@ -193,7 +196,9 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         type: createType,
         distance: 0,
         radius: newRoomRadius,
+        // Efêmera: 1 h. Fixa: o tempo de vida escolhido define o preço (o prazo começa na liberação).
         expiresAt: createType === 'adhoc' ? Date.now() + 3600000 : undefined,
+        plan: createType === 'fixed' ? newRoomPlan : undefined,
         isVerified: false,
         isPending: false,
         createdBy: user.name,
@@ -464,6 +469,30 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                 </div>
               )}
 
+              {createType === 'fixed' && (
+                <div className="input-group">
+                  <label>Tempo de vida da sala</label>
+                  <div className="plan-options">
+                    {(plans?.plans ?? []).map(p => (
+                      <button
+                        key={p.key}
+                        type="button"
+                        className={`plan-option ${newRoomPlan === p.key ? 'active' : ''}`}
+                        onClick={() => setNewRoomPlan(p.key)}
+                      >
+                        <span className="plan-option-label">{p.label}</span>
+                        <span className="plan-option-price">
+                          {plans?.promoActive && <s>{brl(p.price)}</s>} {brl(p.activePrice)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {plans?.promoActive && (
+                    <p className="plan-promo-note">Promoção válida até {formatPromoDate(plans.promoUntil)}</p>
+                  )}
+                </div>
+              )}
+
               <Button onClick={handleCreateRoom} fluid>
                 {createType === 'fixed' ? t('rooms.create_fixed_btn', 'Criar e Solicitar Verificação') : t('common.confirm')}
               </Button>
@@ -550,6 +579,14 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .radius-options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
         .radius-pill { flex: 1; min-width: 60px; padding: 10px; border-radius: 12px; border: 2px solid #eee; background: white; font-size: 0.85rem; font-weight: 700; color: #666; cursor: pointer; transition: all 0.2s; }
         .radius-pill.active { border-color: var(--primary-color); background: var(--primary-light); color: var(--primary-dark); }
+        .plan-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .plan-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 14px; border: 2px solid #eee; background: white; cursor: pointer; text-align: left; font-family: 'Nunito', sans-serif; color: #2d1b4e; transition: all .2s; }
+        .plan-option:last-child:nth-child(odd) { grid-column: 1 / -1; }
+        .plan-option.active { border-color: #7c5cbf; background: #f0e9fb; }
+        .plan-option-label { font-size: .8rem; font-weight: 800; }
+        .plan-option-price { font-size: .75rem; font-weight: 700; color: #7c5cbf; }
+        .plan-option-price s { color: #9a8fb0; font-weight: 600; margin-right: 2px; }
+        .plan-promo-note { margin: 0; font-size: .72rem; font-weight: 700; color: #b0561c; text-align: center; }
       `}</style>
     </div>
   );
