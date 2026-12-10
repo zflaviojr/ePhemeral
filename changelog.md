@@ -14,6 +14,12 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Design (`Settings.tsx`, `EditProfile.tsx`)**: configurações e edição de perfil usam o padrão visual da tela principal (`ph-theme`).
 - **Testes (`tools/lancamento-check.cjs`, `tools/integration-check.cjs`)**: 20 verificações novas (tabela, promoção, Pix, valor pago, liberação, inatividade). As 13 antigas continuam passando.
 
+## [2026-12-10] - Ajustes de UI para lançamento (mudancas-finais-lancamento-v0)
+- **Navegação da sala (`App.tsx`, `ChatRoom.tsx`)**: o ícone de Voltar do topo agora volta para a tela inicial sem sair da sala, com a mesma função da aba suspensa de Início. A aba de baixo passou a ser **Sair** (ícone de saída), que sai da sala expressamente pelo fluxo de confirmação. Ela só existe nas salas de chat (fixas e efêmeras), não na conversa privada nem nas outras telas. A aba "Sala" da direita foi removida.
+- **Cartão de perfil (`ProfilePreview.tsx`)**: ícones de WhatsApp e Instagram maiores (18 px). O número do WhatsApp passa a aparecer. O bloco fica centralizado na tela e as duas linhas partem do mesmo ponto à esquerda.
+- **Fundo da tela principal (`Discovery.tsx`)**: a área da Discovery encolhia para 100 vh quando havia muitas salas, e a cor de fundo parava no limite da tela. Agora ela não encolhe e acompanha o crescimento da lista.
+- **Configurações e edição de perfil (`Settings.tsx`, `EditProfile.tsx`)**: usam o mesmo padrão visual da tela principal (cabeçalho em degradê lilás com borda curva, cartões e campos na paleta `ph-theme`, botões com o acento roxo).
+
 ## [2026-12-10] - Header da Discovery: avatar mais alto e engrenagem flutuando na borda
 - **Discovery (`Discovery.tsx`)**: o avatar subiu para o topo, alinhado ao título, e o padding superior do header caiu de 48 px para 12 px, eliminando o espaço vazio.
 - O ícone de Configurações saiu da coluna do avatar e ficou no canto inferior direito, sobre a curva entre o lilás e o fundo claro, com fundo sólido e borda na cor do fundo para parecer flutuando.
