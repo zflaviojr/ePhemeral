@@ -1,5 +1,5 @@
 'use strict';
-// Verificações funcionais: persistência de salas fixas, salas efêmeras fora do arquivo,
+// Verificações funcionais: persistência de salas fixas e efêmeras,
 // posse de sala (verificação e exclusão), DM para destinatário offline e recarga após reinício.
 const { spawn } = require('child_process');
 const path = require('path');
@@ -53,7 +53,7 @@ async function main() {
   let saved = readFile();
   const f1 = saved.find((r) => r.id === 'f1');
   check('sala fixa gravada em rooms.json', !!f1);
-  check('sala efêmera NÃO gravada em rooms.json', !saved.find((r) => r.id === 'a1'));
+  check('sala efêmera gravada em rooms.json (sobrevive a reinício)', !!saved.find((r) => r.id === 'a1'));
   check('cliente não consegue marcar isVerified', f1 && f1.isVerified === false);
   check('metadados de posse não vazam como participantes', f1 && f1.participants === undefined && f1.members === undefined);
 
@@ -113,21 +113,23 @@ async function main() {
   saved = readFile();
   check('exclusão pelo dono remove sala fixa do arquivo', !saved.find((r) => r.id === 'f1'));
 
-  // Recarga após reinício: sala fixa restaurada, efêmera ausente.
+  // Recarga após reinício: salas fixas e efêmeras restauradas do arquivo.
   // Recria uma fixa para validar a recarga.
   sa.emit('create-room', { id: 'f2', name: 'Fixa 2', type: 'fixed', durationKey: '1h', createdBy: 'Alice' });
   await sleep(1200);
+  const beforeRestart = await fetch(`${URL}/health`).then((r) => r.json());
   sa.close(); sb2.close();
   server.kill('SIGTERM');
   await sleep(500);
   server = startServer();
   await waitHealth();
   const health = await fetch(`${URL}/health`).then((r) => r.json());
-  check('após reinício, salas fixas são recarregadas', health.rooms === 2, `rooms=${health.rooms}`);
-  check('após reinício, sala efêmera não existe mais', !!(await new Promise((resolve) => {
+  check('após reinício, todas as salas são recarregadas', health.rooms === beforeRestart.rooms, `antes=${beforeRestart.rooms} depois=${health.rooms}`);
+  const afterRooms = await new Promise((resolve) => {
     const c = io(URL, { transports: ['websocket'], forceNew: true });
-    c.on('update-rooms', (rs) => { c.close(); resolve(rs.find((r) => r.id === 'a1')); });
-  })) === false);
+    c.on('update-rooms', (rs) => { c.close(); resolve(rs); });
+  });
+  check('após reinício, sala efêmera continua existindo', !!afterRooms.find((r) => r.id === 'a1'));
 
   server.kill('SIGTERM');
   try { fs.unlinkSync(file); } catch (_) { /* ignora */ }

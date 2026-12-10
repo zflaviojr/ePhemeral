@@ -23,7 +23,8 @@
 - **Server**: Express `^5.2.1` + `http`
 - **WebSockets**: `socket.io ^4.8.3` (`maxHttpBufferSize: 1e7` / 10MB for Base64 images)
 - **CORS**: `cors ^2.8.6` (`origin: "*"`)
-- **Storage**: Local JSON file (`rooms.json`) for persistent room metadata; participants and messages are transient/in-memory.
+- **Storage**: Local JSON file (`rooms.json`) for room metadata, both fixed and ephemeral rooms (survive backend restarts); participants and messages are transient/in-memory.
+- **Room limits per user**: 2 ephemeral rooms, 10 fixed rooms under 1 year, 1000 fixed rooms of 1 year (enforced on the server by `createdById`).
 
 ### Dev & Linting
 - ESLint `^9.39.4`, `typescript-eslint ^8.58.0`, `eslint-plugin-react-hooks ^7.0.1`, `eslint-plugin-react-refresh ^0.5.2`
@@ -133,9 +134,8 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 - **Liberação manual (admin)**: continua disponível pelas rotas `/admin/...` com `ADMIN_TOKEN`.
 - **Direct Messaging**: Ephemeral 1-on-1 private chats are implemented with a 10-minute expiration lifecycle, unread indicators in Discovery, and recipient-only system notifications in rooms.
 - **Free-Tier Backend Sleep**: Free hosting tiers (Render/Railway) may sleep after inactivity, causing initial WebSocket connection delay.
-- **Pix (verificação de salas)**: configurado por variáveis em `/etc/ephemeral.env` (`PIX_KEY`, `PIX_MERCHANT_NAME`, `PIX_MERCHANT_CITY`, `PROMO_START`, `ADMIN_TOKEN`). O valor da cobrança é o do tempo de vida escolhido na sala (tabela em `PLANS` no `server.cjs`). Sem `PIX_KEY` a cobrança fica indisponível. Liberação e recusa: rotas `/admin/...` com token. Comprovantes em `verifications/` (fora do Git).
+- **Pix (verificação de salas)**: configurado por variáveis em `/etc/ephemeral.env` (`PIX_KEY`, `PIX_MERCHANT_NAME`, `PIX_MERCHANT_CITY`, `PROMO_START`, `ADMIN_TOKEN`). O valor da cobrança é o do tempo de vida escolhido na sala (tabela em `PLANS` no `server.cjs`). Sem `PIX_KEY` a cobrança fica indisponível. Liberação e recusa: rotas `/admin/...` com token. Comprovantes em `verifications/` (fora do Git). Verificação: `VERIFY_CONCURRENCY`, `REPORT_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `VERIFY_RECORDS_FILE`.
 - **Inatividade**: quem fica 10 min sem interação numa sala é removido dela (`INACTIVITY_MS`, só para testes). Testes: `node tools/lancamento-check.cjs`.
 - **Tempo e preço das salas fixas**: tabela `PRICING` em `server.cjs` (1 h, 12 h, 24 h, 30 dias, 1 ano; normal e promocional, promoção até `PROMO_VALID_UNTIL`). A cobrança Pix usa o valor do tempo escolhido e fica gravada na sala (`charge`). O comprovante precisa ter o mesmo valor e não pode ser reutilizado.
 - **Inatividade na sala**: 10 minutos sem atividade removem o usuário da sala (`INACTIVITY_MS`). O cliente envia `activity` a cada minuto no máximo.
-- **Pix (verificação de salas)**: configurado por variáveis em `/etc/ephemeral.env` (`PIX_KEY`, `PIX_AMOUNT`, `PIX_MERCHANT_NAME`, `PIX_MERCHANT_CITY`, `ADMIN_TOKEN`). Sem `PIX_KEY` a cobrança fica indisponível. Liberação e recusa: rotas `/admin/...` com token. Comprovantes em `verifications/` (fora do Git).
 - **High-Concurrency Testing**: Current in-memory room/participant pruning is tested for standard usage; load testing recommended before scaling.

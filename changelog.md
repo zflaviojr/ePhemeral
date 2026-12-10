@@ -58,11 +58,21 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **OCR (`server.cjs`, Tesseract.js em português)**: o comprovante é lido e precisa mostrar o valor da cobrança da sala e a menção a Pix. O destinatário é registrado, mas não é exigido, porque o nome que o banco mostra não é fixo.
 - **Status da sala**: `em verificação` (na fila), `não validada` com motivo (1ª tentativa, o proprietário pode enviar outro comprovante) e `não validada` definitiva na 2ª tentativa. Essa sala some da descoberta em 10 minutos. Comprovante repetido é recusado.
 - **Registros e e-mail**: cada conclusão vai para `verification-records.json`, e as não validadas ficam lá. O relatório é enviado a `REPORT_EMAIL` (padrão joseflavioj@gmail.com) por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`). Sem SMTP, o relatório fica pendente e é reenviado a cada 10 min.
-- **Limites por usuário (`server.cjs`)**: 2 salas efêmeras; 10 salas fixas de duração menor que 1 ano; 1000 salas fixas de 1 ano. Ao passar do limite, o servidor recusa com `adhoc_limit`, `fixed_limit` ou `yearly_limit`.
+- **Limites**: continuam os da entrada de limites abaixo (código `limit_*`), aplicados também nesta versão.
 - **Verificação (`RoomVerification.tsx`)**: mostra o estado da sala e o motivo da recusa. O botão "Voltar para Descoberta" virou "Finalizar e Voltar". Os botões de voltar das telas de verificação vão sempre para a descoberta.
 - **Descoberta (`Discovery.tsx`)**: os selos são EM VERIFICAÇÃO e NÃO VALIDADA, no lugar de PENDENTE.
 - **Build (`build.sh`)**: `npm ci` roda sempre, para instalar `tesseract.js` e `nodemailer`.
-- **Testes (`tools/verification-check.cjs`)**: 15 verificações de limites, fila, duas tentativas, expiração de 10 min e registro.
+- **Testes (`tools/verification-check.cjs`)**: 15 verificações de fila, duas tentativas, expiração de 10 min e registro.
+
+## [2026-12-10] - Limites de salas por usuário e salas efêmeras persistidas
+- **Limites de criação (`server.cjs`)**: contados sobre as salas que o próprio usuário criou e ainda existem.
+  - Salas efêmeras: máximo 2 (`limit_ephemeral`).
+  - Salas fixas com duração menor que 1 ano: máximo 10 (`limit_fixed_short`). Um rascunho sem tempo escolhido conta nesta faixa.
+  - Salas fixas de 1 ano: máximo 1000 (`limit_fixed_yearly`).
+  - A checagem acontece na criação e ao trocar o tempo da sala na tela de preços (`set-room-duration`), que recusa a troca se a nova faixa estiver cheia.
+- **Mensagens (`useEphemeralStore.ts`, `RoomPricing.tsx`)**: aviso claro quando o limite é atingido.
+- **Persistência (`server.cjs`)**: salas efêmeras agora são gravadas em `rooms.json` junto com as fixas, então sobrevivem a reinícios do backend. Ao carregar, efêmeras já vencidas são descartadas. As mensagens continuam só em memória (somem em 10 min, como antes).
+- **Testes (`tools/limits-check.cjs`, `tools/integration-check.cjs`)**: novo teste de limites e de recarga após reinício. A verificação antiga que exigia efêmeras fora do arquivo foi trocada pela regra nova.
 
 ## [2026-12-10] - Header da Discovery: avatar mais alto e engrenagem flutuando na borda
 - **Discovery (`Discovery.tsx`)**: o avatar subiu para o topo, alinhado ao título, e o padding superior do header caiu de 48 px para 12 px, eliminando o espaço vazio.

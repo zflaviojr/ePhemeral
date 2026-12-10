@@ -81,20 +81,23 @@ async function main() {
       adhocs.push({ id, error: errors[0]?.code });
     }
     check('2 salas efêmeras permitidas', !adhocs[0].error && !adhocs[1].error);
-    check('3ª sala efêmera recusada (adhoc_limit)', adhocs[2].error === 'adhoc_limit', `(${adhocs[2].error})`);
+    check('3ª sala efêmera recusada (limit_ephemeral)', adhocs[2].error === 'limit_ephemeral', `(${adhocs[2].error})`);
 
     // 2) Limite de fixas curtas: 10 permitidas, a 11ª recusada; 1 ano segue até o próprio limite.
     const fixedIds = [];
+    const createErrors = [];
+    socket.on('server-error', (e) => { if (e.event === 'create-room') createErrors.push(e.code); });
     for (let i = 0; i < 11; i++) {
       const id = `f${stamp}${i}`;
       fixedIds.push(id);
       socket.emit('create-room', { id, name: `Fixa ${i}`, type: 'fixed', createdBy: user.name }, () => {});
+      await sleep(80);
     }
     await sleep(300);
+    check('11ª fixa curta recusada na criação (limit_fixed_short)', createErrors.length === 1 && createErrors[0] === 'limit_fixed_short', `(${createErrors.join(',') || 'nenhum'})`);
     const shortResults = [];
-    for (const id of fixedIds) shortResults.push(await emit(socket, 'set-room-duration', { roomId: id, durationKey: '1h' }));
-    check('10 fixas de 1 hora permitidas', shortResults.slice(0, 10).every((r) => r.ok));
-    check('11ª fixa curta recusada (fixed_limit)', shortResults[10].error === 'fixed_limit', `(${shortResults[10].error})`);
+    for (const id of fixedIds.slice(0, 10)) shortResults.push(await emit(socket, 'set-room-duration', { roomId: id, durationKey: '1h' }));
+    check('10 fixas de 1 hora permitidas', shortResults.every((r) => r.ok));
     const yearly = await emit(socket, 'set-room-duration', { roomId: fixedIds[0], durationKey: '1y' });
     check('sala de 1 ano não conta no limite curto', yearly.ok === true, `(${yearly.error ?? 'ok'})`);
 
