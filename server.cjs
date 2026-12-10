@@ -73,7 +73,7 @@ const VERIFY_CONCURRENCY = Math.max(1, Number(process.env.VERIFY_CONCURRENCY) ||
 const VERIFY_MAX_ATTEMPTS = 2;               // após a 2ª tentativa sem validação, a sala fica não validada
 const UNVALIDATED_TTL_MS = 10 * 60 * 1000;   // sala não validada definitivamente some em 10 min
 const VERIFY_RECORDS_FILE = process.env.VERIFY_RECORDS_FILE || path.join(__dirname, 'verification-records.json');
-const REPORT_EMAIL = (process.env.REPORT_EMAIL || 'joseflavioj@gmail.com').trim();
+const REPORT_EMAIL = (process.env.REPORT_EMAIL || '').trim(); // destino do relatório de não validadas (definido no ambiente, não no código)
 const SMTP_HOST = (process.env.SMTP_HOST || '').trim();
 const SMTP_PORT = Number(process.env.SMTP_PORT) || 587;
 const SMTP_USER = (process.env.SMTP_USER || '').trim();
@@ -773,7 +773,7 @@ function reportBody(record) {
 
 async function sendReport(record) {
   const transport = mailer();
-  if (!transport) return false;
+  if (!transport || !REPORT_EMAIL) return false;
   await transport.sendMail({
     from: SMTP_FROM,
     to: REPORT_EMAIL,
