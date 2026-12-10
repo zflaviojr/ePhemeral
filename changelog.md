@@ -5,10 +5,20 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 ## [2026-12-10] - Pagamento via Pix para verificar sala
 - **Verificação (`RoomVerification.tsx`)**: o fluxo estava pedindo comprovante de residência. Agora o proprietário paga pelo Pix (QR code e copia e cola, com valor) e envia o **comprovante de pagamento**, além do documento de identidade. As fotos são reais (não mais simuladas).
 - **Cobrança Pix (`server.cjs`)**: código BR Code estático com CRC16, gerado no servidor a partir de `PIX_KEY`, `PIX_AMOUNT`, `PIX_MERCHANT_NAME` e `PIX_MERCHANT_CITY`. Só o criador da sala recebe o código (evento `get-pix-payment`). Sem `PIX_KEY`, a tela mostra que o pagamento ainda não está disponível.
+- **Substitui** a versão anterior do mesmo dia (`src/config/pix.ts` e `src/utils/pix.ts`, que foram removidos): a chave Pix agora fica no servidor, em variável de ambiente, e o comprovante é enviado de fato, não só registrado.
 - **Liberação**: os comprovantes ficam em `verifications/<sala>/<data>/`. Rotas `/admin` (cabeçalho `Authorization: Bearer ADMIN_TOKEN`): `GET /admin/verifications` lista pendências, `POST /admin/rooms/:id/release` libera a sala com selo e `POST /admin/rooms/:id/reject` recusa.
 - **Configuração na VPS**: `build.sh` lê `/etc/ephemeral.env` (opcional) no serviço do backend e publica `/admin/` no nginx.
 - **Navegação (`App.tsx`, `Discovery.tsx`, `Settings.tsx`)**: a barra inferior sai da tela principal. Em vez dela, há um ícone de Configurações no topo, acima da bolinha do perfil. A tela de Configurações ganhou o botão Voltar, igual ao da edição de perfil.
 - **Curtir (`index.css`)**: o coração ainda não curtido ficou mais claro (lilás em vez de roxo forte). Curtido continua roxo preenchido.
+
+## [2026-12-10] - Configurações no topo e verificação por Pix
+- **Navegação (`App.tsx`, `index.css`)**: a barra inferior (Início/Configurações e botões de recolher/reexibir) foi removida.
+- **Discovery (`Discovery.tsx`)**: ícone de Configurações na barra do topo, acima da bolinha do perfil.
+- **Configurações (`Settings.tsx`)**: botão Voltar no topo, no mesmo padrão da edição de perfil.
+- **Curtir (`index.css`)**: o coração ainda não curtido ficou mais claro; curtido continua roxo escuro.
+- **Verificação de proprietário (`RoomVerification.tsx`)**: o envio agora pede comprovante de **pagamento** (não mais comprovante de endereço). Inclui QR Code e código copia e cola do Pix, com valor de `src/config/pix.ts`.
+- **Pix (`src/utils/pix.ts`, `src/config/pix.ts`)**: gerador de BR Code estático (CRC16 verificado). Para ativar, preencher `key` em `src/config/pix.ts`. Enquanto estiver vazia, a tela mostra "chave não configurada" e não gera QR. O valor (`amount`, R$ 19,90) é provisório.
+- **Liberação (`server.cjs`)**: `submit-verification` registra as evidências (documento e pagamento). Eventos `admin-approve-verification` e `admin-reject-verification` liberam ou recusam a sala. Exigem a variável de ambiente `ADMIN_TOKEN` no servidor; sem ela, são recusados.
 
 ## [2026-12-10] - Contatos Recentes no topo
 - **Discovery (`Discovery.tsx`)**: a seção Contatos Recentes sai do fim da tela e passa a aparecer antes de Salas Fixas.

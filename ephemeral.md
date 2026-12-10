@@ -44,6 +44,9 @@
 | `src/index.css` | Globalized chat styles shared between `ChatRoom` and `DirectChat`. |
 | `src/components/features/EditProfile.tsx` | Profile editor with client-side canvas image compression (banners -> 800px, avatars -> 300px) to prevent `localStorage` `QuotaExceededError`. |
 | `src/components/features/Settings.tsx` | App settings screen harmonized with the Discovery color system. |
+| `src/components/features/RoomVerification.tsx` | Verificação de proprietário: documento + comprovante de pagamento Pix (QR e copia e cola). |
+| `src/config/pix.ts` | Chave Pix, nome, cidade e valor da verificação. Preencher `key` para ativar o pagamento. |
+| `src/utils/pix.ts` | Gerador do payload Pix (BR Code, CRC16). |
 | `src/components/base/Base.tsx` | Shared base UI components (`Button`, etc.). |
 | `src/design-system.css` | Global design tokens, CSS variables (`primary-dark` lilac, `glass-panel`, etc.). |
 | `index.html` | Viewport meta tag locked to prevent mobile input zoom/shifting. |
@@ -125,6 +128,7 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 
 ## 6. Known Constraints & Next Steps for AI Continuation
 - **Geolocation**: Native browser geolocation requires HTTPS in production; local HTTP uses a cascade fallback (cached coords / IP / default).
+- **Liberação de verificação**: a sala fica pendente após o envio. A liberação é manual via socket `admin-approve-verification` com `{ roomId, token }`, usando `ADMIN_TOKEN` do servidor.
 - **Direct Messaging**: Ephemeral 1-on-1 private chats are implemented with a 10-minute expiration lifecycle, unread indicators in Discovery, and recipient-only system notifications in rooms.
 - **Free-Tier Backend Sleep**: Free hosting tiers (Render/Railway) may sleep after inactivity, causing initial WebSocket connection delay.
 - **Pix (verificação de salas)**: configurado por variáveis em `/etc/ephemeral.env` (`PIX_KEY`, `PIX_AMOUNT`, `PIX_MERCHANT_NAME`, `PIX_MERCHANT_CITY`, `ADMIN_TOKEN`). Sem `PIX_KEY` a cobrança fica indisponível. Liberação e recusa: rotas `/admin/...` com token. Comprovantes em `verifications/` (fora do Git).
