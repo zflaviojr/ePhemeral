@@ -40,6 +40,11 @@ const RATE_PER_SECOND = 10;                       // recarga por segundo
 // Salas: id -> { id, name, type, ..., members: Map<userId, user> }
 // Só salas do tipo 'fixed' são persistidas em rooms.json.
 const rooms = new Map();
+// Comprovantes de pagamento da verificação: ficam fora da sala (não vão para o broadcast nem para rooms.json).
+const verificationReceipts = new Map(); // roomId -> { receipt, submittedAt }
+// Usuários autorizados a liberar verificações (IDs separados por vírgula na env ADMIN_USER_IDS).
+const ADMIN_USER_IDS = new Set((process.env.ADMIN_USER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
+const isAdmin = (socket) => !!socket.userId && ADMIN_USER_IDS.has(socket.userId);
 // Mensagens de sala: roomId -> Message[] (ordenadas por timestamp)
 const messages = new Map();
 const SYSTEM_SENDER_ID = 'system';
@@ -207,6 +212,7 @@ function liveMessages(roomId) {
 }
 
 function removeRoom(room, reason) {
+  verificationReceipts.delete(room.id);
   io.to(room.id).emit('room-closed', { roomId: room.id, reason });
   io.socketsLeave(room.id);
   rooms.delete(room.id);
@@ -411,15 +417,47 @@ io.on('connection', (socket) => {
     console.log(`[ROOM] Sala ${room.id} removida pelo criador.`);
   });
 
-  socket.on('submit-verification', (roomId) => {
-    const room = rooms.get(str(roomId, MAX_ID_LENGTH));
+  // Pedido de verificação: exige o comprovante de pagamento (imagem em data URL).
+  socket.on('submit-verification', (payload) => {
+    const roomId = str(typeof payload === 'string' ? payload : payload?.roomId, MAX_ID_LENGTH);
+    const room = rooms.get(roomId);
     if (!room) return;
     if (!socket.userId || room.createdById !== socket.userId) {
       return reject(socket, 'submit-verification', 'forbidden');
     }
+    const receipt = typeof payload?.receipt === 'string' ? payload.receipt : '';
+    if (!receipt.startsWith('data:image/') || receipt.length > MAX_MEDIA_LENGTH) {
+      return reject(socket, 'submit-verification', 'receipt_required');
+    }
+    verificationReceipts.set(room.id, { receipt, submittedAt: Date.now() });
     room.isPending = true;
     if (room.type === 'fixed') schedulePersist();
     scheduleRoomsBroadcast();
+  });
+
+  // Liberação (admin): lista os comprovantes pendentes, só para quem está em ADMIN_USER_IDS.
+  socket.on('list-verifications', () => {
+    if (!isAdmin(socket)) return reject(socket, 'list-verifications', 'forbidden');
+    const list = [];
+    for (const [roomId, entry] of verificationReceipts) {
+      const room = rooms.get(roomId);
+      if (!room || !room.isPending) continue;
+      list.push({ roomId, name: room.name, createdBy: room.createdBy, submittedAt: entry.submittedAt, receipt: entry.receipt });
+    }
+    socket.emit('verification-list', list);
+  });
+
+  // Liberação (admin): marca a sala como verificada e descarta o comprovante.
+  socket.on('approve-verification', (roomId) => {
+    if (!isAdmin(socket)) return reject(socket, 'approve-verification', 'forbidden');
+    const room = rooms.get(str(roomId, MAX_ID_LENGTH));
+    if (!room) return reject(socket, 'approve-verification', 'room_not_found');
+    room.isVerified = true;
+    room.isPending = false;
+    verificationReceipts.delete(room.id);
+    if (room.type === 'fixed') schedulePersist();
+    scheduleRoomsBroadcast();
+    socket.emit('verification-approved', { roomId: room.id });
   });
 
   socket.on('join-room', (payload) => {

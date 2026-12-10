@@ -42,6 +42,7 @@
 | `src/components/features/ProfilePreview.tsx` | Modal displaying a room participant's profile (avatar, banner, bio) with a button to start a 1-on-1 direct chat. |
 | `src/components/features/DirectChat.tsx` | Ephemeral 1-on-1 direct messaging UI sharing the global chat design from `src/index.css` (without the participant sidebar). |
 | `src/index.css` | Globalized chat styles shared between `ChatRoom` and `DirectChat`. |
+| `src/components/features/RoomVerification.tsx` | Pedido de verificação de sala: documento, comprovante de pagamento Pix (QR Code e copia e cola via `src/utils/pix.ts`, chave em `src/config/pix.ts`). |
 | `src/components/features/EditProfile.tsx` | Profile editor with client-side canvas image compression (banners -> 800px, avatars -> 300px) to prevent `localStorage` `QuotaExceededError`. |
 | `src/components/features/Settings.tsx` | App settings screen harmonized with the Discovery color system. |
 | `src/components/base/Base.tsx` | Shared base UI components (`Button`, etc.). |
@@ -124,6 +125,7 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 ---
 
 ## 6. Known Constraints & Next Steps for AI Continuation
+- **Verificação e Pix**: a chave de destino vem de `VITE_PIX_KEY` no build (ainda não cadastrada). A liberação é manual: `ADMIN_USER_ID=<id> node tools/verify-room.cjs list|approve <roomId>`, com o mesmo ID em `ADMIN_USER_IDS` no servidor.
 - **Geolocation**: Native browser geolocation requires HTTPS in production; local HTTP uses a cascade fallback (cached coords / IP / default).
 - **Direct Messaging**: Ephemeral 1-on-1 private chats are implemented with a 10-minute expiration lifecycle, unread indicators in Discovery, and recipient-only system notifications in rooms.
 - **Free-Tier Backend Sleep**: Free hosting tiers (Render/Railway) may sleep after inactivity, causing initial WebSocket connection delay.

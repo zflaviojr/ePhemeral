@@ -2,6 +2,15 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Pagamento Pix na verificação, configurações no topo e curtidas mais claras
+- **Verificação (`RoomVerification.tsx`)**: o segundo anexo passa a ser o comprovante de **pagamento** (antes era comprovante de endereço, que estava errado). Novo passo de pagamento com QR Code Pix e código copia e cola, gerados a partir da chave configurada.
+- **Pix (`src/utils/pix.ts`, `src/config/pix.ts`)**: gerador de BR Code estático (CRC16 validado com `123456789` → `29B1`). A chave vem de `VITE_PIX_KEY` no build; `VITE_PIX_AMOUNT` é opcional. Sem chave, a tela mostra "chave não configurada".
+- **Liberação (`server.cjs`, `tools/verify-room.cjs`)**: o comprovante fica só no servidor, fora do broadcast e do `rooms.json`. Usuários em `ADMIN_USER_IDS` listam os pendentes (`list`, com a imagem salva em arquivo) e liberam a sala (`approve <roomId>`). Eventos `list-verifications`, `verification-list`, `approve-verification`, `verification-approved`.
+- **Navegação (`App.tsx`, `Discovery.tsx`)**: a barra inferior saiu. Um ícone de Configurações fica no topo da descoberta, acima da bolinha do perfil.
+- **Configurações (`Settings.tsx`)**: botão Voltar na barra do topo, igual à tela de edição de perfil.
+- **Curtidas (`index.css`)**: o coração não curtido ficou lilás mais claro (`#c4b5fd`). Curtido continua `#7c3aed`.
+- **Salas cheias**: com 5 ou mais participantes, a bolinha mostra 🔥 (testado com 6 pessoas).
+
 ## [2026-12-10] - Contatos Recentes no topo
 - **Discovery (`Discovery.tsx`)**: a seção Contatos Recentes sai do fim da tela e passa a aparecer antes de Salas Fixas.
 - **Sem contatos**: a seção fica oculta. Quando o último contato expira, ela esmaece e sai da área de toque; ao surgir um contato, volta a aparecer.

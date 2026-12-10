@@ -3,7 +3,7 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore, getUserColor } from '../../hooks/useEphemeralStore';
 import { Button } from '../base/Base';
-import { MapPin, Plus, X, ChevronRight, Trash2 } from 'lucide-react';
+import { MapPin, Plus, X, ChevronRight, Trash2, Settings as SettingsIcon } from 'lucide-react';
 import { DirectChat } from './DirectChat';
 import { RoomScene } from '../base/RoomScene';
 
@@ -256,11 +256,22 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               )}
             </div>
           </div>
-          <div
-            className="pv-avatar"
-            style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none' } as any}
-          >
-            {!user?.avatar && (user?.name?.[0] ?? '?')}
+          <div className="pv-header-actions">
+            <button
+              type="button"
+              className="pv-settings-btn"
+              onClick={() => onViewChange('settings')}
+              aria-label="Configurações"
+              title="Configurações"
+            >
+              <SettingsIcon size={20} strokeWidth={2.2} />
+            </button>
+            <div
+              className="pv-avatar"
+              style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none' } as any}
+            >
+              {!user?.avatar && (user?.name?.[0] ?? '?')}
+            </div>
           </div>
         </div>
       </header>
@@ -474,6 +485,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-header { position: relative; padding: 48px 20px 40px; background: var(--pv-header); color: #fff; border-radius: 0; }
         .pv-header::after { content: ''; position: absolute; bottom: -20px; left: -10%; right: -10%; height: 40px; background: var(--pv-bg); border-radius: 50% 50% 0 0; }
         .pv-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .pv-header-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .pv-settings-btn { background: rgba(255,255,255,0.18); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .pv-titles h1 { font-family: 'Quicksand', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; margin: 0; }
         .pv-location { display: flex; align-items: center; gap: 4px; font-size: 13px; opacity: .85; margin-top: 4px; }
         .pv-avatar { width: 70px; height: 70px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.3) center/cover no-repeat; border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
