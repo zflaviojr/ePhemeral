@@ -2,6 +2,11 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Precisão de geolocalização e visibilidade das salas
+- **Posição estável (`src/utils/geo.ts`, `Discovery.tsx`)**: leituras do GPS dentro do próprio erro de precisão não deslocam mais a posição exibida. Parado, a posição oscila poucos metros; ao se mover de fato, ela é atualizada na hora.
+- **Raio de cada sala**: salas efêmeras usavam um 100 m fixo no filtro, ignorando o raio definido na criação. Agora cada sala usa o próprio raio (salas antigas sem raio mantêm 100 m efêmeras e 50 m fixas).
+- **Tolerância do GPS**: a sala aparece se a distância for menor ou igual ao raio mais a imprecisão do GPS (máximo de 20 m), evitando que salas sumam por ruído.
+
 ## [2026-12-10] - Header da Discovery: avatar mais alto e engrenagem flutuando na borda
 - **Discovery (`Discovery.tsx`)**: o avatar subiu para o topo, alinhado ao título, e o padding superior do header caiu de 48 px para 12 px, eliminando o espaço vazio.
 - O ícone de Configurações saiu da coluna do avatar e ficou no canto inferior direito, sobre a curva entre o lilás e o fundo claro, com fundo sólido e borda na cor do fundo para parecer flutuando.

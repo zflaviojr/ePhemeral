@@ -6,6 +6,7 @@ import { Button } from '../base/Base';
 import { MapPin, Plus, X, ChevronRight, Trash2, Settings } from 'lucide-react';
 import { DirectChat } from './DirectChat';
 import { RoomScene } from '../base/RoomScene';
+import { stabilizeFix, isWithinRoomRange } from '../../utils/geo';
 
 interface DiscoveryProps {
   onViewChange: (view: 'chat' | 'settings') => void;
@@ -119,7 +120,9 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       const better = !cur || cur.approx || accuracy <= (cur.accuracy ?? Infinity) || !hasFreshGps();
       if (!better) return;
       lastGpsAtRef.current = Date.now();
-      setLocation({ lat, lng, accuracy, approx: false });
+      // Estabiliza o ponto: leituras dentro do erro do GPS não deslocam a posição exibida.
+      const stable = stabilizeFix(cur && !cur.approx ? cur : null, { lat, lng, accuracy, approx: false });
+      setLocation({ lat: stable.lat, lng: stable.lng, accuracy: stable.accuracy, approx: false });
       setLocationError(null);
       if (ipTimerRef.current) {
         clearTimeout(ipTimerRef.current);
@@ -167,18 +170,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
     return () => clearInterval(interval);
   }, [pruneRecentInteractions]);
 
-  // Calcula a distância em KM usando a fórmula de Haversine
-  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a =
-      0.5 - Math.cos(dLat)/2 +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      (1 - Math.cos(dLon))/2;
-    return R * 2 * Math.asin(Math.sqrt(a));
-  };
-
   const handleJoinRoom = (room: any) => {
     if (!room) return;
     setActiveRoom(room);
@@ -205,21 +196,18 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
     }
   };
 
-  // Filtra salas que estão num raio de 100m (0.1km)
+  // Cada sala tem o raio definido na criação (em metros). Salas antigas sem raio usam 100 m (padrão anterior).
   const nearbyAdhocRooms = rooms.filter(r => {
     if (r.type !== 'adhoc') return false;
     if (!location || location.approx || !r.lat || !r.lng) return true;
-    const dist = calculateDistance(location.lat, location.lng, r.lat, r.lng);
-    return dist <= 0.1;
+    return isWithinRoomRange(location, r.lat, r.lng, r.radius || 100);
   });
 
   const nearbyFixedRooms = rooms.filter(r => {
     if (r.type !== 'fixed') return false;
     if (!location || location.approx || !r.lat || !r.lng) return true;
-    const dist = calculateDistance(location.lat, location.lng, r.lat, r.lng);
-    const radiusLimit = (r.radius || 50) / 1000;
     const isOwner = r.createdBy === user?.name;
-    const isWithinRange = dist <= radiusLimit;
+    const isWithinRange = isWithinRoomRange(location, r.lat, r.lng, r.radius || 50);
     return isWithinRange && (r.isVerified || isOwner);
   });
 
