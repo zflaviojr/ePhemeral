@@ -127,6 +127,7 @@ interface EphemeralState {
   leaveRoom: (roomId: string, userId: string) => void;
   submitVerification: (roomId: string, paymentProof: string, idDoc: string | null, paidAmount: string) => Promise<VerificationResult>;
   getPixPayment: (roomId: string) => Promise<PixPayment>;
+  setRoomDuration: (roomId: string, durationKey: DurationKey) => Promise<{ ok: boolean; error?: string }>;
   getPricing: () => Promise<PricingInfo>;
   deleteRoom: (roomId: string) => void;
   setVerifyingRoomId: (roomId: string | null) => void;
@@ -542,6 +543,15 @@ export const useEphemeralStore = create<EphemeralState>()(
         const { socket } = get();
         if (!socket) return resolve({ ok: false, error: 'offline' });
         socket.timeout(8000).emit('get-pix-payment', { roomId }, (err: Error | null, res: PixPayment) => {
+          resolve(err ? { ok: false, error: 'timeout' } : res);
+        });
+      }),
+
+      // Tempo de vida escolhido na tela de preços (antes do Pix). Trocar o tempo zera a cobrança anterior.
+      setRoomDuration: (roomId: string, durationKey: DurationKey) => new Promise<{ ok: boolean; error?: string }>((resolve) => {
+        const { socket } = get();
+        if (!socket) return resolve({ ok: false, error: 'offline' });
+        socket.timeout(8000).emit('set-room-duration', { roomId, durationKey }, (err: Error | null, res: { ok: boolean; error?: string }) => {
           resolve(err ? { ok: false, error: 'timeout' } : res);
         });
       }),

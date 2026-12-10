@@ -80,7 +80,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   return (
     <div className={`chat-container ph-theme ${isLeaving ? 'animate-leave' : ''}`}>
       <header className="chat-header glass-panel rounded-header shadow-glow">
-        <button className="header-btn" onClick={handleExit}>
+        <button className="ph-back-btn" onClick={handleExit} aria-label="Voltar">
           <ArrowLeft size={22} />
         </button>
         <div className="direct-header-info">

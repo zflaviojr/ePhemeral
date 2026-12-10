@@ -178,7 +178,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
     <div className="chat-container ph-theme">
       <header className="chat-header glass-panel rounded-header shadow-glow">
         {/* Voltar só vai para a descoberta: a pessoa continua na sala. Sair é pelo botão de baixo. */}
-        <button className="header-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar para a descoberta" title="Voltar para a descoberta">
+        <button className="ph-back-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar para a descoberta" title="Voltar para a descoberta">
           <ArrowLeft size={22} />
         </button>
         <div className="room-info-header">

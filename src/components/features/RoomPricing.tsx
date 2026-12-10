@@ -18,9 +18,27 @@ const formatDate = (iso: string) => {
 
 // Tela informativa antes da verificação: tempos de sala, valor normal e promocional.
 export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext }) => {
-  const { rooms, getPricing } = useEphemeralStore();
+  const { rooms, getPricing, setRoomDuration } = useEphemeralStore();
   const room = rooms.find(r => r.id === roomId);
   const [pricing, setPricing] = useState<PricingInfo | null>(null);
+  // Tempo escolhido nesta tela (uma opção). Começa com o que já estiver salvo na sala.
+  const [selected, setSelected] = useState<DurationKey | undefined>(() => room?.durationKey);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Grava o tempo escolhido no servidor; o Pix da próxima tela sai com esse valor.
+  const handleNext = async () => {
+    if (!selected) return;
+    setSaving(true);
+    setSaveError(null);
+    const res = await setRoomDuration(roomId, selected);
+    setSaving(false);
+    if (res.ok) {
+      onNext();
+      return;
+    }
+    setSaveError('Não foi possível salvar o tempo escolhido. Tente novamente.');
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -28,12 +46,10 @@ export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext
     return () => { cancelled = true; };
   }, [getPricing]);
 
-  const chosen: DurationKey | undefined = room?.durationKey;
-
   return (
     <div className="pricing-screen ph-theme animate-fade-in">
       <header className="pricing-header">
-        <button type="button" className="pricing-back" onClick={onBack} aria-label="Voltar">
+        <button type="button" className="ph-back-btn" onClick={onBack} aria-label="Voltar">
           <ChevronLeft size={24} />
         </button>
         <div>
@@ -47,7 +63,7 @@ export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext
           <Sparkles size={22} />
           <div>
             <h2>Verifique sua sala fixa</h2>
-            <p>Quanto mais tempo, melhor o valor por dia. A sala aparece com o selo de verificada para todos no seu raio.</p>
+            <p>Escolha um tempo para a sala. O Pix da próxima tela sai com o valor escolhido.</p>
           </div>
         </div>
 
@@ -67,12 +83,19 @@ export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext
             )}
             <ul className="tier-list">
               {pricing.tiers.map(tier => {
-                const isChosen = tier.key === chosen;
+                const isChosen = tier.key === selected;
                 return (
-                  <li key={tier.key} className={`tier-card ${isChosen ? 'chosen' : ''}`}>
+                  <li
+                    key={tier.key}
+                    className={`tier-card ${isChosen ? 'chosen' : ''}`}
+                    role="radio"
+                    aria-checked={isChosen}
+                    tabIndex={0}
+                    onClick={() => { setSelected(tier.key); setSaveError(null); }}
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(tier.key); setSaveError(null); } }}
+                  >
                     <div className="tier-left">
                       <span className="tier-label">{tier.label}</span>
-                      {isChosen && <span className="tier-chosen">Escolhida</span>}
                     </div>
                     <div className="tier-prices">
                       {pricing.promoActive ? (
@@ -94,8 +117,9 @@ export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext
           </>
         )}
 
-        <button type="button" className="pricing-next" onClick={onNext} disabled={!pricing || !pricing.ok}>
-          Seguir <ArrowRight size={18} />
+        {saveError && <p className="pricing-error">{saveError}</p>}
+        <button type="button" className="pricing-next" onClick={handleNext} disabled={!pricing || !pricing.ok || !selected || saving}>
+          {saving ? <><Loader2 size={18} className="spin" /> Salvando...</> : <>Seguir <ArrowRight size={18} /></>}
         </button>
       </div>
 
@@ -114,7 +138,9 @@ export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext
         .promo-banner { display: flex; align-items: center; gap: 8px; justify-content: center; background: var(--pv-accent); color: #fff; border-radius: 14px; padding: 10px 12px; font-size: 13px; }
         .tier-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
         .tier-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--pv-card); border-radius: 18px; padding: 14px 16px; border: 2px solid transparent; box-shadow: 0 2px 10px rgba(124,92,191,.08); }
-        .tier-card.chosen { border-color: var(--pv-accent); }
+        .tier-card { cursor: pointer; transition: background .2s, border-color .2s; }
+        .tier-card.chosen { border-color: var(--pv-accent); background: var(--pv-accent); color: #fff; }
+        .tier-card.chosen .tier-label, .tier-card.chosen .tier-promo, .tier-card.chosen .tier-normal { color: #fff; }
         .tier-left { display: flex; flex-direction: column; gap: 4px; }
         .tier-label { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 16px; }
         .tier-chosen { align-self: flex-start; font-size: 10px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #fff; background: var(--pv-accent); border-radius: 8px; padding: 2px 7px; }

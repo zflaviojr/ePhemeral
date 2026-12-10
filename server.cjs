@@ -639,9 +639,8 @@ io.on('connection', (socket) => {
       const requested = Number(payload.expiresAt);
       expiresAt = Number.isFinite(requested) ? Math.min(requested, now + ADHOC_MAX_TTL_MS) : now + ADHOC_DEFAULT_TTL_MS;
     } else {
-      // Fixas: o tempo de vida é escolhido na criação e começa a contar na liberação (paga).
-      if (!tierFor(payload.durationKey)) return reject(socket, 'create-room', 'invalid_duration');
-      durationKey = payload.durationKey;
+      // Fixas: o tempo de vida é escolhido na tela de preços (evento set-room-duration), não na criação.
+      durationKey = tierFor(payload.durationKey) ? payload.durationKey : undefined;
     }
 
     const room = {
@@ -686,6 +685,25 @@ io.on('connection', (socket) => {
       promoUntil: PROMO_VALID_UNTIL,
       tiers: PRICING.map((t) => ({ key: t.key, label: t.label, priceCents: t.priceCents, promoCents: t.promoCents })),
     });
+  });
+
+  // Tempo de vida escolhido na tela de preços. Trocar o tempo descarta a cobrança anterior (outro valor).
+  socket.on('set-room-duration', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const room = rooms.get(str(payload?.roomId, MAX_ID_LENGTH));
+    if (!room) return reply({ ok: false, error: 'room_not_found' });
+    if (!socket.userId || room.createdById !== socket.userId) return reply({ ok: false, error: 'forbidden' });
+    if (room.type !== 'fixed') return reply({ ok: false, error: 'not_fixed_room' });
+    if (room.isVerified || room.isPending) return reply({ ok: false, error: 'already_submitted' });
+    const tier = tierFor(payload?.durationKey);
+    if (!tier) return reply({ ok: false, error: 'invalid_duration' });
+    if (room.durationKey !== tier.key) {
+      room.durationKey = tier.key;
+      room.charge = undefined;
+      schedulePersist();
+      scheduleRoomsBroadcast();
+    }
+    reply({ ok: true, roomId: room.id, durationKey: tier.key });
   });
 
   // Cobrança Pix da verificação: só o criador da sala recebe o código de pagamento.

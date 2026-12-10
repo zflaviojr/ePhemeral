@@ -67,7 +67,7 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
     <div className="edit-profile-container ph-theme ph-page">
       <header className="ph-page-header">
         <button type="button" className="ph-back-btn" onClick={() => onViewChange('settings')} aria-label="Voltar">
-          <ArrowLeft size={22} className="icon-main-color" />
+          <ArrowLeft size={22} />
         </button>
         <div className="header-title-wrapper">
           <h2 className="title-main-color">{t('profile.edit_profile')}</h2>

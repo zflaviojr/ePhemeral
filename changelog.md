@@ -2,6 +2,14 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Ajustes da sala fixa e botões Voltar (mudancas-finais-lancamento-v0)
+- **Botões Voltar (`ph-back-btn` em `index.css`)**: todas as telas usam o mesmo botão em círculo da verificação (chat, conversa privada, configurações, edição de perfil, preços e verificação).
+- **Card de perfil (`ProfilePreview.tsx`)**: sem os textos WhatsApp e Instagram; ficam só os ícones ao lado do número e do @usuário.
+- **Criação de sala fixa (`Discovery.tsx`)**: sai a escolha de tempo de vida; fica só o raio de alcance.
+- **Tela de preços (`RoomPricing.tsx`, `set-room-duration` em `server.cjs`)**: escolhe-se um tempo (uma opção, em roxo) e o Seguinte grava o tempo na sala e segue para o Pix.
+- **Pix (`server.cjs`, `RoomVerification.tsx`)**: o Pix sai com o valor do tempo escolhido na tela de preços. Trocar o tempo zera a cobrança anterior. A tela informativa repetida foi removida.
+- **Espaçamento (`Discovery.tsx`)**: mais espaço entre Salas Fixas / Salas Efêmeras e os cards.
+
 ## [2026-12-10] - Mudanças finais de lançamento (tempo de vida, preços e Pix por sala)
 - **Tempo de vida da sala (`server.cjs`, `Discovery.tsx`)**: a sala fixa é criada com um tempo de vida: 1 h, 12 h, 24 h, 30 dias ou 1 ano. O tempo começa na liberação do pagamento.
 - **Preços (`server.cjs`, `RoomPricing.tsx`)**: normal R$ 0,99 / 2,99 / 5,99 / 29,99 / 199,00. Promocional R$ 0,49 / 0,99 / 1,99 / 9,99 / 59,99, válido até 10/03/2027 (a data aparece na tela).

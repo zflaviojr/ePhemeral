@@ -4,10 +4,9 @@ import QRCode from 'qrcode';
 import { useEphemeralStore, type PixPayment } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { compressImage } from '../../utils/compressImage';
-import { Shield, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt, Clock, ArrowRight } from 'lucide-react';
-import { brl, formatPromoDate } from '../../utils/plans';
+import { Shield, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt } from 'lucide-react';
+import { brl } from '../../utils/plans';
 
-type IntroPlans = { promoActive: boolean; promoUntil: string; plans: Array<{ key: string; label: string; price: string; activePrice: string }> };
 
 interface RoomVerificationProps {
   onBack: () => void;
@@ -23,104 +22,6 @@ const PIX_ERRORS: Record<string, string> = {
   timeout: 'O servidor não respondeu a tempo. Tente novamente.',
 };
 
-// Tela informativa antes da verificação: tabela de preços (normal e promocional) por tempo de sala.
-const VerificationIntro: React.FC<{ roomName: string; planKey?: string; onContinue: () => void; onBack: () => void }> = ({ roomName, planKey, onContinue, onBack }) => {
-  const getPricing = useEphemeralStore(s => s.getPricing);
-  const [plans, setPlans] = useState<IntroPlans | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    getPricing().then(res => {
-      if (cancelled || !res.ok) return;
-      const active = (cents: number, promo: number) => (res.promoActive ? promo : cents);
-      setPlans({
-        promoActive: res.promoActive,
-        promoUntil: `${res.promoUntil}T12:00:00-03:00`,
-        plans: res.tiers.map(t => ({
-          key: t.key,
-          label: t.label,
-          price: (t.priceCents / 100).toFixed(2),
-          activePrice: (active(t.priceCents, t.promoCents) / 100).toFixed(2),
-        })),
-      });
-    });
-    return () => { cancelled = true; };
-  }, [getPricing]);
-  return (
-    <div className="verification-screen animate-fade-in ph-theme">
-      <header className="verification-header">
-        <button className="back-btn" onClick={onBack} aria-label="Voltar"><ChevronLeft size={24} /></button>
-        <div className="header-text">
-          <h1 className="intro-title">Verificar sala</h1>
-          <p className="subtitle">Sala: <strong>{roomName}</strong></p>
-        </div>
-      </header>
-
-      <div className="verification-body">
-        <div className="intro-hero">
-          <Clock size={26} />
-          <div>
-            <h2>Tempo de vida da sala</h2>
-            <p>Cada tempo tem um valor. O Pix sai com o valor do tempo escolhido na criação da sala.</p>
-          </div>
-        </div>
-
-        {plans?.promoActive && (
-          <div className="intro-promo">
-            Promoção de lançamento: valores reduzidos até <strong>{formatPromoDate(plans.promoUntil)}</strong>.
-          </div>
-        )}
-
-        <div className="intro-table">
-          {(plans?.plans ?? []).map(p => (
-            <div key={p.key} className={`intro-row ${p.key === planKey ? 'chosen' : ''}`}>
-              <span className="intro-row-label">
-                {p.label}
-                {p.key === planKey && <em>escolhido</em>}
-              </span>
-              <span className="intro-row-prices">
-                {plans?.promoActive && <s>{brl(p.price)}</s>}
-                <strong>{brl(p.activePrice)}</strong>
-              </span>
-            </div>
-          ))}
-          {!plans && <div className="pix-loading"><Loader2 size={22} className="spin" /> Carregando valores...</div>}
-        </div>
-
-        <Button onClick={onContinue} fluid className="intro-continue">
-          Seguir <ArrowRight size={18} />
-        </Button>
-      </div>
-
-      <style>{`
-        .verification-screen { min-height: 100%; background: var(--pv-bg); padding-bottom: 40px; font-family: 'Nunito', sans-serif; color: var(--pv-text); }
-        .verification-header { display: flex; align-items: center; gap: 12px; padding: 22px 20px 26px; background: var(--pv-header); color: #fff; }
-        .verification-header .back-btn { color: #fff; background: rgba(255,255,255,.18); border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0; cursor: pointer; }
-        .intro-title { margin: 0; font-family: 'Quicksand', sans-serif; font-size: 20px; font-weight: 700; }
-        .verification-header .subtitle { color: rgba(255,255,255,.9); margin: 2px 0 0; }
-        .verification-body { padding: 20px 16px 0; display: flex; flex-direction: column; gap: 14px; }
-        .intro-hero { display: flex; gap: 14px; align-items: center; background: var(--pv-card); border-radius: 24px; padding: 18px; color: var(--pv-accent); box-shadow: 0 4px 20px rgba(124,92,191,.12); }
-        .intro-hero h2 { margin: 0 0 4px; font-family: 'Quicksand', sans-serif; font-size: 16px; color: var(--pv-text); }
-        .intro-hero p { margin: 0; font-size: 13px; color: var(--pv-sub); line-height: 1.4; }
-        .intro-promo { background: #fff3e0; color: #b0561c; border-radius: 16px; padding: 12px 14px; font-size: 13px; font-weight: 700; text-align: center; }
-        .intro-table { background: var(--pv-card); border-radius: 24px; padding: 6px 8px; box-shadow: 0 4px 20px rgba(124,92,191,.12); }
-        .intro-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 12px; border-radius: 16px; }
-        .intro-row + .intro-row { border-top: 1px solid rgba(124,92,191,.1); }
-        .intro-row.chosen { background: rgba(124,92,191,.12); }
-        .intro-row-label { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-        .intro-row-label em { font-style: normal; font-size: 10px; font-weight: 800; background: var(--pv-accent); color: #fff; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: .4px; }
-        .intro-row-prices { display: flex; flex-direction: column; align-items: flex-end; }
-        .intro-row-prices s { font-size: 12px; color: var(--pv-sub); }
-        .intro-row-prices strong { font-size: 17px; color: var(--pv-accent); }
-        .intro-continue { margin-top: 8px; height: 54px; border-radius: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .pix-loading { display: flex; align-items: center; gap: 8px; color: var(--pv-sub); font-size: 14px; padding: 16px; justify-content: center; }
-        .spin { animation: spin 1s linear infinite; }
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-      `}</style>
-    </div>
-  );
-};
-
-// Fluxo de verificação: 0) tela informativa com os valores, 1) pagar via Pix, 2) comprovante de PAGAMENTO e documento.
 const SUBMIT_ERRORS: Record<string, string> = {
   paid_amount_invalid: 'Informe o valor pago, como 0,99 ou 29,99.',
   payment_proof_required: 'Anexe o comprovante de pagamento.',
@@ -141,7 +42,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   const { t } = useTranslation();
   const { rooms, submitVerification, getPixPayment } = useEphemeralStore();
   const room = rooms.find(r => r.id === roomId);
-  const [started, setStarted] = useState(false);
 
   const [pix, setPix] = useState<PixPayment | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
@@ -171,10 +71,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   }, [pix]);
 
   if (!room) return null;
-
-  if (!started) {
-    return <VerificationIntro roomName={room.name} planKey={room.durationKey} onContinue={() => setStarted(true)} onBack={onBack} />;
-  }
 
   const pickImage = (file: File | undefined, maxWidth: number, setter: (v: string) => void) => {
     if (!file) return;

@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/react/shallow';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEphemeralStore, getUserColor, DURATION_OPTIONS, type DurationKey } from '../../hooks/useEphemeralStore';
+import { useEphemeralStore, getUserColor } from '../../hooks/useEphemeralStore';
 import { Button } from '../base/Base';
 import { MapPin, Plus, X, ChevronRight, Trash2, Settings } from 'lucide-react';
 import { DirectChat } from './DirectChat';
@@ -32,7 +32,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const [createType, setCreateType] = React.useState<'fixed' | 'adhoc'>('adhoc');
   const [newRoomName, setNewRoomName] = React.useState('');
   const [newRoomRadius, setNewRoomRadius] = React.useState(10);
-  const [newRoomDuration, setNewRoomDuration] = React.useState<DurationKey>('24h');
   const [locationError, setLocationError] = React.useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const [showFixedList, setShowFixedList] = React.useState(true);
@@ -196,7 +195,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         type: createType,
         distance: 0,
         radius: newRoomRadius,
-        durationKey: createType === 'fixed' ? newRoomDuration : undefined,
+        durationKey: undefined,
         expiresAt: createType === 'adhoc' ? Date.now() + 3600000 : undefined,
         isVerified: false,
         isPending: false,
@@ -458,27 +457,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               {createType === 'fixed' && (
                 <div className="input-group">
                   <div className="label-row">
-                    <label>Tempo de vida da sala</label>
-                  </div>
-                  <div className="radius-options">
-                    {DURATION_OPTIONS.map(opt => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        className={`radius-pill ${newRoomDuration === opt.key ? 'active' : ''}`}
-                        onClick={() => setNewRoomDuration(opt.key)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="duration-hint">Os valores aparecem na próxima tela, antes do pagamento.</p>
-                </div>
-              )}
-
-              {createType === 'fixed' && (
-                <div className="input-group">
-                  <div className="label-row">
                     <label>{t('rooms.radius', 'Raio de Alcance')}</label>
                     <span className="radius-value">{newRoomRadius}m</span>
                   </div>
@@ -493,25 +471,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                       </button>
                     ))}
                   </div>
-                </div>
-              )}
-
-              {createType === 'fixed' && (
-                <div className="input-group">
-                  <label>Tempo de vida da sala</label>
-                  <div className="plan-options">
-                    {DURATION_OPTIONS.map(d => (
-                      <button
-                        key={d.key}
-                        type="button"
-                        className={`plan-option ${newRoomDuration === d.key ? 'active' : ''}`}
-                        onClick={() => setNewRoomDuration(d.key)}
-                      >
-                        <span className="plan-option-label">{d.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="duration-hint">Os valores de cada tempo aparecem na verificação da sala.</p>
                 </div>
               )}
 
@@ -535,7 +494,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-avatar { width: 70px; height: 70px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.3) center/cover no-repeat; border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
 
         .pv-sections { padding: 0 16px; display: flex; flex-direction: column; gap: 2px; margin-top: 20px; }
-        .pv-section-title { display: flex; align-items: center; gap: 8px; font-family: 'Quicksand', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pv-sub); margin: 8px 0 4px; }
+        .pv-section-title { display: flex; align-items: center; gap: 8px; font-family: 'Quicksand', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pv-sub); margin: 8px 0 16px; }
         .pv-section-title h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pv-sub); font-family: 'Quicksand', sans-serif; }
         .pv-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pv-accent); flex-shrink: 0; }
         .pv-actions { margin-left: auto; display: flex; gap: 6px; }

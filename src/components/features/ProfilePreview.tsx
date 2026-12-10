@@ -71,7 +71,6 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
                   <a href={`https://wa.me/${String(user.phone).replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="social-link contact-row">
                     <span className="contact-icon"><WhatsAppIcon /></span>
                     <span className="contact-text">
-                      <strong>WhatsApp</strong>
                       <small>{formatPhone(user.phone)}</small>
                     </span>
                   </a>
@@ -80,7 +79,6 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
                   <a href={`https://instagram.com/${encodeURIComponent(user.instagram)}`} target="_blank" rel="noopener noreferrer" className="social-link contact-row">
                     <span className="contact-icon"><InstagramIcon /></span>
                     <span className="contact-text">
-                      <strong>Instagram</strong>
                       <small>@{user.instagram}</small>
                     </span>
                   </a>

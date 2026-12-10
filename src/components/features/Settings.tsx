@@ -28,7 +28,7 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
     <div className="settings-container ph-theme ph-page">
       <header className="ph-page-header">
         <button type="button" className="ph-back-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar">
-          <ChevronLeft size={24} className="icon-main-color" />
+          <ChevronLeft size={24} />
         </button>
         <h1>{t('profile.settings')}</h1>
         <span className="settings-header-spacer" aria-hidden="true" />
