@@ -9,12 +9,13 @@ import { Settings } from './components/features/Settings';
 import { EditProfile } from './components/features/EditProfile';
 import { RoomVerification } from './components/features/RoomVerification';
 import { SideTab } from './components/base/SideTab';
-import { Home, MessageCircle } from 'lucide-react';
+import { Home, MessageCircle, ChevronUp, ChevronDown } from 'lucide-react';
 
 type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-verification';
 
 function App() {
   const { t } = useTranslation();
+  const [navOpen, setNavOpen] = useState(false);
   const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore(useShallow(s => ({
     user: s.user,
     activeRoom: s.activeRoom,
@@ -116,14 +117,24 @@ function App() {
       
       {/* Navegação inferior para mobile */}
       {user && currentView !== 'chat' && !activeDirectChat && (
-        <nav className="bottom-nav glass-panel">
-          <button onClick={() => setCurrentView('discovery')} className={currentView === 'discovery' ? 'active' : ''}>
-            {t('rooms.discovery')}
-          </button>
-          <button onClick={() => setCurrentView('settings')} className={currentView === 'settings' ? 'active' : ''}>
-            {t('profile.settings')}
-          </button>
-        </nav>
+        <>
+          <nav className={`bottom-nav glass-panel ${navOpen ? 'open' : 'collapsed'}`}>
+            <button onClick={() => setCurrentView('discovery')} className={currentView === 'discovery' ? 'active' : ''}>
+              {t('rooms.discovery')}
+            </button>
+            <button onClick={() => setCurrentView('settings')} className={currentView === 'settings' ? 'active' : ''}>
+              {t('profile.settings')}
+            </button>
+            <button className="bottom-nav-toggle" onClick={() => setNavOpen(false)} aria-label="Recolher navegação" title="Recolher">
+              <ChevronDown size={18} />
+            </button>
+          </nav>
+          {!navOpen && (
+            <button className="bottom-nav-reveal" onClick={() => setNavOpen(true)} aria-label="Mostrar navegação" title="Mostrar navegação">
+              <ChevronUp size={16} />
+            </button>
+          )}
+        </>
       )}
     </div>
   );

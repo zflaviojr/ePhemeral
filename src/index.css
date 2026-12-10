@@ -94,6 +94,49 @@ body {
   background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
 }
 
+/* Barra inferior recolhível: fechada por padrão, com um botão pequeno no final da tela para reabrir */
+.bottom-nav {
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.bottom-nav.collapsed {
+  transform: translate(-50%, calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bottom-nav.open {
+  transform: translateX(-50%);
+  opacity: 1;
+}
+
+.bottom-nav button.bottom-nav-toggle {
+  padding: 4px 8px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+}
+
+.bottom-nav-reveal {
+  position: fixed;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  width: 44px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--primary-color);
+  color: #FFFFFF;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+  padding: 0;
+}
+
 /* Modular Input Classes */
 .input-base {
   width: 100%;
