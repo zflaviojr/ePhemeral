@@ -266,6 +266,39 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       </header>
 
       <div className="pv-sections">
+        <section className={`pv-section pv-recent ${recentInteractions.length === 0 ? 'is-empty' : ''}`} aria-hidden={recentInteractions.length === 0}>
+          <div className="pv-section-title">
+            <span className="pv-dot" />
+            <h2>{t('profile.recent_contacts', 'Contatos Recentes')}</h2>
+          </div>
+          <div className="horizontal-scroll recent-contacts-horizontal">
+            {recentInteractions.length === 0 ? (
+              <p className="empty-msg">Nenhum chat recente</p>
+            ) : (
+              recentInteractions.map(interaction => (
+                <div
+                  key={interaction.user.id}
+                  className="recent-contact-bolinha animate-fade-in"
+                  onClick={() => setActiveDirectChat(interaction.user)}
+                >
+                  <div className="bolinha-wrapper">
+                    <div
+                      className={`bolinha-avatar ${unreadDirectMessages[interaction.user.id] ? 'unread-pulse' : ''}`}
+                      style={{
+                        backgroundColor: getUserColor(interaction.user.id),
+                        backgroundImage: interaction.user.avatar ? `url(${interaction.user.avatar})` : 'none'
+                      } as any}
+                    >
+                      {!interaction.user.avatar && interaction.user.name[0]}
+                      {unreadDirectMessages[interaction.user.id] && <div className="unread-dot" />}
+                    </div>
+                  </div>
+                  <span>{interaction.user.name.split(' ')[0]}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
         <section className="pv-section">
           <div className="pv-section-title">
             <span className="pv-dot" />
@@ -360,39 +393,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
           </div>
         </section>
 
-        <section className="pv-section">
-          <div className="pv-section-title">
-            <span className="pv-dot" />
-            <h2>{t('profile.recent_contacts', 'Contatos Recentes')}</h2>
-          </div>
-          <div className="horizontal-scroll recent-contacts-horizontal">
-            {recentInteractions.length === 0 ? (
-              <p className="empty-msg">Nenhum chat recente</p>
-            ) : (
-              recentInteractions.map(interaction => (
-                <div
-                  key={interaction.user.id}
-                  className="recent-contact-bolinha animate-fade-in"
-                  onClick={() => setActiveDirectChat(interaction.user)}
-                >
-                  <div className="bolinha-wrapper">
-                    <div
-                      className={`bolinha-avatar ${unreadDirectMessages[interaction.user.id] ? 'unread-pulse' : ''}`}
-                      style={{
-                        backgroundColor: getUserColor(interaction.user.id),
-                        backgroundImage: interaction.user.avatar ? `url(${interaction.user.avatar})` : 'none'
-                      } as any}
-                    >
-                      {!interaction.user.avatar && interaction.user.name[0]}
-                      {unreadDirectMessages[interaction.user.id] && <div className="unread-dot" />}
-                    </div>
-                  </div>
-                  <span>{interaction.user.name.split(' ')[0]}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
       </div>
 
       {showDeleteConfirm && (
@@ -522,6 +522,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
           70% { box-shadow: 0 0 0 10px rgba(255, 71, 111, 0); }
           100% { box-shadow: 0 0 0 0 rgba(255, 71, 111, 0); }
         }
+        .pv-recent { transition: opacity .35s ease, visibility .35s, max-height .35s ease; max-height: 300px; overflow: hidden; }
+        .pv-recent.is-empty { opacity: 0; visibility: hidden; max-height: 0; pointer-events: none; }
         .recent-contacts-horizontal { display: flex; gap: 12px; overflow-x: auto; padding: 5px 0 15px; }
         .recent-contact-bolinha { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 85px; cursor: pointer; transition: transform 0.2s; }
         .recent-contact-bolinha:active { transform: scale(0.9); }

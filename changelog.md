@@ -2,6 +2,10 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Contatos Recentes no topo
+- **Discovery (`Discovery.tsx`)**: a seção Contatos Recentes sai do fim da tela e passa a aparecer antes de Salas Fixas.
+- **Sem contatos**: a seção fica oculta. Quando o último contato expira, ela esmaece e sai da área de toque; ao surgir um contato, volta a aparecer.
+
 ## [2026-12-09] - Bolinhas da barra do topo maiores
 - **Discovery (`Discovery.tsx`)**: as bolinhas de chats recentes passam de 50 px para 70 px, com largura mínima do item de 65 para 85 px.
 
