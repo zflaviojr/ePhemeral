@@ -17,7 +17,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
   // Assina só os campos usados aqui: sem isso, a sala (montada mesmo oculta)
   // re-renderiza a cada atualização de descoberta, contatos ou limpeza de mensagens.
-  const { activeRoom, messages, addMessage, user, setActiveRoom, leaveRoom, toggleMessageLike, activeDirectChat, setActiveDirectChat } = useEphemeralStore(useShallow(s => ({
+  const { activeRoom, messages, addMessage, user, setActiveRoom, leaveRoom, toggleMessageLike, activeDirectChat, setActiveDirectChat, leavePromptOpen, setLeavePromptOpen } = useEphemeralStore(useShallow(s => ({
     activeRoom: s.activeRoom,
     messages: s.messages,
     addMessage: s.addMessage,
@@ -27,10 +27,13 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
     toggleMessageLike: s.toggleMessageLike,
     activeDirectChat: s.activeDirectChat,
     setActiveDirectChat: s.setActiveDirectChat,
+    leavePromptOpen: s.leavePromptOpen,
+    setLeavePromptOpen: s.setLeavePromptOpen,
   })));
   const [inputText, setInputText] = useState('');
   const [showMembers, setShowMembers] = useState(true);
-  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const showLeaveConfirm = leavePromptOpen;
+  const setShowLeaveConfirm = setLeavePromptOpen;
   const [activeSenders, setActiveSenders] = useState<Record<string, boolean>>({});
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [viewerImage, setViewerImage] = useState<string | null>(null);
@@ -142,11 +145,13 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
     }
   };
 
+  // Saída definitiva da sala (aba "Sair"). A seta do topo só volta para a descoberta.
   const confirmLeave = () => {
     if (user && activeRoom) {
       // A mensagem "saiu da sala" é gerada pelo servidor (senderId "system").
       leaveRoom(activeRoom.id, user.id);
     }
+    setLeavePromptOpen(false);
     setActiveRoom(null);
     onViewChange('discovery');
   };

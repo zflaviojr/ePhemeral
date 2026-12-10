@@ -45,9 +45,35 @@ interface Room {
   participants?: User[];
   participantCount?: number;
   createdBy?: string;
+  createdById?: string;
   lat?: number;
   lng?: number;
+  plan?: PlanKey;
+  planLabel?: string;
+  amount?: string;   // valor do Pix desta sala, em reais (ex.: "5.99")
+  promo?: boolean;   // true se foi criada com preço promocional
 }
+
+export type PlanKey = '1h' | '12h' | '24h' | '30d' | '1y';
+
+export interface PlanInfo {
+  key: PlanKey;
+  label: string;
+  ms: number;
+  price: string;        // normal, reais
+  promoPrice: string;   // promocional, reais
+  activePrice: string;  // o que se paga agora
+}
+
+export interface PlansInfo {
+  promoActive: boolean;
+  promoUntil: string;   // ISO 8601
+  plans: PlanInfo[];
+}
+
+// Atividade: a sala remove quem ficar 10 min sem interação. O cliente avisa aos 9 min.
+export const INACTIVITY_LIMIT_MS = 10 * 60 * 1000;
+const ACTIVITY_PING_MS = 30 * 1000;
 
 interface DirectMessage extends Message {
   recipientId: string;
@@ -74,13 +100,16 @@ interface EphemeralState {
   notice: string | null;
   
   // Actions
+  setNotice: (notice: string | null) => void;
+  setLeavePromptOpen: (open: boolean) => void;
+  touchRoomActivity: () => void;
   initSocket: () => void;
   setUser: (user: User | null) => void;
   updateUser: (data: Partial<User>) => void;
   setLocation: (location: { lat: number; lng: number; accuracy?: number; approx?: boolean }) => void;
   setActiveRoom: (room: Room | null) => void;
   setActiveDirectChat: (user: User | null) => void;
-  addRoom: (room: Omit<Room, 'participants'>) => void;
+  addRoom: (room: Partial<Room> & { id: string; name: string; type: 'fixed' | 'adhoc' }) => void;
   addMessage: (msg: Omit<Message, 'timestamp'>) => void;
   addDirectMessage: (msg: Omit<DirectMessage, 'timestamp'>) => void;
   toggleMessageLike: (messageId: string) => void;
@@ -132,6 +161,13 @@ export const DURATION_OPTIONS: Array<{ key: DurationKey; label: string }> = [
 const SERVER_URL = window.location.origin;
 let lastActivitySentAt = 0;
 
+const SERVER_ERROR_TEXT: Record<string, string> = {
+  amount_mismatch: 'O valor informado não confere com o valor da sala. Confira o comprovante.',
+  invalid_plan: 'Escolha um tempo de vida para a sala.',
+  payment_proof_required: 'Anexe o comprovante de pagamento.',
+  rate_limited: 'Muitas ações seguidas. Aguarde um instante.',
+};
+
 export const useEphemeralStore = create<EphemeralState>()(
   persist(
     (set, get) => ({
@@ -164,6 +200,22 @@ export const useEphemeralStore = create<EphemeralState>()(
 
         socket.on('server-error', (err) => {
           console.warn('[socket] evento recusado pelo servidor:', err);
+          const text = SERVER_ERROR_TEXT[err?.code as string];
+          if (text) set({ notice: text });
+        });
+
+        socket.on('plans', (plans: PlansInfo) => set({ plans }));
+
+        // Ficou inativo por mais de 10 minutos: saiu da sala automaticamente.
+        socket.on('removed-for-inactivity', ({ roomId }) => {
+          const current = get().activeRoom;
+          if (current?.id !== roomId) return;
+          set({
+            activeRoom: null,
+            messages: [],
+            leavePromptOpen: false,
+            notice: 'Você saiu da sala por inatividade (10 minutos sem interação).',
+          });
         });
 
         socket.on('room-participants', ({ roomId, participants }) => {
@@ -296,6 +348,7 @@ export const useEphemeralStore = create<EphemeralState>()(
       
       setActiveRoom: (room) => {
         const { socket, user, activeRoom: previous } = get();
+        set({ lastRoomActivityAt: Date.now() });
 
         // Mesma sala (ex.: saiu pelo botão inferior e voltou clicando na sala):
         // o socket continua dentro dela, então mantém o histórico e não reentra.

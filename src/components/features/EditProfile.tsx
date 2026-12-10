@@ -132,6 +132,21 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
 
       <style>{`
 
+        /* Mesmo padrão visual da tela principal (ph-theme). */
+        .edit-profile-container.ph-theme { height: 100%; background: var(--pv-bg); color: var(--pv-text); font-family: 'Nunito', sans-serif; }
+        .edit-profile-container.ph-theme .edit-header { background: var(--pv-header); color: #fff; border-radius: 0 0 28px 28px; padding: 14px 16px 24px; margin: 0; backdrop-filter: none; box-shadow: none; }
+        .edit-profile-container.ph-theme .edit-header .back-btn { color: #fff; }
+        .edit-profile-container.ph-theme .edit-back-icon { color: #fff; }
+        .edit-profile-container.ph-theme .title-main-color { color: #fff; font-family: 'Quicksand', sans-serif; font-size: 20px; }
+        .edit-profile-container.ph-theme .edit-content { padding-top: 10px; }
+        .edit-profile-container.ph-theme .form-card { background: var(--pv-card); border-radius: 24px; padding: 20px; box-shadow: 0 4px 20px rgba(124,92,191,.12); }
+        .edit-profile-container.ph-theme .label-main-color { color: var(--pv-accent); opacity: 1; }
+        .edit-profile-container.ph-theme .input-base { background: var(--pv-input-bg); color: var(--pv-text); border: 1.5px solid var(--pv-accent-light); border-radius: 16px; font-family: 'Nunito', sans-serif; }
+        .edit-profile-container.ph-theme .input-base:focus { border-color: var(--pv-accent); }
+        .edit-profile-container.ph-theme .avatar-edit { border: 4px solid var(--pv-bg); }
+        .edit-profile-container.ph-theme .banner-edit { background: var(--pv-header); }
+        .edit-profile-container.ph-theme .social-field-row { color: var(--pv-sub); }
+        .edit-profile-container.ph-theme .social-field-row input { accent-color: var(--pv-accent); }
         .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--text-secondary, #666); cursor: pointer; }
         .social-field-row input { width: 16px; height: 16px; accent-color: var(--primary-color); }
         .edit-profile-container { min-height: 100%; display: flex; flex-direction: column; background: var(--pv-bg); color: var(--pv-text); font-family: 'Nunito', sans-serif; }
