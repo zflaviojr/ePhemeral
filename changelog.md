@@ -2,6 +2,9 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Espaço entre o ícone de Configurações e a bolinha do perfil
+- **Discovery (`Discovery.tsx`)**: o ícone de Configurações estava colado na bolinha do perfil. O espaçamento entre os dois passou de 6 px para 16 px.
+
 ## [2026-12-10] - Pagamento via Pix para verificar sala
 - **Verificação (`RoomVerification.tsx`)**: o fluxo estava pedindo comprovante de residência. Agora o proprietário paga pelo Pix (QR code e copia e cola, com valor) e envia o **comprovante de pagamento**, além do documento de identidade. As fotos são reais (não mais simuladas).
 - **Cobrança Pix (`server.cjs`)**: código BR Code estático com CRC16, gerado no servidor a partir de `PIX_KEY`, `PIX_AMOUNT`, `PIX_MERCHANT_NAME` e `PIX_MERCHANT_CITY`. Só o criador da sala recebe o código (evento `get-pix-payment`). Sem `PIX_KEY`, a tela mostra que o pagamento ainda não está disponível.

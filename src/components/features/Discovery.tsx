@@ -481,7 +481,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .pv-titles h1 { font-family: 'Quicksand', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; margin: 0; }
         .pv-location { display: flex; align-items: center; gap: 4px; font-size: 13px; opacity: .85; margin-top: 4px; }
-        .pv-header-side { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+        .pv-header-side { display: flex; flex-direction: column; align-items: center; gap: 16px; flex-shrink: 0; }
         .pv-settings-btn { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(255,255,255,.22); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
         .pv-settings-btn:active { transform: scale(.92); }
         .pv-avatar { width: 70px; height: 70px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.3) center/cover no-repeat; border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
