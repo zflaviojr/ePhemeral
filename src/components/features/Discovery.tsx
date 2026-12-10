@@ -1,20 +1,21 @@
 import { useShallow } from 'zustand/react/shallow';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEphemeralStore, getUserColor, type PlanKey } from '../../hooks/useEphemeralStore';
+import { useEphemeralStore, getUserColor, DURATION_OPTIONS, type DurationKey } from '../../hooks/useEphemeralStore';
 import { Button } from '../base/Base';
 import { MapPin, Plus, X, ChevronRight, Trash2, Settings } from 'lucide-react';
 import { DirectChat } from './DirectChat';
 import { RoomScene } from '../base/RoomScene';
-import { brl, formatPromoDate } from '../../utils/plans';
 
 interface DiscoveryProps {
-  onViewChange: (view: 'chat' | 'settings') => void;
+  onViewChange: (view: 'chat' | 'settings' | 'room-pricing') => void;
 }
 
 export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages, plans } = useEphemeralStore(useShallow(s => ({
+  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages, notice, setNotice } = useEphemeralStore(useShallow(s => ({
+    notice: s.notice,
+    setNotice: s.setNotice,
     rooms: s.rooms,
     setActiveRoom: s.setActiveRoom,
     addRoom: s.addRoom,
@@ -26,13 +27,12 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
     activeDirectChat: s.activeDirectChat,
     setActiveDirectChat: s.setActiveDirectChat,
     unreadDirectMessages: s.unreadDirectMessages,
-    plans: s.plans,
   })));
   const [showCreateModal, setShowCreateModal] = React.useState(false);
   const [createType, setCreateType] = React.useState<'fixed' | 'adhoc'>('adhoc');
   const [newRoomName, setNewRoomName] = React.useState('');
   const [newRoomRadius, setNewRoomRadius] = React.useState(10);
-  const [newRoomPlan, setNewRoomPlan] = React.useState<PlanKey>('24h');
+  const [newRoomDuration, setNewRoomDuration] = React.useState<DurationKey>('24h');
   const [locationError, setLocationError] = React.useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const [showFixedList, setShowFixedList] = React.useState(true);
@@ -196,9 +196,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         type: createType,
         distance: 0,
         radius: newRoomRadius,
-        // Efêmera: 1 h. Fixa: o tempo de vida escolhido define o preço (o prazo começa na liberação).
+        durationKey: createType === 'fixed' ? newRoomDuration : undefined,
         expiresAt: createType === 'adhoc' ? Date.now() + 3600000 : undefined,
-        plan: createType === 'fixed' ? newRoomPlan : undefined,
         isVerified: false,
         isPending: false,
         createdBy: user.name,
@@ -272,6 +271,13 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
           <Settings size={18} strokeWidth={2.2} />
         </button>
       </header>
+
+      {notice && (
+        <div className="pv-notice" role="status">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Fechar aviso"><X size={14} /></button>
+        </div>
+      )}
 
       <div className="pv-sections">
         <section className={`pv-section pv-recent ${recentInteractions.length === 0 ? 'is-empty' : ''}`} aria-hidden={recentInteractions.length === 0}>
@@ -347,7 +353,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                         <button className="pv-link-btn" onClick={(e) => {
                           e.stopPropagation();
                           useEphemeralStore.getState().setVerifyingRoomId(room.id);
-                          onViewChange('room-verification' as any);
+                          onViewChange('room-pricing');
                         }}>
                           {t('rooms.verify_now', 'Verificar')}
                         </button>
@@ -452,6 +458,27 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               {createType === 'fixed' && (
                 <div className="input-group">
                   <div className="label-row">
+                    <label>Tempo de vida da sala</label>
+                  </div>
+                  <div className="radius-options">
+                    {DURATION_OPTIONS.map(opt => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        className={`radius-pill ${newRoomDuration === opt.key ? 'active' : ''}`}
+                        onClick={() => setNewRoomDuration(opt.key)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="duration-hint">Os valores aparecem na próxima tela, antes do pagamento.</p>
+                </div>
+              )}
+
+              {createType === 'fixed' && (
+                <div className="input-group">
+                  <div className="label-row">
                     <label>{t('rooms.radius', 'Raio de Alcance')}</label>
                     <span className="radius-value">{newRoomRadius}m</span>
                   </div>
@@ -473,23 +500,18 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                 <div className="input-group">
                   <label>Tempo de vida da sala</label>
                   <div className="plan-options">
-                    {(plans?.plans ?? []).map(p => (
+                    {DURATION_OPTIONS.map(d => (
                       <button
-                        key={p.key}
+                        key={d.key}
                         type="button"
-                        className={`plan-option ${newRoomPlan === p.key ? 'active' : ''}`}
-                        onClick={() => setNewRoomPlan(p.key)}
+                        className={`plan-option ${newRoomDuration === d.key ? 'active' : ''}`}
+                        onClick={() => setNewRoomDuration(d.key)}
                       >
-                        <span className="plan-option-label">{p.label}</span>
-                        <span className="plan-option-price">
-                          {plans?.promoActive && <s>{brl(p.price)}</s>} {brl(p.activePrice)}
-                        </span>
+                        <span className="plan-option-label">{d.label}</span>
                       </button>
                     ))}
                   </div>
-                  {plans?.promoActive && (
-                    <p className="plan-promo-note">Promoção válida até {formatPromoDate(plans.promoUntil)}</p>
-                  )}
+                  <p className="duration-hint">Os valores de cada tempo aparecem na verificação da sala.</p>
                 </div>
               )}
 
@@ -587,6 +609,9 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .plan-option-price { font-size: .75rem; font-weight: 700; color: #7c5cbf; }
         .plan-option-price s { color: #9a8fb0; font-weight: 600; margin-right: 2px; }
         .plan-promo-note { margin: 0; font-size: .72rem; font-weight: 700; color: #b0561c; text-align: center; }
+        .duration-hint { margin: 0; font-size: 0.75rem; color: #888; }
+        .pv-notice { margin: 0 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--pv-accent-light); color: var(--pv-text); border-radius: 14px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+        .pv-notice button { background: none; border: none; color: var(--pv-text); cursor: pointer; padding: 2px; display: flex; }
       `}</style>
     </div>
   );

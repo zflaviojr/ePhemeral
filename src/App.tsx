@@ -10,8 +10,9 @@ import { RoomVerification } from './components/features/RoomVerification';
 import { SideTab } from './components/base/SideTab';
 import { LogOut } from 'lucide-react';
 import { INACTIVITY_LIMIT_MS } from './hooks/useEphemeralStore';
+import { RoomPricing } from './components/features/RoomPricing';
 
-type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-verification';
+type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-pricing' | 'room-verification';
 
 const IDLE_WARNING_MS = INACTIVITY_LIMIT_MS - 60 * 1000; // aviso 1 min antes da remoção
 
@@ -102,6 +103,17 @@ function App() {
         return <Settings onViewChange={setCurrentView} />;
       case 'edit-profile':
         return <EditProfile onViewChange={setCurrentView} />;
+      case 'room-pricing':
+        return verifyingRoomId ? (
+          <RoomPricing
+            roomId={verifyingRoomId}
+            onBack={() => {
+              setVerifyingRoomId(null);
+              setCurrentView('discovery');
+            }}
+            onNext={() => setCurrentView('room-verification')}
+          />
+        ) : <Discovery onViewChange={setCurrentView} />;
       case 'room-verification':
         return verifyingRoomId ? (
           <RoomVerification 

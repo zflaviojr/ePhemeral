@@ -39,6 +39,8 @@ interface Room {
   isVerified?: boolean;
   isPending?: boolean;
   radius?: number;
+  durationKey?: DurationKey;
+  charge?: { amountCents: number; paidCents?: number; promo?: boolean };
   expiresAt?: number;
   participants?: User[];
   participantCount?: number;
@@ -95,10 +97,10 @@ interface EphemeralState {
   rooms: Room[];
   socket: Socket | null;
   verifyingRoomId: string | null;
-  plans: PlansInfo | null;
   notice: string | null;
   leavePromptOpen: boolean;
   lastRoomActivityAt: number;
+
 
   // Actions
   setNotice: (notice: string | null) => void;
@@ -123,17 +125,43 @@ interface EphemeralState {
   pruneRecentInteractions: () => void;
   joinRoom: (roomId: string, user: User) => void;
   leaveRoom: (roomId: string, userId: string) => void;
-  submitVerification: (roomId: string, paymentProof: string, idDoc: string | null, paidAmount: string) => void;
+  submitVerification: (roomId: string, paymentProof: string, idDoc: string | null, paidAmount: string) => Promise<VerificationResult>;
   getPixPayment: (roomId: string) => Promise<PixPayment>;
+  getPricing: () => Promise<PricingInfo>;
   deleteRoom: (roomId: string) => void;
   setVerifyingRoomId: (roomId: string | null) => void;
+  markActivity: () => void;
 }
 
+export type DurationKey = '1h' | '12h' | '24h' | '30d' | '1y';
+
 export type PixPayment =
-  | { ok: true; key: string; amount: string; plan: PlanKey; planLabel: string; merchantName: string; brCode: string }
+  | { ok: true; key: string; amount: string; amountCents: number; promo: boolean; durationKey: DurationKey; durationLabel: string; merchantName: string; brCode: string }
   | { ok: false; error: string };
 
+export interface PricingTier {
+  key: DurationKey;
+  label: string;
+  priceCents: number;
+  promoCents: number;
+}
+
+export type PricingInfo =
+  | { ok: true; promoActive: boolean; promoUntil: string; tiers: PricingTier[] }
+  | { ok: false; error: string };
+
+export type VerificationResult = { ok: true; status: string } | { ok: false; error: string; expectedCents?: number; paidCents?: number };
+
+export const DURATION_OPTIONS: Array<{ key: DurationKey; label: string }> = [
+  { key: '1h', label: '1 h' },
+  { key: '12h', label: '12 h' },
+  { key: '24h', label: '24 h' },
+  { key: '30d', label: '30 dias' },
+  { key: '1y', label: '1 ano' },
+];
+
 const SERVER_URL = window.location.origin;
+let lastActivitySentAt = 0;
 
 const SERVER_ERROR_TEXT: Record<string, string> = {
   amount_mismatch: 'O valor informado não confere com o valor da sala. Confira o comprovante.',
@@ -157,7 +185,6 @@ export const useEphemeralStore = create<EphemeralState>()(
       rooms: [],
       socket: null,
       verifyingRoomId: null,
-      plans: null,
       notice: null,
       leavePromptOpen: false,
       lastRoomActivityAt: Date.now(),
@@ -194,8 +221,6 @@ export const useEphemeralStore = create<EphemeralState>()(
           if (text) set({ notice: text });
         });
 
-        socket.on('plans', (plans: PlansInfo) => set({ plans }));
-
         // Ficou inativo por mais de 10 minutos: saiu da sala automaticamente.
         socket.on('removed-for-inactivity', ({ roomId }) => {
           const current = get().activeRoom;
@@ -211,6 +236,17 @@ export const useEphemeralStore = create<EphemeralState>()(
         socket.on('room-participants', ({ roomId, participants }) => {
           const current = get().activeRoom;
           if (current && current.id === roomId) set({ activeRoom: { ...current, participants } });
+        });
+
+        // Saída forçada (ex.: inatividade de 10 min): sai da sala e avisa na descoberta.
+        socket.on('removed-from-room', ({ roomId, reason }) => {
+          const current = get().activeRoom;
+          if (current?.id !== roomId) return;
+          set({
+            activeRoom: null,
+            messages: [],
+            notice: reason === 'inactive' ? 'Você saiu da sala por inatividade (10 min sem atividade).' : null,
+          });
         });
 
         socket.on('room-closed', ({ roomId }) => {
@@ -475,9 +511,30 @@ export const useEphemeralStore = create<EphemeralState>()(
         if (socket) socket.emit('leave-room', { roomId, userId });
       },
 
-      submitVerification: (roomId: string, paymentProof: string, idDoc: string | null, paidAmount: string) => {
+      submitVerification: (roomId, paymentProof, idDoc, paidAmount) => new Promise<VerificationResult>((resolve) => {
         const { socket } = get();
-        if (socket) socket.emit('submit-verification', { roomId, paymentProof, idDoc, paidAmount });
+        if (!socket) return resolve({ ok: false, error: 'offline' });
+        socket.timeout(15000).emit('submit-verification', { roomId, paymentProof, idDoc, paidAmount }, (err: Error | null, res: VerificationResult) => {
+          resolve(err ? { ok: false, error: 'timeout' } : res);
+        });
+      }),
+
+      getPricing: () => new Promise<PricingInfo>((resolve) => {
+        const { socket } = get();
+        if (!socket) return resolve({ ok: false, error: 'offline' });
+        socket.timeout(8000).emit('get-pricing', {}, (err: Error | null, res: PricingInfo) => {
+          resolve(err ? { ok: false, error: 'timeout' } : res);
+        });
+      }),
+
+      // Atividade do usuário: avisa o servidor para não remover por inatividade (no máximo 1 vez por minuto).
+      markActivity: () => {
+        const now = Date.now();
+        if (now - lastActivitySentAt < 60_000) return;
+        const { socket, activeRoom } = get();
+        if (!socket?.connected || !activeRoom) return;
+        lastActivitySentAt = now;
+        socket.emit('activity');
       },
 
       // Pede ao servidor o código Pix (QR code / copia e cola) da verificação desta sala.

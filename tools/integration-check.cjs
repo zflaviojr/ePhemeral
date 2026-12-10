@@ -47,7 +47,7 @@ async function main() {
   await sleep(100);
 
   // Sala fixa (persistida) e efêmera (só em memória).
-  sa.emit('create-room', { id: 'f1', name: 'Fixa', type: 'fixed', plan: '24h', isVerified: true, createdBy: 'Alice' });
+  sa.emit('create-room', { id: 'f1', name: 'Fixa', type: 'fixed', isVerified: true, durationKey: '24h', createdBy: 'Alice' });
   sa.emit('create-room', { id: 'a1', name: 'Efêmera', type: 'adhoc', expiresAt: Date.now() + 3600000, createdBy: 'Alice' });
   await sleep(1200);
   let saved = readFile();
@@ -65,13 +65,18 @@ async function main() {
   check('não-dono recebe forbidden (verificação e exclusão)', errs.filter((e) => e.code === 'forbidden').length === 2);
   check('sala de A ainda existe após tentativa de B', (await fetch(`${URL}/health`).then((r) => r.json())).rooms === 3);
 
-  // Dono solicita verificação: persiste.
-  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-  const paidOk = readFile().find((r) => r.id === 'f1')?.amount;
-  sa.emit('submit-verification', { roomId: 'f1', paymentProof: PNG, paidAmount: paidOk });
+  // Dono gera a cobrança Pix (24 h, promocional R$ 1,99) e envia o comprovante com esse valor.
+  const pix = await new Promise((r) => sa.emit('get-pix-payment', { roomId: 'f1' }, r));
+  check('cobrança Pix usa o valor do tempo escolhido (24 h = R$ 1,99 promocional)', pix.ok && pix.amount === '1.99' && pix.durationKey === '24h', JSON.stringify(pix.amount));
+  const proof = 'data:image/png;base64,' + Buffer.from('comprovante-teste-1').toString('base64');
+  const badAmount = await new Promise((r) => sa.emit('submit-verification', { roomId: 'f1', paymentProof: proof, paidAmount: '5,99' }, r));
+  check('comprovante com valor diferente da sala é recusado', !badAmount.ok && badAmount.error === 'amount_mismatch');
+  const okSend = await new Promise((r) => sa.emit('submit-verification', { roomId: 'f1', paymentProof: proof, paidAmount: '1,99' }, r));
+  check('comprovante com valor correto é aceito para análise', okSend.ok === true);
   await sleep(1200);
   saved = readFile();
   check('verificação pendente persistida', saved.find((r) => r.id === 'f1')?.isPending === true);
+  check('cobrança vinculada à sala fica gravada', saved.find((r) => r.id === 'f1')?.charge?.amountCents === 199);
 
   // Entrada e envio com identidade do servidor.
   sa.emit('join-room', { roomId: 'f1', user: A });
@@ -110,7 +115,7 @@ async function main() {
 
   // Recarga após reinício: sala fixa restaurada, efêmera ausente.
   // Recria uma fixa para validar a recarga.
-  sa.emit('create-room', { id: 'f2', name: 'Fixa 2', type: 'fixed', plan: '24h', createdBy: 'Alice' });
+  sa.emit('create-room', { id: 'f2', name: 'Fixa 2', type: 'fixed', durationKey: '1h', createdBy: 'Alice' });
   await sleep(1200);
   sa.close(); sb2.close();
   server.kill('SIGTERM');
