@@ -478,8 +478,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-location { display: flex; align-items: center; gap: 4px; font-size: 13px; opacity: .85; margin-top: 4px; }
         .pv-avatar { width: 70px; height: 70px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.3) center/cover no-repeat; border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
 
-        .pv-sections { padding: 0 16px; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
-        .pv-section-title { display: flex; align-items: center; gap: 8px; font-family: 'Quicksand', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pv-sub); margin: 8px 0; }
+        .pv-sections { padding: 0 16px; display: flex; flex-direction: column; gap: 2px; margin-top: 20px; }
+        .pv-section-title { display: flex; align-items: center; gap: 8px; font-family: 'Quicksand', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pv-sub); margin: 8px 0 4px; }
         .pv-section-title h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pv-sub); font-family: 'Quicksand', sans-serif; }
         .pv-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pv-accent); flex-shrink: 0; }
         .pv-actions { margin-left: auto; display: flex; gap: 6px; }
