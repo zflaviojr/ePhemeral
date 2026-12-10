@@ -2,6 +2,18 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Mudanças finais de lançamento (tempo de vida, preços e Pix por sala)
+- **Tempo de vida da sala (`server.cjs`, `Discovery.tsx`)**: a sala fixa é criada com um tempo de vida: 1 h, 12 h, 24 h, 30 dias ou 1 ano. O tempo começa na liberação do pagamento.
+- **Preços (`server.cjs`, `RoomPricing.tsx`)**: normal R$ 0,99 / 2,99 / 5,99 / 29,99 / 199,00. Promocional R$ 0,49 / 0,99 / 1,99 / 9,99 / 59,99, válido até 10/03/2027 (a data aparece na tela).
+- **Pix por sala**: a cobrança é gerada com o valor do tempo escolhido e fica gravada na sala (`room.charge`). O comprovante só é aceito com o valor da cobrança, e um mesmo comprovante não serve para duas salas.
+- **Tela informativa antes da verificação (`RoomVerification.tsx`)**: mostra os valores normal e promocional de cada tempo, com botão Seguir que leva à verificação.
+- **Sair da sala**: o botão de voltar no topo só volta para a tela principal. O botão Sair embaixo (só dentro de sala fixa ou efêmera) é o que sai da sala.
+- **Inatividade (`server.cjs`)**: quem fica 10 minutos sem atividade é removido da sala, com aviso na tela principal. Qualquer evento do socket conta como atividade.
+- **Perfil na sala (`ProfilePreview.tsx`)**: ícones de WhatsApp e Instagram maiores, com o número do WhatsApp exibido.
+- **Fundo da tela principal (`index.css`)**: o fundo da página acompanha a altura do conteúdo, então a cor não muda quando há muitas salas.
+- **Design das outras telas**: Configurações, edição de perfil e salas usam o cabeçalho e as cores da tela principal (`ph-page`).
+- **Integração**: a branch `claude/project-thread-rd7jb7` foi mesclada aqui. Em conflito de pagamento, ficou a versão de tempos (`durationKey`/`charge`). Os planos paralelos foram removidos.
+
 ## [2026-12-10] - Mudanças finais de lançamento v0 (`mudancas-finais-lancamento-v0`)
 - **Tempo de vida da sala (`Discovery.tsx`, `server.cjs`)**: ao criar sala fixa, escolhe-se 1 hora, 12 horas, 24 horas, 30 dias ou 1 ano. Preços: R$ 0,99, R$ 2,99, R$ 5,99, R$ 29,99 e R$ 199,00. Promocionais: R$ 0,49, R$ 0,99, R$ 1,99, R$ 9,99 e R$ 59,99, válidos por 90 dias a partir de `PROMO_START` (padrão 10/12/2026; validade mostrada na tela). O preço vale o que estiver em vigor na criação e fica salvo na sala (`plan`, `amount`, `promo`).
 - **Prazo (`server.cjs`)**: o tempo de vida da sala fixa começa na liberação pelo admin. Ao liberar, a sala ganha `expiresAt` e some quando vence.

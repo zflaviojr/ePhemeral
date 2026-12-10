@@ -394,3 +394,9 @@ body {
 /* Telas dentro da área de rolagem não encolhem: o fundo acompanha todo o conteúdo (ex.: muitas salas). */
 .main-content > * { flex-shrink: 0; }
 .ph-page .ph-page-header p { color: rgba(255,255,255,.9) !important; }
+
+/* Fundo da página acompanha o crescimento da tela principal: sem faixa de outra cor embaixo das salas */
+:root { --pv-page-bg: #f0edf6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pv-page-bg: #1a1226; } }
+:root[data-theme="dark"] { --pv-page-bg: #1a1226; }
+html, body, #root { background-color: var(--pv-page-bg) !important; min-height: 100%; }

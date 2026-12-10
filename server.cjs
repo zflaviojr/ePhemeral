@@ -115,6 +115,7 @@ function attachRateLimiter(socket) {
   socket.use((_packet, next) => {
     const now = Date.now();
     socket.data.lastActiveAt = now; // qualquer evento conta como atividade (inatividade da sala)
+    if (socket.userId) touchUser(socket.userId); // atividade do usuário zera o relógio de inatividade
     tokens = Math.min(RATE_BURST, tokens + ((now - last) / 1000) * RATE_PER_SECOND);
     last = now;
     if (tokens < 1) {
