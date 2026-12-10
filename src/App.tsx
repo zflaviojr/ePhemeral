@@ -11,8 +11,6 @@ import { RoomPricing } from './components/features/RoomPricing';
 
 type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-pricing' | 'room-verification';
 
-const IDLE_WARNING_MS = INACTIVITY_LIMIT_MS - 60 * 1000; // aviso 1 min antes da remoção
-
 function App() {
   const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, verifyingRoomId, setVerifyingRoomId, markActivity } = useEphemeralStore(useShallow(s => ({
     user: s.user,
@@ -25,7 +23,6 @@ function App() {
     markActivity: s.markActivity,
   })));
   const [currentView, setCurrentView] = useState<View>('auth');
-  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     initSocket();

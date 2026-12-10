@@ -4,8 +4,7 @@ import QRCode from 'qrcode';
 import { useEphemeralStore, type PixPayment } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { compressImage } from '../../utils/compressImage';
-import { Shield, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt, Clock, ArrowRight } from 'lucide-react';
-import { brl, formatPromoDate } from '../../utils/plans';
+import { Shield, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt } from 'lucide-react';
 
 interface RoomVerificationProps {
   onBack: () => void;
@@ -16,7 +15,6 @@ const PIX_ERRORS: Record<string, string> = {
   pix_not_configured: 'O pagamento via Pix ainda não está disponível. Tente novamente mais tarde.',
   forbidden: 'Somente o criador da sala pode verificá-la.',
   room_not_found: 'Sala não encontrada.',
-  no_plan: 'Esta sala não tem tempo de vida definido. Crie uma nova sala fixa.',
   offline: 'Sem conexão com o servidor. Tente novamente.',
   timeout: 'O servidor não respondeu a tempo. Tente novamente.',
 };
@@ -41,8 +39,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   const { t } = useTranslation();
   const { rooms, submitVerification, getPixPayment } = useEphemeralStore();
   const room = rooms.find(r => r.id === roomId);
-  const [started, setStarted] = useState(false);
-  const [paidAmount, setPaidAmount] = useState('');
 
   const [pix, setPix] = useState<PixPayment | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
@@ -72,10 +68,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   }, [pix]);
 
   if (!room) return null;
-
-  if (!started) {
-    return <VerificationIntro roomName={room.name} planKey={room.plan} onContinue={() => setStarted(true)} onBack={onBack} />;
-  }
 
   const pickImage = (file: File | undefined, maxWidth: number, setter: (v: string) => void) => {
     if (!file) return;
@@ -134,8 +126,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
     );
   }
 
-  const amountLabel = expectedAmount ? brl(expectedAmount) : null;
-  const planLabel = room.planLabel ?? (pix && pix.ok ? pix.planLabel : undefined);
+  const amountLabel = pix && pix.ok && pix.amount ? `R$ ${pix.amount.replace('.', ',')}` : null;
 
   return (
     <div className="verification-screen ph-theme ph-page animate-fade-in">
@@ -168,7 +159,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
             {pix && pix.ok && (
               <>
                 {amountLabel && <p className="pix-amount">{amountLabel}</p>}
-                {planLabel && <p className="pix-hint">Tempo de vida da sala: <strong>{planLabel}</strong></p>}
                 {qrUrl ? (
                   <img className="pix-qr" src={qrUrl} alt="QR code para pagamento via Pix" width={220} height={220} />
                 ) : (
@@ -191,20 +181,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         <section className="upload-section">
           <h3 className="section-title"><Receipt size={16} /> 2. Comprovante de pagamento</h3>
           <p className="upload-desc">Print ou foto do comprovante do Pix (valor, data e destinatário visíveis).</p>
-          <div className="input-group">
-            <label className="amount-label" htmlFor="paid-amount">Valor pago (R$) {expectedAmount && <span>· esperado {brl(expectedAmount)}</span>}</label>
-            <input
-              id="paid-amount"
-              className="amount-input"
-              inputMode="decimal"
-              placeholder={expectedAmount ? expectedAmount.replace('.', ',') : '0,00'}
-              value={paidAmount}
-              onChange={e => setPaidAmount(e.target.value)}
-            />
-            {paidAmount.trim() !== '' && !amountMatches && (
-              <p className="amount-warn">O valor não confere com o valor da sala.</p>
-            )}
-          </div>
           <input ref={proofInputRef} type="file" accept="image/*" hidden onChange={e => pickImage(e.target.files?.[0], 1200, setPaymentProof)} />
           <div className={`upload-box ${paymentProof ? 'has-file' : ''}`} onClick={() => proofInputRef.current?.click()}>
             {paymentProof ? (
@@ -310,11 +286,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
 
         .shadow-glow { box-shadow: 0 10px 30px rgba(138, 136, 251, 0.2); }
         .icon-success { color: #06D6A0; }
-        .amount-label { font-size: 0.85rem; font-weight: 700; color: #666; margin-left: 5px; }
-        .amount-label span { font-weight: 600; color: #999; }
-        .amount-input { height: 48px; border-radius: 16px; border: 2px solid #eee; padding: 0 14px; font-size: 1rem; font-weight: 700; color: var(--primary-dark); background: white; }
-        .amount-input:focus { outline: none; border-color: var(--primary-color); }
-        .amount-warn { margin: 0 0 0 5px; font-size: 0.75rem; font-weight: 700; color: #e67e22; }
       `}</style>
     </div>
   );

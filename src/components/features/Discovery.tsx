@@ -6,7 +6,6 @@ import { Button } from '../base/Base';
 import { MapPin, Plus, X, ChevronRight, Trash2, Settings } from 'lucide-react';
 import { DirectChat } from './DirectChat';
 import { RoomScene } from '../base/RoomScene';
-import { brl, formatPromoDate } from '../../utils/plans';
 
 interface DiscoveryProps {
   onViewChange: (view: 'chat' | 'settings' | 'room-pricing') => void;
@@ -28,7 +27,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
     activeDirectChat: s.activeDirectChat,
     setActiveDirectChat: s.setActiveDirectChat,
     unreadDirectMessages: s.unreadDirectMessages,
-    plans: s.plans,
   })));
   const [showCreateModal, setShowCreateModal] = React.useState(false);
   const [createType, setCreateType] = React.useState<'fixed' | 'adhoc'>('adhoc');
@@ -200,7 +198,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         radius: newRoomRadius,
         durationKey: createType === 'fixed' ? newRoomDuration : undefined,
         expiresAt: createType === 'adhoc' ? Date.now() + 3600000 : undefined,
-        plan: createType === 'fixed' ? newRoomPlan : undefined,
         isVerified: false,
         isPending: false,
         createdBy: user.name,
@@ -499,30 +496,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                 </div>
               )}
 
-              {createType === 'fixed' && (
-                <div className="input-group">
-                  <label>Tempo de vida da sala</label>
-                  <div className="plan-options">
-                    {(plans?.plans ?? []).map(p => (
-                      <button
-                        key={p.key}
-                        type="button"
-                        className={`plan-option ${newRoomPlan === p.key ? 'active' : ''}`}
-                        onClick={() => setNewRoomPlan(p.key)}
-                      >
-                        <span className="plan-option-label">{p.label}</span>
-                        <span className="plan-option-price">
-                          {plans?.promoActive && <s>{brl(p.price)}</s>} {brl(p.activePrice)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  {plans?.promoActive && (
-                    <p className="plan-promo-note">Promoção válida até {formatPromoDate(plans.promoUntil)}</p>
-                  )}
-                </div>
-              )}
-
               <Button onClick={handleCreateRoom} fluid>
                 {createType === 'fixed' ? t('rooms.create_fixed_btn', 'Criar e Solicitar Verificação') : t('common.confirm')}
               </Button>
@@ -532,7 +505,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       )}
 
       <style>{`
-        .discovery-container { min-height: 100vh; flex-shrink: 0; padding-bottom: 200px; background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
+        .discovery-container { min-height: 100vh; padding-bottom: 200px; background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
         .pv-header { position: relative; padding: 12px 20px 40px; background: var(--pv-header); color: #fff; border-radius: 0; }
         .pv-header::after { content: ''; position: absolute; bottom: -20px; left: -10%; right: -10%; height: 40px; background: var(--pv-bg); border-radius: 50% 50% 0 0; }
         .pv-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }

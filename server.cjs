@@ -37,9 +37,9 @@ const RATE_PER_SECOND = 10;                       // recarga por segundo
 // Pagamento via Pix e liberação de salas verificadas (configurado por variáveis de ambiente,
 // por exemplo em /etc/ephemeral.env na VPS, lido pelo serviço systemd):
 //   PIX_KEY            chave Pix de destino (CPF, CNPJ, e-mail, telefone ou chave aleatória)
+//   PIX_AMOUNT         valor da cobrança em reais, ex.: 29.90 (opcional: sem valor, o pagador digita)
 //   PIX_MERCHANT_NAME  nome do recebedor, até 25 caracteres
 //   PIX_MERCHANT_CITY  cidade do recebedor, até 15 caracteres
-//   PROMO_START        início da promoção (ISO 8601). Padrão: lançamento v0 (10/12/2026)
 //   ADMIN_TOKEN        token das rotas /admin (liberar ou recusar salas)
 //   VERIFICATIONS_DIR  pasta onde ficam os comprovantes enviados (padrão: ./verifications)
 // Chave Pix padrão (aleatória, recebedora). PIX_KEY, se definida, tem prioridade.
@@ -71,47 +71,6 @@ const PRICING = [
 const tierFor = (key) => PRICING.find((t) => t.key === key);
 const promoActive = (now = Date.now()) => now <= PROMO_VALID_UNTIL_MS;
 const currentPriceCents = (tier, now = Date.now()) => (promoActive(now) ? tier.promoCents : tier.priceCents);
-
-// Inatividade: quem fica mais de 10 minutos sem interagir com a sala é removido dela.
-const INACTIVITY_MS = Number(process.env.INACTIVITY_MS) || 10 * 60 * 1000; // env só para testes
-
-// Tempo de vida das salas fixas. Preços em centavos; promocionais valem por 90 dias a partir de PROMO_START.
-const DAY_MS = 24 * 60 * 60 * 1000;
-const PLANS = [
-  { key: '1h',  label: '1 hora',   ms: 60 * 60 * 1000, priceCents: 99,    promoCents: 49 },
-  { key: '12h', label: '12 horas', ms: 12 * 60 * 60 * 1000, priceCents: 299,   promoCents: 99 },
-  { key: '24h', label: '24 horas', ms: DAY_MS,         priceCents: 599,   promoCents: 199 },
-  { key: '30d', label: '30 dias',  ms: 30 * DAY_MS,    priceCents: 2999,  promoCents: 999 },
-  { key: '1y',  label: '1 ano',    ms: 365 * DAY_MS,   priceCents: 19900, promoCents: 5999 },
-];
-const PLAN_BY_KEY = new Map(PLANS.map((p) => [p.key, p]));
-const PROMO_START_MS = Date.parse(process.env.PROMO_START || '2026-12-10T00:00:00-03:00');
-const PROMO_UNTIL_MS = PROMO_START_MS + 90 * DAY_MS;
-const formatBRL = (cents) => (cents / 100).toFixed(2);
-
-function promoActive(now = Date.now()) {
-  return now >= PROMO_START_MS && now < PROMO_UNTIL_MS;
-}
-
-// Preço cobrado agora por um plano (promocional enquanto a promoção estiver válida).
-function currentPlanPrice(plan, now = Date.now()) {
-  return promoActive(now) ? plan.promoCents : plan.priceCents;
-}
-
-function plansPayload(now = Date.now()) {
-  return {
-    promoActive: promoActive(now),
-    promoUntil: new Date(PROMO_UNTIL_MS).toISOString(),
-    plans: PLANS.map((p) => ({
-      key: p.key,
-      label: p.label,
-      ms: p.ms,
-      price: formatBRL(p.priceCents),
-      promoPrice: formatBRL(p.promoCents),
-      activePrice: formatBRL(currentPlanPrice(p, now)),
-    })),
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Estado em memória
@@ -152,10 +111,8 @@ function reject(socket, event, code) {
 function attachRateLimiter(socket) {
   let tokens = RATE_BURST;
   let last = Date.now();
-  socket.data.lastActiveAt = Date.now();
   socket.use((_packet, next) => {
     const now = Date.now();
-    socket.data.lastActiveAt = now; // qualquer evento conta como atividade (inatividade da sala)
     tokens = Math.min(RATE_BURST, tokens + ((now - last) / 1000) * RATE_PER_SECOND);
     last = now;
     if (tokens < 1) {
@@ -480,14 +437,8 @@ function buildPixPayload({ key, amount, name, city, txid }) {
 
 function pixConfig() {
   if (!PIX_KEY || PIX_KEY.length > 77) return null;
-  return { key: PIX_KEY, name: PIX_MERCHANT_NAME || 'ePhemeral', city: PIX_MERCHANT_CITY || 'SAO PAULO' };
-}
-
-// Valores comparáveis (ex.: "5.99" e "5,99" viram o mesmo centavo).
-function toCents(value) {
-  const m = /^\s*(\d+)(?:[.,](\d{1,2}))?\s*$/.exec(String(value ?? ''));
-  if (!m) return null;
-  return Number(m[1]) * 100 + Number((m[2] || '0').padEnd(2, '0'));
+  const amount = /^\d+(\.\d{1,2})?$/.test(PIX_AMOUNT) ? Number(PIX_AMOUNT).toFixed(2) : '';
+  return { key: PIX_KEY, amount, name: PIX_MERCHANT_NAME || 'ePhemeral', city: PIX_MERCHANT_CITY || 'SAO PAULO' };
 }
 
 // Identificador estável por sala (25 caracteres alfanuméricos), para conferir o pagamento.
@@ -646,12 +597,6 @@ const io = new Server(server, {
 io.on('connection', (socket) => {
   attachRateLimiter(socket);
   socket.emit('update-rooms', roomSummaries());
-  socket.emit('plans', plansPayload());
-
-  // Atividade do usuário na sala (cliente envia ao tocar/rolar). Conta como interação, sem outra ação.
-  socket.on('room-activity', () => {
-    socket.data.lastActiveAt = Date.now();
-  });
 
   // Atividade do usuário (toques, teclado, rolagem): o rate limiter já registra cada evento.
   socket.on('activity', () => {});
@@ -700,11 +645,7 @@ io.on('connection', (socket) => {
       createdById: socket.userId,
       lat: Number.isFinite(Number(payload.lat)) ? Number(payload.lat) : undefined,
       lng: Number.isFinite(Number(payload.lng)) ? Number(payload.lng) : undefined,
-      expiresAt,          // salas efêmeras: prazo. Fixas: começa na liberação (ver /admin/.../release)
-      plan: plan?.key,
-      planLabel: plan?.label,
-      amount: plan ? formatBRL(currentPlanPrice(plan, now)) : undefined,
-      promo: plan ? promoActive(now) : undefined,
+      expiresAt,
       members: new Map(),
     };
     rooms.set(id, room);
@@ -932,37 +873,6 @@ io.on('connection', (socket) => {
     entry.timer = setTimeout(() => expireUser(userId), DISCONNECT_GRACE_MS);
   });
 });
-
-// Remove da sala quem ficou mais de INACTIVITY_MS sem atividade em nenhuma de suas conexões nela.
-function removeInactiveMembers(room, now) {
-  for (const userId of Array.from(room.members.keys())) {
-    const entry = users.get(userId);
-    const sockets = [];
-    let lastActive = 0;
-    for (const sid of entry ? entry.sockets : []) {
-      const s = io.sockets.sockets.get(sid);
-      if (!s || !s.rooms.has(room.id)) continue;
-      sockets.push(s);
-      lastActive = Math.max(lastActive, s.data.lastActiveAt || 0);
-    }
-    if (sockets.length === 0 || now - lastActive <= INACTIVITY_MS) continue;
-
-    for (const s of sockets) {
-      s.leave(room.id);
-      s.emit('removed-for-inactivity', { roomId: room.id });
-    }
-    const leaving = room.members.get(userId);
-    room.members.delete(userId);
-    console.log(`[ROOM] ${userId} removido da sala ${room.id} por inatividade.`);
-    if (leaving) systemMessage(room.id, `${leaving.name} foi removido por inatividade`);
-    if (room.type === 'adhoc' && room.members.size === 0) {
-      removeRoom(room, 'empty');
-      return;
-    }
-    emitParticipants(room);
-    scheduleRoomsBroadcast();
-  }
-}
 
 // Poda periódica: mensagens/DMs antigos, salas expiradas e DMs pendentes vencidas.
 const sweeper = setInterval(() => {

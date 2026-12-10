@@ -183,23 +183,15 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
           color: var(--primary-color) !important;
         }
 
-        /* Bloco centralizado na tela; as linhas são alinhadas à esquerda e partem do mesmo ponto. */
-        .profile-contacts {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 8px;
-          width: fit-content;
-          margin: 6px auto 20px;
-        }
-        .profile-contact-row {
+        .profile-phone-hint {
+          font-size: 0.85rem;
+          color: #888;
+          margin: 5px 0 20px;
           display: flex;
           align-items: center;
-          gap: 8px;
-          font-size: 0.95rem;
-          text-align: left;
+          justify-content: center;
+          gap: 5px;
         }
-        .profile-contact-row .inline-icon { flex-shrink: 0; }
 
         .profile-bio-box {
           background: #f8f9fa;
