@@ -476,7 +476,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .pv-titles h1 { font-family: 'Quicksand', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; margin: 0; }
         .pv-location { display: flex; align-items: center; gap: 4px; font-size: 13px; opacity: .85; margin-top: 4px; }
-        .pv-avatar { width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.3) center/cover no-repeat; border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
+        .pv-avatar { width: 70px; height: 70px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.3) center/cover no-repeat; border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
 
         .pv-sections { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
         .pv-section-title { display: flex; align-items: center; gap: 8px; font-family: 'Quicksand', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pv-sub); margin: 14px 0; }
@@ -514,7 +514,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-link-btn.danger { background: rgba(255,126,103,.15); color: #ff7e67; }
 
         .bolinha-wrapper { padding: 3px; border: 2px solid var(--primary-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: white; box-shadow: 0 5px 15px rgba(138, 136, 251, 0.2); }
-        .bolinha-avatar { width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: white; background-size: cover; background-position: center; position: relative; }
+        .bolinha-avatar { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: white; background-size: cover; background-position: center; position: relative; }
         .unread-dot { position: absolute; top: -2px; right: -2px; width: 14px; height: 14px; background: #FF476F; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(255, 71, 111, 0.5); z-index: 10; }
         .unread-pulse { animation: unreadPulseAnimate 1.5s infinite; }
         @keyframes unreadPulseAnimate {
