@@ -2,6 +2,10 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Header da Discovery: avatar mais alto e engrenagem flutuando na borda
+- **Discovery (`Discovery.tsx`)**: o avatar subiu para o topo, alinhado ao título, e o padding superior do header caiu de 48 px para 24 px, eliminando o espaço vazio.
+- O ícone de Configurações saiu da coluna do avatar e ficou no canto inferior direito, sobre a curva entre o lilás e o fundo claro, com fundo sólido e borda na cor do fundo para parecer flutuando.
+
 ## [2026-12-10] - Espaço entre o ícone de Configurações e a bolinha do perfil
 - **Discovery (`Discovery.tsx`)**: o ícone de Configurações estava colado na bolinha do perfil. O espaçamento entre os dois passou de 6 px para 16 px.
 

@@ -256,18 +256,16 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               )}
             </div>
           </div>
-          <div className="pv-header-side">
-            <button type="button" className="pv-settings-btn" onClick={() => onViewChange('settings')} aria-label="Configurações" title="Configurações">
-              <Settings size={18} strokeWidth={2.2} />
-            </button>
-            <div
-              className="pv-avatar"
-              style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none' } as any}
-            >
-              {!user?.avatar && (user?.name?.[0] ?? '?')}
-            </div>
+          <div
+            className="pv-avatar"
+            style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none' } as any}
+          >
+            {!user?.avatar && (user?.name?.[0] ?? '?')}
           </div>
         </div>
+        <button type="button" className="pv-settings-btn" onClick={() => onViewChange('settings')} aria-label="Configurações" title="Configurações">
+          <Settings size={18} strokeWidth={2.2} />
+        </button>
       </header>
 
       <div className="pv-sections">
@@ -476,13 +474,12 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
 
       <style>{`
         .discovery-container { min-height: 100vh; padding-bottom: 200px; background: var(--pv-bg); font-family: 'Nunito', sans-serif; color: var(--pv-text); }
-        .pv-header { position: relative; padding: 48px 20px 40px; background: var(--pv-header); color: #fff; border-radius: 0; }
+        .pv-header { position: relative; padding: 24px 20px 40px; background: var(--pv-header); color: #fff; border-radius: 0; }
         .pv-header::after { content: ''; position: absolute; bottom: -20px; left: -10%; right: -10%; height: 40px; background: var(--pv-bg); border-radius: 50% 50% 0 0; }
         .pv-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .pv-titles h1 { font-family: 'Quicksand', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; margin: 0; }
         .pv-location { display: flex; align-items: center; gap: 4px; font-size: 13px; opacity: .85; margin-top: 4px; }
-        .pv-header-side { display: flex; flex-direction: column; align-items: center; gap: 16px; flex-shrink: 0; }
-        .pv-settings-btn { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(255,255,255,.22); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+        .pv-settings-btn { position: absolute; right: 20px; bottom: -16px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--pv-bg); background: var(--pv-accent); color: #fff; box-shadow: 0 2px 8px rgba(124,92,191,.35); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
         .pv-settings-btn:active { transform: scale(.92); }
         .pv-avatar { width: 70px; height: 70px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.3) center/cover no-repeat; border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 18px; color: #fff; }
 
