@@ -169,6 +169,9 @@ const SERVER_ERROR_TEXT: Record<string, string> = {
   invalid_plan: 'Escolha um tempo de vida para a sala.',
   payment_proof_required: 'Anexe o comprovante de pagamento.',
   rate_limited: 'Muitas ações seguidas. Aguarde um instante.',
+  limit_ephemeral: 'Você já tem 2 salas efêmeras. Apague uma ou aguarde ela expirar para criar outra.',
+  limit_fixed_short: 'Você já tem 10 salas fixas de duração menor que 1 ano. Apague uma para criar outra.',
+  limit_fixed_yearly: 'Você já atingiu o limite de 1000 salas fixas de 1 ano.',
 };
 
 export const useEphemeralStore = create<EphemeralState>()(

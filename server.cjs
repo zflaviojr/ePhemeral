@@ -18,6 +18,18 @@ const MESSAGE_TTL_MS = 10 * 60 * 1000;            // mensagens de sala e DMs som
 const DISCONNECT_GRACE_MS = 2 * 60 * 1000;        // tolerância de reconexão (2 min)
 const ADHOC_DEFAULT_TTL_MS = 60 * 60 * 1000;      // sala efêmera sem expiresAt: 1 h
 const ADHOC_MAX_TTL_MS = 2 * 60 * 60 * 1000;      // teto para sala efêmera: 2 h
+// Limites de criação por usuário (contados sobre as salas que ele criou ainda existentes).
+const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+const ROOM_LIMITS = {
+  ephemeral: 2,        // salas efêmeras
+  fixed_short: 10,     // salas fixas com duração menor que 1 ano (também conta o rascunho sem tempo escolhido)
+  fixed_yearly: 1000,  // salas fixas de 1 ano
+};
+const LIMIT_ERROR = {
+  ephemeral: 'limit_ephemeral',
+  fixed_short: 'limit_fixed_short',
+  fixed_yearly: 'limit_fixed_yearly',
+};
 const SWEEP_INTERVAL_MS = 15 * 1000;              // poda periódica (mensagens, salas expiradas, inatividade)
 const PERSIST_DEBOUNCE_MS = 500;                  // agrupa escritas de salas fixas
 const ROOMS_BROADCAST_MS = 150;                   // agrupa update-rooms para a descoberta
@@ -76,7 +88,7 @@ const currentPriceCents = (tier, now = Date.now()) => (promoActive(now) ? tier.p
 // Estado em memória
 // ---------------------------------------------------------------------------
 // Salas: id -> { id, name, type, ..., members: Map<userId, user> }
-// Só salas do tipo 'fixed' são persistidas em rooms.json.
+// Salas (fixas e efêmeras) são persistidas em rooms.json; participantes e mensagens são transitórios.
 const rooms = new Map();
 // Mensagens de sala: roomId -> Message[] (ordenadas por timestamp)
 const messages = new Map();
@@ -135,7 +147,7 @@ const DEFAULT_FIXED_ROOMS = [
   { id: 'fixed-1', name: 'Starbucks Central', type: 'fixed', distance: 150, isVerified: true, isOpen: true, createdBy: 'Sistema' },
 ];
 
-function loadFixedRooms() {
+function loadRooms() {
   let list = null;
   try {
     if (fs.existsSync(ROOMS_FILE)) {
@@ -150,20 +162,23 @@ function loadFixedRooms() {
   }
   if (!Array.isArray(list)) list = DEFAULT_FIXED_ROOMS;
 
+  const now = Date.now();
+  let expired = 0;
   for (const r of list) {
-    if (!r || typeof r.id !== 'string') continue;
-    const { participants, ...meta } = r; // participantes são transitórios
+    if (!r || typeof r.id !== 'string' || !SAFE_ROOM_ID.test(r.id)) continue;
+    const { participants, members, ...meta } = r; // participantes são transitórios
+    // Sala efêmera que já venceu enquanto o servidor estava parado: não volta.
+    if (meta.type === 'adhoc' && meta.expiresAt && meta.expiresAt <= now) { expired++; continue; }
     rooms.set(meta.id, { ...meta, members: new Map() });
   }
-  console.log(`[PERSIST] ${rooms.size} sala(s) carregada(s).`);
+  console.log(`[PERSIST] ${rooms.size} sala(s) carregada(s)${expired ? `, ${expired} efêmera(s) vencida(s) descartada(s)` : ''}.`);
 }
 
 let persistTimer = null;
 let persistChain = Promise.resolve();
 
-function serializeFixedRooms() {
+function serializeRooms() {
   return Array.from(rooms.values())
-    .filter((r) => r.type === 'fixed')
     .map(({ members, ...meta }) => meta);
 }
 
@@ -174,7 +189,7 @@ async function writeRoomsAtomic(data) {
 }
 
 function persistNow() {
-  const data = serializeFixedRooms();
+  const data = serializeRooms();
   persistChain = persistChain
     .then(() => writeRoomsAtomic(data))
     .catch((err) => console.error('[PERSIST] Falha ao salvar rooms.json:', err.message));
@@ -253,8 +268,30 @@ function removeRoom(room, reason) {
   io.socketsLeave(room.id);
   rooms.delete(room.id);
   messages.delete(room.id);
-  if (room.type === 'fixed') schedulePersist();
+  schedulePersist();
   scheduleRoomsBroadcast();
+}
+
+// Faixa de limite de uma sala: efêmera, fixa curta (< 1 ano) ou fixa de 1 ano.
+// Fixa sem tempo escolhido (rascunho) conta na faixa curta.
+function roomBucket(room) {
+  if (room.type === 'adhoc') return 'ephemeral';
+  const tier = tierFor(room.durationKey);
+  return tier && tier.ms >= YEAR_MS ? 'fixed_yearly' : 'fixed_short';
+}
+
+// Quantas salas da faixa o usuário já criou (excluindo, se informado, a própria sala).
+function countOwnedInBucket(userId, bucket, exceptRoomId) {
+  let count = 0;
+  for (const r of rooms.values()) {
+    if (r.createdById === userId && r.id !== exceptRoomId && roomBucket(r) === bucket) count++;
+  }
+  return count;
+}
+
+// Retorna o código de erro se criar/mudar para essa faixa estourar o limite; senão null.
+function roomLimitError(userId, bucket, exceptRoomId) {
+  return countOwnedInBucket(userId, bucket, exceptRoomId) >= ROOM_LIMITS[bucket] ? LIMIT_ERROR[bucket] : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -395,7 +432,7 @@ function buildMessage(socket, raw) {
 // ---------------------------------------------------------------------------
 // Inicialização
 // ---------------------------------------------------------------------------
-loadFixedRooms();
+loadRooms();
 
 // ---------------------------------------------------------------------------
 // Pix: BR Code estático (EMV) com CRC16, usado no QR code e no "copia e cola"
@@ -643,6 +680,9 @@ io.on('connection', (socket) => {
       durationKey = tierFor(payload.durationKey) ? payload.durationKey : undefined;
     }
 
+    const limitCode = roomLimitError(socket.userId, roomBucket({ type, durationKey }));
+    if (limitCode) return reject(socket, 'create-room', limitCode);
+
     const room = {
       id,
       name,
@@ -662,7 +702,7 @@ io.on('connection', (socket) => {
       members: new Map(),
     };
     rooms.set(id, room);
-    if (type === 'fixed') schedulePersist();
+    schedulePersist();
     scheduleRoomsBroadcast();
   });
 
@@ -698,6 +738,8 @@ io.on('connection', (socket) => {
     const tier = tierFor(payload?.durationKey);
     if (!tier) return reply({ ok: false, error: 'invalid_duration' });
     if (room.durationKey !== tier.key) {
+      const limitCode = roomLimitError(room.createdById, roomBucket({ type: 'fixed', durationKey: tier.key }), room.id);
+      if (limitCode) return reply({ ok: false, error: limitCode });
       room.durationKey = tier.key;
       room.charge = undefined;
       schedulePersist();

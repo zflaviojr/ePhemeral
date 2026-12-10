@@ -53,6 +53,16 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Visual (`Settings.tsx`, `EditProfile.tsx`, `RoomVerification.tsx`)**: configurações, edição de perfil e verificação usam a mesma paleta e o mesmo cabeçalho da descoberta.
 - **Testes**: `tools/pricing-check.cjs` cobre tabela, cobrança, comprovante, liberação e inatividade. `tools/integration-check.cjs` foi atualizado para o novo fluxo de verificação (sala fixa exige tempo).
 
+## [2026-12-10] - Limites de salas por usuário e salas efêmeras persistidas
+- **Limites de criação (`server.cjs`)**: contados sobre as salas que o próprio usuário criou e ainda existem.
+  - Salas efêmeras: máximo 2 (`limit_ephemeral`).
+  - Salas fixas com duração menor que 1 ano: máximo 10 (`limit_fixed_short`). Um rascunho sem tempo escolhido conta nesta faixa.
+  - Salas fixas de 1 ano: máximo 1000 (`limit_fixed_yearly`).
+  - A checagem acontece na criação e ao trocar o tempo da sala na tela de preços (`set-room-duration`), que recusa a troca se a nova faixa estiver cheia.
+- **Mensagens (`useEphemeralStore.ts`, `RoomPricing.tsx`)**: aviso claro quando o limite é atingido.
+- **Persistência (`server.cjs`)**: salas efêmeras agora são gravadas em `rooms.json` junto com as fixas, então sobrevivem a reinícios do backend. Ao carregar, efêmeras já vencidas são descartadas. As mensagens continuam só em memória (somem em 10 min, como antes).
+- **Testes (`tools/limits-check.cjs`, `tools/integration-check.cjs`)**: novo teste de limites e de recarga após reinício. A verificação antiga que exigia efêmeras fora do arquivo foi trocada pela regra nova.
+
 ## [2026-12-10] - Header da Discovery: avatar mais alto e engrenagem flutuando na borda
 - **Discovery (`Discovery.tsx`)**: o avatar subiu para o topo, alinhado ao título, e o padding superior do header caiu de 48 px para 12 px, eliminando o espaço vazio.
 - O ícone de Configurações saiu da coluna do avatar e ficou no canto inferior direito, sobre a curva entre o lilás e o fundo claro, com fundo sólido e borda na cor do fundo para parecer flutuando.

@@ -37,7 +37,9 @@ export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext
       onNext();
       return;
     }
-    setSaveError('Não foi possível salvar o tempo escolhido. Tente novamente.');
+    setSaveError(res.error?.startsWith('limit_')
+      ? 'Você atingiu o limite de salas fixas para este tempo. Escolha outro tempo ou apague uma sala.'
+      : 'Não foi possível salvar o tempo escolhido. Tente novamente.');
   };
 
   useEffect(() => {

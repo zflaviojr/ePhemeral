@@ -23,7 +23,8 @@
 - **Server**: Express `^5.2.1` + `http`
 - **WebSockets**: `socket.io ^4.8.3` (`maxHttpBufferSize: 1e7` / 10MB for Base64 images)
 - **CORS**: `cors ^2.8.6` (`origin: "*"`)
-- **Storage**: Local JSON file (`rooms.json`) for persistent room metadata; participants and messages are transient/in-memory.
+- **Storage**: Local JSON file (`rooms.json`) for room metadata, both fixed and ephemeral rooms (survive backend restarts); participants and messages are transient/in-memory.
+- **Room limits per user**: 2 ephemeral rooms, 10 fixed rooms under 1 year, 1000 fixed rooms of 1 year (enforced on the server by `createdById`).
 
 ### Dev & Linting
 - ESLint `^9.39.4`, `typescript-eslint ^8.58.0`, `eslint-plugin-react-hooks ^7.0.1`, `eslint-plugin-react-refresh ^0.5.2`
