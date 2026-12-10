@@ -10,6 +10,7 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Configuração na VPS**: `build.sh` lê `/etc/ephemeral.env` (opcional) no serviço do backend e publica `/admin/` no nginx.
 - **Navegação (`App.tsx`, `Discovery.tsx`, `Settings.tsx`)**: a barra inferior sai da tela principal. Em vez dela, há um ícone de Configurações no topo, acima da bolinha do perfil. A tela de Configurações ganhou o botão Voltar, igual ao da edição de perfil.
 - **Curtir (`index.css`)**: o coração ainda não curtido ficou mais claro (lilás em vez de roxo forte). Curtido continua roxo preenchido.
+- **Segurança (`server.cjs`)**: o id da sala vira nome de pasta em `verifications/`. Agora só são aceitos ids com letras, números, `_` e `-` (até 64 caracteres), na criação da sala e no envio da verificação. Antes, um id com `../` podia gravar arquivos fora da pasta.
 
 ## [2026-12-10] - Configurações no topo e verificação por Pix
 - **Navegação (`App.tsx`, `index.css`)**: a barra inferior (Início/Configurações e botões de recolher/reexibir) foi removida.

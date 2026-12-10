@@ -49,6 +49,8 @@ const PIX_MERCHANT_CITY = (process.env.PIX_MERCHANT_CITY || 'SAO PAULO').trim();
 const ADMIN_TOKEN = (process.env.ADMIN_TOKEN || '').trim();
 const VERIFICATIONS_DIR = process.env.VERIFICATIONS_DIR || path.join(__dirname, 'verifications');
 const MAX_PROOF_LENGTH = 4 * 1024 * 1024;         // comprovante/documento em base64 (chars)
+// O id da sala vira nome de pasta em VERIFICATIONS_DIR: nada de separadores ou "..".
+const SAFE_ROOM_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 // ---------------------------------------------------------------------------
 // Estado em memória
@@ -413,6 +415,7 @@ function writeProof(dir, baseName, dataUrl) {
 }
 
 function saveVerificationRequest(room, { paymentProof, idDoc }) {
+  if (!SAFE_ROOM_ID.test(room.id)) throw new Error('invalid_room_id');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dir = path.join(VERIFICATIONS_DIR, room.id, stamp);
   fs.mkdirSync(dir, { recursive: true });
@@ -427,6 +430,7 @@ function writeVerificationMeta(dir, meta) {
 
 // Atualiza o status da verificação mais recente da sala (pending, released ou rejected).
 function setLatestVerificationStatus(roomId, status, reason) {
+  if (!SAFE_ROOM_ID.test(roomId)) return;
   const roomDir = path.join(VERIFICATIONS_DIR, roomId);
   if (!fs.existsSync(roomDir)) return;
   const latest = fs.readdirSync(roomDir).sort().pop();
@@ -456,7 +460,7 @@ app.get('/admin/verifications', requireAdmin, (_req, res) => {
   const pending = Array.from(rooms.values())
     .filter((r) => r.type === 'fixed' && r.isPending)
     .map((r) => {
-      const roomDir = path.join(VERIFICATIONS_DIR, r.id);
+      const roomDir = path.join(VERIFICATIONS_DIR, SAFE_ROOM_ID.test(r.id) ? r.id : '_invalid');
       const latest = fs.existsSync(roomDir) ? fs.readdirSync(roomDir).sort().pop() : null;
       const files = latest && fs.existsSync(path.join(roomDir, latest))
         ? fs.readdirSync(path.join(roomDir, latest)) : [];
@@ -525,6 +529,7 @@ io.on('connection', (socket) => {
     const id = str(payload?.id, MAX_ID_LENGTH);
     const name = str(payload?.name, MAX_NAME_LENGTH).trim();
     if (!id || !name) return reject(socket, 'create-room', 'invalid_room');
+    if (!SAFE_ROOM_ID.test(id)) return reject(socket, 'create-room', 'invalid_room');
     if (rooms.has(id)) return reject(socket, 'create-room', 'duplicate_id');
     if (rooms.size >= MAX_ROOMS) return reject(socket, 'create-room', 'too_many_rooms');
 
