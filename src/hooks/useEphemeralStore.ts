@@ -90,10 +90,15 @@ interface EphemeralState {
   pruneRecentInteractions: () => void;
   joinRoom: (roomId: string, user: User) => void;
   leaveRoom: (roomId: string, userId: string) => void;
-  submitVerification: (roomId: string) => void;
+  submitVerification: (roomId: string, paymentProof: string, idDoc: string | null) => void;
+  getPixPayment: (roomId: string) => Promise<PixPayment>;
   deleteRoom: (roomId: string) => void;
   setVerifyingRoomId: (roomId: string | null) => void;
 }
+
+export type PixPayment =
+  | { ok: true; key: string; amount: string; merchantName: string; brCode: string }
+  | { ok: false; error: string };
 
 const SERVER_URL = window.location.origin;
 
@@ -396,10 +401,19 @@ export const useEphemeralStore = create<EphemeralState>()(
         if (socket) socket.emit('leave-room', { roomId, userId });
       },
 
-      submitVerification: (roomId: string) => {
+      submitVerification: (roomId: string, paymentProof: string, idDoc: string | null) => {
         const { socket } = get();
-        if (socket) socket.emit('submit-verification', roomId);
+        if (socket) socket.emit('submit-verification', { roomId, paymentProof, idDoc });
       },
+
+      // Pede ao servidor o código Pix (QR code / copia e cola) da verificação desta sala.
+      getPixPayment: (roomId: string) => new Promise<PixPayment>((resolve) => {
+        const { socket } = get();
+        if (!socket) return resolve({ ok: false, error: 'offline' });
+        socket.timeout(8000).emit('get-pix-payment', { roomId }, (err: Error | null, res: PixPayment) => {
+          resolve(err ? { ok: false, error: 'timeout' } : res);
+        });
+      }),
 
       deleteRoom: (roomId) => {
         const { socket } = get();

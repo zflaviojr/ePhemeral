@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
-import { User, Moon, Sun, ChevronRight, X } from 'lucide-react';
+import { User, Moon, Sun, ChevronRight, ChevronLeft, X } from 'lucide-react';
 
 interface SettingsProps {
   onViewChange: (view: 'discovery' | 'edit-profile') => void;
@@ -27,7 +27,11 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
   return (
     <div className="settings-container">
       <header className="settings-header glass-panel rounded-header shadow-glow">
+        <button type="button" className="back-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar">
+          <ChevronLeft size={24} className="icon-main-color" />
+        </button>
         <h1 className="title-main-color">{t('profile.settings')}</h1>
+        <span className="settings-header-spacer" aria-hidden="true" />
       </header>
 
       <section className="profile-hero">
@@ -94,8 +98,10 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
 
       <style>{`
         .settings-container { padding: 0 0 100px; min-height: 100vh; background-color: var(--bg-grey); font-family: 'Inter', sans-serif; }
-        .settings-header { padding: 25px 20px; margin-bottom: 20px; text-align: center; }
-        .settings-header h1 { font-size: 1.5rem; margin: 0; font-weight: 800; }
+        .settings-header { display: flex; align-items: center; justify-content: space-between; padding: 25px 20px; margin-bottom: 20px; }
+        .settings-header h1 { font-size: 1.5rem; margin: 0; font-weight: 800; text-align: center; }
+        .settings-header .back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; padding: 8px; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+        .settings-header-spacer { width: 40px; }
         
         .rounded-header { border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; margin: 0 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
         .title-main-color { color: var(--primary-dark); }

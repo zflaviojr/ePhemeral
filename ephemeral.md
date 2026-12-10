@@ -127,4 +127,5 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 - **Geolocation**: Native browser geolocation requires HTTPS in production; local HTTP uses a cascade fallback (cached coords / IP / default).
 - **Direct Messaging**: Ephemeral 1-on-1 private chats are implemented with a 10-minute expiration lifecycle, unread indicators in Discovery, and recipient-only system notifications in rooms.
 - **Free-Tier Backend Sleep**: Free hosting tiers (Render/Railway) may sleep after inactivity, causing initial WebSocket connection delay.
+- **Pix (verificação de salas)**: configurado por variáveis em `/etc/ephemeral.env` (`PIX_KEY`, `PIX_AMOUNT`, `PIX_MERCHANT_NAME`, `PIX_MERCHANT_CITY`, `ADMIN_TOKEN`). Sem `PIX_KEY` a cobrança fica indisponível. Liberação e recusa: rotas `/admin/...` com token. Comprovantes em `verifications/` (fora do Git).
 - **High-Concurrency Testing**: Current in-memory room/participant pruning is tested for standard usage; load testing recommended before scaling.

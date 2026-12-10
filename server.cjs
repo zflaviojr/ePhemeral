@@ -34,6 +34,22 @@ const MAX_ID_LENGTH = 64;
 const RATE_BURST = 40;                            // eventos em rajada por socket
 const RATE_PER_SECOND = 10;                       // recarga por segundo
 
+// Pagamento via Pix e liberação de salas verificadas (configurado por variáveis de ambiente,
+// por exemplo em /etc/ephemeral.env na VPS, lido pelo serviço systemd):
+//   PIX_KEY            chave Pix de destino (CPF, CNPJ, e-mail, telefone ou chave aleatória)
+//   PIX_AMOUNT         valor da cobrança em reais, ex.: 29.90 (opcional: sem valor, o pagador digita)
+//   PIX_MERCHANT_NAME  nome do recebedor, até 25 caracteres
+//   PIX_MERCHANT_CITY  cidade do recebedor, até 15 caracteres
+//   ADMIN_TOKEN        token das rotas /admin (liberar ou recusar salas)
+//   VERIFICATIONS_DIR  pasta onde ficam os comprovantes enviados (padrão: ./verifications)
+const PIX_KEY = (process.env.PIX_KEY || '').trim();
+const PIX_AMOUNT = (process.env.PIX_AMOUNT || '').trim();
+const PIX_MERCHANT_NAME = (process.env.PIX_MERCHANT_NAME || 'ePhemeral').trim();
+const PIX_MERCHANT_CITY = (process.env.PIX_MERCHANT_CITY || 'SAO PAULO').trim();
+const ADMIN_TOKEN = (process.env.ADMIN_TOKEN || '').trim();
+const VERIFICATIONS_DIR = process.env.VERIFICATIONS_DIR || path.join(__dirname, 'verifications');
+const MAX_PROOF_LENGTH = 4 * 1024 * 1024;         // comprovante/documento em base64 (chars)
+
 // ---------------------------------------------------------------------------
 // Estado em memória
 // ---------------------------------------------------------------------------
@@ -329,8 +345,151 @@ function buildMessage(socket, raw) {
 // ---------------------------------------------------------------------------
 loadFixedRooms();
 
+// ---------------------------------------------------------------------------
+// Pix: BR Code estático (EMV) com CRC16, usado no QR code e no "copia e cola"
+// ---------------------------------------------------------------------------
+function emvField(id, value) {
+  const v = String(value);
+  return id + String(v.length).padStart(2, '0') + v;
+}
+
+// CRC16-CCITT (polinômio 0x1021, valor inicial 0xFFFF), exigido pelo padrão Pix.
+function crc16(text) {
+  let crc = 0xFFFF;
+  for (let i = 0; i < text.length; i++) {
+    crc ^= text.charCodeAt(i) << 8;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+      crc &= 0xFFFF;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+// O BR Code aceita só ASCII imprimível: tira acentos e limita o tamanho.
+function asciiField(text, max) {
+  return String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7E]/g, '').slice(0, max);
+}
+
+function buildPixPayload({ key, amount, name, city, txid }) {
+  const merchantAccount = emvField('00', 'br.gov.bcb.pix') + emvField('01', key);
+  let payload = emvField('00', '01')                       // formato do payload
+    + emvField('26', merchantAccount)                      // conta Pix do recebedor
+    + emvField('52', '0000')                               // categoria
+    + emvField('53', '986');                               // moeda: real
+  if (amount) payload += emvField('54', amount);           // valor (opcional)
+  payload += emvField('58', 'BR')
+    + emvField('59', asciiField(name, 25))
+    + emvField('60', asciiField(city, 15))
+    + emvField('62', emvField('05', txid))                 // identificador da cobrança
+    + '6304';
+  return payload + crc16(payload);
+}
+
+function pixConfig() {
+  if (!PIX_KEY || PIX_KEY.length > 77) return null;
+  const amount = /^\d+(\.\d{1,2})?$/.test(PIX_AMOUNT) ? Number(PIX_AMOUNT).toFixed(2) : '';
+  return { key: PIX_KEY, amount, name: PIX_MERCHANT_NAME || 'ePhemeral', city: PIX_MERCHANT_CITY || 'SAO PAULO' };
+}
+
+// Identificador estável por sala (25 caracteres alfanuméricos), para conferir o pagamento.
+function pixTxid(roomId) {
+  return 'EPH' + crypto.createHash('sha256').update(roomId).digest('hex').slice(0, 22).toUpperCase();
+}
+
+// ---------------------------------------------------------------------------
+// Comprovantes de verificação: gravados em VERIFICATIONS_DIR/<sala>/<data>/
+// ---------------------------------------------------------------------------
+const PROOF_MIME = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+function isProofDataUrl(value) {
+  return typeof value === 'string' && value.length <= MAX_PROOF_LENGTH
+    && /^data:image\/(jpeg|png|webp);base64,/.test(value);
+}
+
+function writeProof(dir, baseName, dataUrl) {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,(.*)$/.exec(dataUrl);
+  fs.writeFileSync(path.join(dir, `${baseName}.${PROOF_MIME[match[1]]}`), Buffer.from(match[2], 'base64'));
+}
+
+function saveVerificationRequest(room, { paymentProof, idDoc }) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const dir = path.join(VERIFICATIONS_DIR, room.id, stamp);
+  fs.mkdirSync(dir, { recursive: true });
+  writeProof(dir, 'comprovante-pagamento', paymentProof);
+  if (idDoc) writeProof(dir, 'documento-proprietario', idDoc);
+  writeVerificationMeta(dir, { roomId: room.id, roomName: room.name, createdBy: room.createdBy, status: 'pending', submittedAt: stamp });
+}
+
+function writeVerificationMeta(dir, meta) {
+  fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(meta, null, 2));
+}
+
+// Atualiza o status da verificação mais recente da sala (pending, released ou rejected).
+function setLatestVerificationStatus(roomId, status, reason) {
+  const roomDir = path.join(VERIFICATIONS_DIR, roomId);
+  if (!fs.existsSync(roomDir)) return;
+  const latest = fs.readdirSync(roomDir).sort().pop();
+  if (!latest) return;
+  const metaPath = path.join(roomDir, latest, 'meta.json');
+  const meta = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {};
+  writeVerificationMeta(path.join(roomDir, latest), { ...meta, status, reason: reason || null, reviewedAt: new Date().toISOString() });
+}
+
 const app = express();
 app.use(cors());
+
+// Rotas administrativas: exigem Authorization: Bearer <ADMIN_TOKEN>.
+function requireAdmin(req, res, next) {
+  if (!ADMIN_TOKEN) return res.status(503).json({ ok: false, error: 'admin_not_configured' });
+  const header = req.get('authorization') || '';
+  const given = Buffer.from(header.startsWith('Bearer ') ? header.slice(7) : '');
+  const expected = Buffer.from(ADMIN_TOKEN);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    return res.status(401).json({ ok: false, error: 'unauthorized' });
+  }
+  next();
+}
+
+// Lista as salas com verificação pendente e os arquivos enviados para conferência.
+app.get('/admin/verifications', requireAdmin, (_req, res) => {
+  const pending = Array.from(rooms.values())
+    .filter((r) => r.type === 'fixed' && r.isPending)
+    .map((r) => {
+      const roomDir = path.join(VERIFICATIONS_DIR, r.id);
+      const latest = fs.existsSync(roomDir) ? fs.readdirSync(roomDir).sort().pop() : null;
+      const files = latest && fs.existsSync(path.join(roomDir, latest))
+        ? fs.readdirSync(path.join(roomDir, latest)) : [];
+      return { roomId: r.id, roomName: r.name, createdBy: r.createdBy, submittedAt: latest || null, files };
+    });
+  res.json({ ok: true, pending });
+});
+
+// Liberação: a sala passa a ser verificada e aparece com o selo para todos.
+app.post('/admin/rooms/:id/release', requireAdmin, (req, res) => {
+  const room = rooms.get(req.params.id);
+  if (!room || room.type !== 'fixed') return res.status(404).json({ ok: false, error: 'room_not_found' });
+  room.isVerified = true;
+  room.isPending = false;
+  setLatestVerificationStatus(room.id, 'released');
+  schedulePersist();
+  scheduleRoomsBroadcast();
+  console.log(`[VERIFY] Sala ${room.id} (${room.name}) liberada.`);
+  res.json({ ok: true, roomId: room.id, isVerified: true });
+});
+
+// Recusa: a sala volta a poder pedir verificação de novo.
+app.post('/admin/rooms/:id/reject', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+  const room = rooms.get(req.params.id);
+  if (!room || room.type !== 'fixed') return res.status(404).json({ ok: false, error: 'room_not_found' });
+  room.isPending = false;
+  setLatestVerificationStatus(room.id, 'rejected', asciiField(req.body?.reason || '', 200));
+  schedulePersist();
+  scheduleRoomsBroadcast();
+  console.log(`[VERIFY] Sala ${room.id} (${room.name}) recusada.`);
+  res.json({ ok: true, roomId: room.id, isVerified: !!room.isVerified });
+});
+
 app.get('/health', (_req, res) => {
   res.json({
     ok: true,
@@ -411,15 +570,46 @@ io.on('connection', (socket) => {
     console.log(`[ROOM] Sala ${room.id} removida pelo criador.`);
   });
 
-  socket.on('submit-verification', (roomId) => {
-    const room = rooms.get(str(roomId, MAX_ID_LENGTH));
+  // Cobrança Pix da verificação: só o criador da sala recebe o código de pagamento.
+  socket.on('get-pix-payment', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const room = rooms.get(str(payload?.roomId, MAX_ID_LENGTH));
+    if (!room) return reply({ ok: false, error: 'room_not_found' });
+    if (!socket.userId || room.createdById !== socket.userId) return reply({ ok: false, error: 'forbidden' });
+    const cfg = pixConfig();
+    if (!cfg) return reply({ ok: false, error: 'pix_not_configured' });
+    reply({
+      ok: true,
+      key: cfg.key,
+      amount: cfg.amount,
+      merchantName: cfg.name,
+      brCode: buildPixPayload({ ...cfg, txid: pixTxid(room.id) }),
+    });
+  });
+
+  // Envio da verificação: comprovante de PAGAMENTO (obrigatório) e documento do proprietário (opcional).
+  socket.on('submit-verification', (payload) => {
+    const roomId = str(typeof payload === 'string' ? payload : payload?.roomId, MAX_ID_LENGTH);
+    const room = rooms.get(roomId);
     if (!room) return;
     if (!socket.userId || room.createdById !== socket.userId) {
       return reject(socket, 'submit-verification', 'forbidden');
     }
+    if (room.type !== 'fixed') return reject(socket, 'submit-verification', 'not_fixed_room');
+    if (!isProofDataUrl(payload?.paymentProof)) {
+      return reject(socket, 'submit-verification', 'payment_proof_required');
+    }
+    const idDoc = isProofDataUrl(payload?.idDoc) ? payload.idDoc : null;
+    try {
+      saveVerificationRequest(room, { paymentProof: payload.paymentProof, idDoc });
+    } catch (err) {
+      console.error(`[VERIFY] Falha ao salvar comprovante da sala ${room.id}:`, err.message);
+      return reject(socket, 'submit-verification', 'save_failed');
+    }
     room.isPending = true;
-    if (room.type === 'fixed') schedulePersist();
+    schedulePersist();
     scheduleRoomsBroadcast();
+    console.log(`[VERIFY] Comprovante recebido para a sala ${room.id} (${room.name}).`);
   });
 
   socket.on('join-room', (payload) => {

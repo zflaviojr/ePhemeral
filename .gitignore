@@ -25,3 +25,4 @@ dist-ssr
 
 # Estado de execução do servidor
 rooms.json
+verifications/

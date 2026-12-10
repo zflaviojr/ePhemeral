@@ -31,6 +31,8 @@ After=network.target
 
 [Service]
 WorkingDirectory=${APP_DIR}
+# Variáveis de ambiente (PIX_KEY, PIX_AMOUNT, ADMIN_TOKEN...). O '-' torna o arquivo opcional.
+EnvironmentFile=-/etc/ephemeral.env
 ExecStart=/usr/bin/node ${APP_DIR}/server.cjs
 Restart=always
 User=root
@@ -55,6 +57,13 @@ server {
         proxy_set_header Host $host;
         proxy_read_timeout 3600s;
         client_max_body_size 12m;
+    }
+
+    # Rotas administrativas (liberar/recusar verificação de salas), protegidas por ADMIN_TOKEN
+    location /admin/ {
+        proxy_pass http://127.0.0.1:3101;
+        proxy_set_header Host $host;
+        client_max_body_size 1m;
     }
 
     location / {

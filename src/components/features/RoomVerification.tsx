@@ -1,36 +1,79 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEphemeralStore } from '../../hooks/useEphemeralStore';
+import QRCode from 'qrcode';
+import { useEphemeralStore, type PixPayment } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
-import { Shield, FileText, Camera, CheckCircle, ChevronLeft, Loader2 } from 'lucide-react';
+import { compressImage } from '../../utils/compressImage';
+import { Shield, Camera, CheckCircle, ChevronLeft, Loader2, Copy, QrCode, Receipt } from 'lucide-react';
 
 interface RoomVerificationProps {
   onBack: () => void;
   roomId: string;
 }
 
+const PIX_ERRORS: Record<string, string> = {
+  pix_not_configured: 'O pagamento via Pix ainda não está disponível. Tente novamente mais tarde.',
+  forbidden: 'Somente o criador da sala pode verificá-la.',
+  room_not_found: 'Sala não encontrada.',
+  offline: 'Sem conexão com o servidor. Tente novamente.',
+  timeout: 'O servidor não respondeu a tempo. Tente novamente.',
+};
+
+// Fluxo de verificação: 1) pagar via Pix, 2) enviar o comprovante de PAGAMENTO e o documento.
 export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, roomId }) => {
   const { t } = useTranslation();
-  const { rooms, submitVerification } = useEphemeralStore();
+  const { rooms, submitVerification, getPixPayment } = useEphemeralStore();
   const room = rooms.find(r => r.id === roomId);
-  
+
+  const [pix, setPix] = useState<PixPayment | null>(null);
+  const [qrUrl, setQrUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [paymentProof, setPaymentProof] = useState<string | null>(null);
   const [idPhoto, setIdPhoto] = useState<string | null>(null);
-  const [billPhoto, setBillPhoto] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const proofInputRef = useRef<HTMLInputElement>(null);
+  const idInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPixPayment(roomId).then(res => { if (!cancelled) setPix(res); });
+    return () => { cancelled = true; };
+  }, [roomId, getPixPayment]);
+
+  useEffect(() => {
+    if (!pix || !pix.ok) return;
+    let cancelled = false;
+    QRCode.toDataURL(pix.brCode, { margin: 1, width: 220, errorCorrectionLevel: 'M' })
+      .then(url => { if (!cancelled) setQrUrl(url); })
+      .catch(() => { if (!cancelled) setQrUrl(null); });
+    return () => { cancelled = true; };
+  }, [pix]);
 
   if (!room) return null;
 
+  const pickImage = (file: File | undefined, maxWidth: number, setter: (v: string) => void) => {
+    if (!file) return;
+    compressImage(file, maxWidth, 0.8).then(setter).catch(() => setter(''));
+  };
+
+  const copyPixCode = async () => {
+    if (!pix || !pix.ok) return;
+    try {
+      await navigator.clipboard.writeText(pix.brCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
   const handleSubmit = () => {
-    if (!idPhoto || !billPhoto) return;
-    
+    if (!paymentProof || !idPhoto) return;
     setIsSubmitting(true);
-    // Simula upload para o servidor
-    setTimeout(() => {
-      submitVerification(roomId);
-      setIsSubmitting(false);
-      setIsSuccess(true);
-    }, 2000);
+    submitVerification(roomId, paymentProof, idPhoto);
+    setIsSubmitting(false);
+    setIsSuccess(true);
   };
 
   if (isSuccess) {
@@ -40,8 +83,8 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
           <div className="success-icon-wrapper shadow-glow">
             <CheckCircle size={60} className="icon-success" />
           </div>
-          <h2 className="title-main-color">Solicitação Enviada!</h2>
-          <p>Sua documentação para a sala <strong>{room.name}</strong> está em análise. Você receberá uma notificação quando for aprovada.</p>
+          <h2 className="title-main-color">Comprovante enviado!</h2>
+          <p>A sala <strong>{room.name}</strong> será liberada assim que o pagamento for conferido. Você verá o selo de verificada na descoberta.</p>
           <Button onClick={onBack} fluid className="mt-xl">Voltar para Descoberta</Button>
         </div>
         <style>{`
@@ -56,10 +99,12 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
     );
   }
 
+  const amountLabel = pix && pix.ok && pix.amount ? `R$ ${pix.amount.replace('.', ',')}` : null;
+
   return (
     <div className="verification-screen animate-fade-in">
       <header className="verification-header glass-panel rounded-header shadow-sm">
-        <button className="back-btn" onClick={onBack}><ChevronLeft size={24} /></button>
+        <button className="back-btn" onClick={onBack} aria-label="Voltar"><ChevronLeft size={24} /></button>
         <div className="header-text">
           <h1 className="title-main-color">{t('profile.owner_verification', 'Verificação de Proprietário')}</h1>
           <p className="subtitle">Sala: <strong>{room.name}</strong></p>
@@ -71,56 +116,77 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
           <Shield size={24} className="icon-main-color" />
           <div className="info-text">
             <h3>Por que verificar?</h3>
-            <p>Salas verificadas ganham o selo de autenticidade, aparecem para todos no raio de alcance e permitem gerenciar o local com segurança.</p>
+            <p>Salas verificadas ganham o selo de autenticidade e aparecem para todos no raio de alcance. Pague pelo Pix e envie o comprovante de pagamento.</p>
           </div>
         </Card>
 
         <section className="upload-section">
-          <h3 className="section-title">{t('profile.upload_id', 'Documento de Identidade')}</h3>
-          <p className="upload-desc">Foto nítida do RG, CNH ou Passaporte do proprietário.</p>
-          <div className={`upload-box ${idPhoto ? 'has-file' : ''}`} onClick={() => setIdPhoto('mock-id.jpg')}>
-            {idPhoto ? (
-              <div className="file-preview">
-                <CheckCircle size={20} className="icon-success" />
-                <span>Documento anexado</span>
-              </div>
-            ) : (
+          <h3 className="section-title"><QrCode size={16} /> 1. Pague via Pix</h3>
+          <Card className="pix-card glass-panel shadow-sm">
+            {!pix && (
+              <div className="pix-loading"><Loader2 size={22} className="spin" /> Gerando cobrança...</div>
+            )}
+            {pix && !pix.ok && (
+              <p className="pix-error">{PIX_ERRORS[pix.error] ?? 'Não foi possível gerar a cobrança Pix.'}</p>
+            )}
+            {pix && pix.ok && (
               <>
-                <Camera size={32} className="upload-icon" />
-                <span>Tirar ou anexar foto</span>
+                {amountLabel && <p className="pix-amount">{amountLabel}</p>}
+                {qrUrl ? (
+                  <img className="pix-qr" src={qrUrl} alt="QR code para pagamento via Pix" width={220} height={220} />
+                ) : (
+                  <div className="pix-loading"><Loader2 size={22} className="spin" /> Gerando QR code...</div>
+                )}
+                <p className="pix-hint">Escaneie o QR code no app do seu banco ou use o código abaixo.</p>
+                <div className="pix-copy-row">
+                  <input className="pix-code" value={pix.brCode} readOnly onFocus={e => e.currentTarget.select()} aria-label="Pix copia e cola" />
+                  <button type="button" className="pix-copy-btn" onClick={copyPixCode}>
+                    {copied ? <CheckCircle size={16} /> : <Copy size={16} />}
+                    {copied ? 'Copiado' : 'Copiar'}
+                  </button>
+                </div>
+                <p className="pix-key">Chave Pix: <strong>{pix.key}</strong> · {pix.merchantName}</p>
               </>
+            )}
+          </Card>
+        </section>
+
+        <section className="upload-section">
+          <h3 className="section-title"><Receipt size={16} /> 2. Comprovante de pagamento</h3>
+          <p className="upload-desc">Print ou foto do comprovante do Pix (valor, data e destinatário visíveis).</p>
+          <input ref={proofInputRef} type="file" accept="image/*" hidden onChange={e => pickImage(e.target.files?.[0], 1200, setPaymentProof)} />
+          <div className={`upload-box ${paymentProof ? 'has-file' : ''}`} onClick={() => proofInputRef.current?.click()}>
+            {paymentProof ? (
+              <div className="file-preview"><CheckCircle size={20} className="icon-success" /><span>Comprovante anexado</span></div>
+            ) : (
+              <><Camera size={32} className="upload-icon" /><span>Tirar ou anexar comprovante</span></>
             )}
           </div>
         </section>
 
         <section className="upload-section">
-          <h3 className="section-title">{t('profile.upload_bill', 'Comprovante de Endereço')}</h3>
-          <p className="upload-desc">Conta de luz, água ou contrato que comprove o vínculo com o endereço da sala.</p>
-          <div className={`upload-box ${billPhoto ? 'has-file' : ''}`} onClick={() => setBillPhoto('mock-bill.jpg')}>
-            {billPhoto ? (
-              <div className="file-preview">
-                <CheckCircle size={20} className="icon-success" />
-                <span>Comprovante anexado</span>
-              </div>
+          <h3 className="section-title">{t('profile.upload_id', 'Documento de Identidade')}</h3>
+          <p className="upload-desc">Foto nítida do RG, CNH ou Passaporte do proprietário.</p>
+          <input ref={idInputRef} type="file" accept="image/*" hidden onChange={e => pickImage(e.target.files?.[0], 1000, setIdPhoto)} />
+          <div className={`upload-box ${idPhoto ? 'has-file' : ''}`} onClick={() => idInputRef.current?.click()}>
+            {idPhoto ? (
+              <div className="file-preview"><CheckCircle size={20} className="icon-success" /><span>Documento anexado</span></div>
             ) : (
-              <>
-                <FileText size={32} className="upload-icon" />
-                <span>Tirar ou anexar foto</span>
-              </>
+              <><Camera size={32} className="upload-icon" /><span>Tirar ou anexar foto</span></>
             )}
           </div>
         </section>
 
         <div className="submission-actions">
-           <Button 
-             onClick={handleSubmit} 
-             fluid 
-             disabled={!idPhoto || !billPhoto || isSubmitting}
-             className="submit-btn shadow-glow"
-           >
-             {isSubmitting ? <><Loader2 size={20} className="spin" /> Enviando...</> : 'Enviar Documentação'}
-           </Button>
-           <p className="security-note">Seus dados são criptografados e usados apenas para fins de verificação.</p>
+          <Button
+            onClick={handleSubmit}
+            fluid
+            disabled={!paymentProof || !idPhoto || isSubmitting}
+            className="submit-btn shadow-glow"
+          >
+            {isSubmitting ? <><Loader2 size={20} className="spin" /> Enviando...</> : 'Enviar para verificação'}
+          </Button>
+          <p className="security-note">Seus dados são usados apenas para conferir o pagamento e a titularidade da sala.</p>
         </div>
       </div>
 
@@ -130,7 +196,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         .back-btn { background: none; border: none; color: var(--primary-dark); cursor: pointer; padding: 5px; }
         .header-text h1 { font-size: 1.2rem; margin: 0; font-weight: 800; }
         .subtitle { font-size: 0.85rem; color: var(--text-secondary); margin: 2px 0 0; }
-        
+
         .verification-body { padding: 0 20px; display: flex; flex-direction: column; gap: 25px; }
         .info-card { display: flex; gap: 15px; padding: 18px; border-radius: 24px; background: white; }
         .icon-main-color { color: var(--primary-color); flex-shrink: 0; }
@@ -138,28 +204,39 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         .info-text p { margin: 0; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5; }
 
         .upload-section { display: flex; flex-direction: column; gap: 8px; }
-        .section-title { font-size: 0.9rem; color: var(--primary-dark); font-weight: 800; margin: 0 0 2px 5px; }
+        .section-title { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; color: var(--primary-dark); font-weight: 800; margin: 0 0 2px 5px; }
         .upload-desc { font-size: 0.75rem; color: #777; margin: 0 0 5px 5px; line-height: 1.4; }
-        
-        .upload-box { 
-          height: 120px; background: white; border: 2px dashed #ddd; border-radius: 24px; 
-          display: flex; flex-direction: column; align-items: center; justify-content: center; 
-          gap: 12px; color: #999; cursor: pointer; transition: all 0.2s; 
+
+        .pix-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px; border-radius: 24px; background: white; text-align: center; }
+        .pix-loading { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 0.85rem; padding: 20px 0; }
+        .pix-error { color: #e67e22; font-size: 0.85rem; font-weight: 600; margin: 8px 0; }
+        .pix-amount { margin: 0; font-size: 1.4rem; font-weight: 800; color: var(--primary-dark); }
+        .pix-qr { width: 220px; height: 220px; border-radius: 12px; background: white; }
+        .pix-hint { margin: 0; font-size: 0.75rem; color: #777; }
+        .pix-copy-row { width: 100%; display: flex; gap: 8px; align-items: stretch; }
+        .pix-code { flex: 1; min-width: 0; border: 1px solid #ddd; border-radius: 12px; padding: 8px 10px; font-size: 0.7rem; color: #555; background: #fafafa; }
+        .pix-copy-btn { display: flex; align-items: center; gap: 6px; border: none; border-radius: 12px; padding: 0 12px; background: var(--primary-color); color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+        .pix-key { margin: 0; font-size: 0.75rem; color: #777; word-break: break-all; }
+
+        .upload-box {
+          height: 120px; background: white; border: 2px dashed #ddd; border-radius: 24px;
+          display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 12px; color: #999; cursor: pointer; transition: all 0.2s;
         }
         .upload-box:hover { border-color: var(--primary-color); background: rgba(138, 136, 251, 0.02); }
         .upload-box.has-file { border-style: solid; border-color: #06D6A0; background: rgba(6, 214, 160, 0.05); color: #06D6A0; }
         .upload-icon { opacity: 0.5; }
         .upload-box span { font-size: 0.85rem; font-weight: 700; }
-        
+
         .file-preview { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #06D6A0; }
 
         .submission-actions { margin-top: 10px; text-align: center; }
         .submit-btn { height: 55px; border-radius: 18px; font-weight: 800; font-size: 1rem; }
         .security-note { font-size: 0.7rem; color: #999; margin-top: 15px; font-weight: 500; }
-        
+
         .spin { animation: spin 1s linear infinite; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        
+
         .shadow-glow { box-shadow: 0 10px 30px rgba(138, 136, 251, 0.2); }
         .icon-success { color: #06D6A0; }
       `}</style>
