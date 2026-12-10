@@ -64,9 +64,9 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
   };
 
   return (
-    <div className="edit-profile-container">
-      <header className="edit-header glass-panel rounded-header shadow-glow">
-        <button type="button" className="back-btn" onClick={() => onViewChange('settings')}>
+    <div className="edit-profile-container ph-theme ph-page">
+      <header className="ph-page-header">
+        <button type="button" className="ph-back-btn" onClick={() => onViewChange('settings')} aria-label="Voltar">
           <ArrowLeft size={22} className="icon-main-color" />
         </button>
         <div className="header-title-wrapper">
@@ -134,7 +134,7 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
 
         .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--text-secondary, #666); cursor: pointer; }
         .social-field-row input { width: 16px; height: 16px; accent-color: var(--primary-color); }
-        .edit-profile-container { height: 100%; display: flex; flex-direction: column; background: var(--bg-grey); font-family: 'Inter', sans-serif; overflow: hidden; }
+        .edit-profile-container { min-height: 100%; display: flex; flex-direction: column; background: var(--pv-bg); color: var(--pv-text); font-family: 'Nunito', sans-serif; }
         .edit-header { display: flex; align-items: center; padding: 15px 20px; gap: 15px; z-index: 100; flex-shrink: 0; background: rgba(248, 249, 250, 0.8); backdrop-filter: blur(10px); }
         .rounded-header { border-bottom-left-radius: 40px; border-bottom-right-radius: 40px; margin: 0 4px; }
         .shadow-glow { box-shadow: 0 10px 30px rgba(0,0,0,0.05); }

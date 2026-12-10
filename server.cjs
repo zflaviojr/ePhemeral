@@ -18,7 +18,7 @@ const MESSAGE_TTL_MS = 10 * 60 * 1000;            // mensagens de sala e DMs som
 const DISCONNECT_GRACE_MS = 2 * 60 * 1000;        // tolerância de reconexão (2 min)
 const ADHOC_DEFAULT_TTL_MS = 60 * 60 * 1000;      // sala efêmera sem expiresAt: 1 h
 const ADHOC_MAX_TTL_MS = 2 * 60 * 60 * 1000;      // teto para sala efêmera: 2 h
-const SWEEP_INTERVAL_MS = 30 * 1000;              // poda periódica (substitui o filter a cada envio)
+const SWEEP_INTERVAL_MS = 15 * 1000;              // poda periódica (mensagens, salas expiradas, inatividade)
 const PERSIST_DEBOUNCE_MS = 500;                  // agrupa escritas de salas fixas
 const ROOMS_BROADCAST_MS = 150;                   // agrupa update-rooms para a descoberta
 
@@ -42,15 +42,35 @@ const RATE_PER_SECOND = 10;                       // recarga por segundo
 //   PIX_MERCHANT_CITY  cidade do recebedor, até 15 caracteres
 //   ADMIN_TOKEN        token das rotas /admin (liberar ou recusar salas)
 //   VERIFICATIONS_DIR  pasta onde ficam os comprovantes enviados (padrão: ./verifications)
-const PIX_KEY = (process.env.PIX_KEY || '').trim();
+// Chave Pix padrão (aleatória, recebedora). PIX_KEY, se definida, tem prioridade.
+const DEFAULT_PIX_KEY = '8844f960-7027-4ea6-a954-3714988c4df2';
+const PIX_KEY = (process.env.PIX_KEY || DEFAULT_PIX_KEY).trim();
 const PIX_AMOUNT = (process.env.PIX_AMOUNT || '').trim();
 const PIX_MERCHANT_NAME = (process.env.PIX_MERCHANT_NAME || 'ePhemeral').trim();
 const PIX_MERCHANT_CITY = (process.env.PIX_MERCHANT_CITY || 'SAO PAULO').trim();
 const ADMIN_TOKEN = (process.env.ADMIN_TOKEN || '').trim();
 const VERIFICATIONS_DIR = process.env.VERIFICATIONS_DIR || path.join(__dirname, 'verifications');
 const MAX_PROOF_LENGTH = 4 * 1024 * 1024;         // comprovante/documento em base64 (chars)
+const MAX_PAID_TEXT = 12;
 // O id da sala vira nome de pasta em VERIFICATIONS_DIR: nada de separadores ou "..".
 const SAFE_ROOM_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const INACTIVITY_MS = Number(process.env.INACTIVITY_MS) || 10 * 60 * 1000; // removido da sala após 10 min sem atividade
+
+// Tempo de vida das salas fixas e preços em centavos (R$ 0,99 = 99).
+// promoCents vale até PROMO_VALID_UNTIL (90 dias a partir de 10/12/2026), inclusive.
+const PROMO_VALID_UNTIL = '2027-03-10';
+const PROMO_VALID_UNTIL_MS = Date.parse(`${PROMO_VALID_UNTIL}T23:59:59-03:00`);
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PRICING = [
+  { key: '1h', label: '1 hora', ms: 60 * 60 * 1000, priceCents: 99, promoCents: 49 },
+  { key: '12h', label: '12 horas', ms: 12 * 60 * 60 * 1000, priceCents: 299, promoCents: 99 },
+  { key: '24h', label: '24 horas', ms: 24 * 60 * 60 * 1000, priceCents: 599, promoCents: 199 },
+  { key: '30d', label: '30 dias', ms: 30 * DAY_MS, priceCents: 2999, promoCents: 999 },
+  { key: '1y', label: '1 ano', ms: 365 * DAY_MS, priceCents: 19900, promoCents: 5999 },
+];
+const tierFor = (key) => PRICING.find((t) => t.key === key);
+const promoActive = (now = Date.now()) => now <= PROMO_VALID_UNTIL_MS;
+const currentPriceCents = (tier, now = Date.now()) => (promoActive(now) ? tier.promoCents : tier.priceCents);
 
 // ---------------------------------------------------------------------------
 // Estado em memória
@@ -100,6 +120,7 @@ function attachRateLimiter(socket) {
       return; // descarta o evento sem chamar next()
     }
     tokens -= 1;
+    if (socket.userId) touchUser(socket.userId);
     next();
   });
 }
@@ -236,6 +257,11 @@ function removeRoom(room, reason) {
 // ---------------------------------------------------------------------------
 // Identidade e reconexão
 // ---------------------------------------------------------------------------
+function touchUser(userId) {
+  const entry = users.get(userId);
+  if (entry) entry.lastActivity = Date.now();
+}
+
 function bindUser(socket, user) {
   if (socket.userId && socket.userId !== user.id) {
     unbindSocketFromUser(socket);
@@ -245,9 +271,10 @@ function bindUser(socket, user) {
   let entry = users.get(user.id);
   const wasOffline = !entry || entry.sockets.size === 0;
   if (!entry) {
-    entry = { sockets: new Set(), timer: null };
+    entry = { sockets: new Set(), timer: null, lastActivity: Date.now() };
     users.set(user.id, entry);
   }
+  entry.lastActivity = Date.now();
   if (entry.timer) {
     clearTimeout(entry.timer);
     entry.timer = null;
@@ -273,6 +300,26 @@ function userHasOtherSocketInRoom(userId, roomId, exceptSocketId) {
     if (s && s.rooms.has(roomId)) return true;
   }
   return false;
+}
+
+// Remove um membro da sala e avisa o próprio usuário (motivo: 'inactive' ou 'left').
+function leaveMember(room, userId, reason) {
+  const leaving = room.members.get(userId);
+  if (!leaving) return;
+  room.members.delete(userId);
+  const entry = users.get(userId);
+  for (const sid of entry ? entry.sockets : []) {
+    const s = io.sockets.sockets.get(sid);
+    if (s) s.leave(room.id);
+  }
+  io.to(`user:${userId}`).emit('removed-from-room', { roomId: room.id, reason });
+  systemMessage(room.id, reason === 'inactive' ? `${leaving.name} saiu por inatividade` : `${leaving.name} saiu da sala`);
+  if (room.type === 'adhoc' && room.members.size === 0) {
+    removeRoom(room, 'empty');
+  } else {
+    emitParticipants(room);
+    scheduleRoomsBroadcast();
+  }
 }
 
 function expireUser(userId) {
@@ -414,14 +461,36 @@ function writeProof(dir, baseName, dataUrl) {
   fs.writeFileSync(path.join(dir, `${baseName}.${PROOF_MIME[match[1]]}`), Buffer.from(match[2], 'base64'));
 }
 
-function saveVerificationRequest(room, { paymentProof, idDoc }) {
+// Converte "0,99", "0.99" ou "2" em centavos. Retorna null se inválido.
+function parsePaidCents(value) {
+  if (typeof value !== 'string' || value.length > MAX_PAID_TEXT) return null;
+  const m = /^(\d{1,4})(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  if (!m) return null;
+  const cents = Number(m[1]) * 100 + Number((m[2] || '0').padEnd(2, '0'));
+  return cents > 0 ? cents : null;
+}
+
+function saveVerificationRequest(room, { paymentProof, idDoc, paidCents, receiptHash }) {
   if (!SAFE_ROOM_ID.test(room.id)) throw new Error('invalid_room_id');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dir = path.join(VERIFICATIONS_DIR, room.id, stamp);
   fs.mkdirSync(dir, { recursive: true });
   writeProof(dir, 'comprovante-pagamento', paymentProof);
   if (idDoc) writeProof(dir, 'documento-proprietario', idDoc);
-  writeVerificationMeta(dir, { roomId: room.id, roomName: room.name, createdBy: room.createdBy, status: 'pending', submittedAt: stamp });
+  writeVerificationMeta(dir, {
+    roomId: room.id,
+    roomName: room.name,
+    createdBy: room.createdBy,
+    status: 'pending',
+    submittedAt: stamp,
+    durationKey: room.charge.durationKey,
+    txid: room.charge.txid,
+    expectedCents: room.charge.amountCents,
+    paidCents,
+    promo: room.charge.promo,
+    receiptHash,
+    amountMatches: paidCents === room.charge.amountCents,
+  });
 }
 
 function writeVerificationMeta(dir, meta) {
@@ -464,7 +533,16 @@ app.get('/admin/verifications', requireAdmin, (_req, res) => {
       const latest = fs.existsSync(roomDir) ? fs.readdirSync(roomDir).sort().pop() : null;
       const files = latest && fs.existsSync(path.join(roomDir, latest))
         ? fs.readdirSync(path.join(roomDir, latest)) : [];
-      return { roomId: r.id, roomName: r.name, createdBy: r.createdBy, submittedAt: latest || null, files };
+      return {
+        roomId: r.id,
+        roomName: r.name,
+        createdBy: r.createdBy,
+        durationKey: r.durationKey,
+        expectedCents: r.charge?.amountCents ?? null,
+        paidCents: r.charge?.paidCents ?? null,
+        submittedAt: latest || null,
+        files,
+      };
     });
   res.json({ ok: true, pending });
 });
@@ -473,8 +551,11 @@ app.get('/admin/verifications', requireAdmin, (_req, res) => {
 app.post('/admin/rooms/:id/release', requireAdmin, (req, res) => {
   const room = rooms.get(req.params.id);
   if (!room || room.type !== 'fixed') return res.status(404).json({ ok: false, error: 'room_not_found' });
+  const tier = tierFor(room.durationKey);
   room.isVerified = true;
   room.isPending = false;
+  // O tempo de vida da sala começa na liberação.
+  if (tier) room.expiresAt = Date.now() + tier.ms;
   setLatestVerificationStatus(room.id, 'released');
   schedulePersist();
   scheduleRoomsBroadcast();
@@ -517,6 +598,9 @@ io.on('connection', (socket) => {
   attachRateLimiter(socket);
   socket.emit('update-rooms', roomSummaries());
 
+  // Atividade do usuário (toques, teclado, rolagem): o rate limiter já registra cada evento.
+  socket.on('activity', () => {});
+
   // Identifica o usuário nesta conexão (chamado no connect e ao mudar o perfil).
   socket.on('identify', (payload) => {
     const user = sanitizeUser(payload?.user ?? payload);
@@ -536,11 +620,14 @@ io.on('connection', (socket) => {
     const type = payload.type === 'fixed' ? 'fixed' : 'adhoc';
     const now = Date.now();
     let expiresAt;
+    let durationKey;
     if (type === 'adhoc') {
       const requested = Number(payload.expiresAt);
       expiresAt = Number.isFinite(requested) ? Math.min(requested, now + ADHOC_MAX_TTL_MS) : now + ADHOC_DEFAULT_TTL_MS;
-    } else if (Number.isFinite(Number(payload.expiresAt))) {
-      expiresAt = Number(payload.expiresAt); // fixas: prazo pago (futuro), opcional
+    } else {
+      // Fixas: o tempo de vida é escolhido na criação e começa a contar na liberação (paga).
+      if (!tierFor(payload.durationKey)) return reject(socket, 'create-room', 'invalid_duration');
+      durationKey = payload.durationKey;
     }
 
     const room = {
@@ -550,6 +637,7 @@ io.on('connection', (socket) => {
       distance: Number(payload.distance) || 0,
       radius: Number(payload.radius) || undefined,
       isOpen: payload.isOpen !== false,
+      durationKey,
       photo: typeof payload.photo === 'string' && payload.photo.length <= MAX_IMAGE_FIELD_LENGTH ? payload.photo : undefined,
       isVerified: false,   // verificação nunca é concedida pelo próprio cliente
       isPending: false,
@@ -575,46 +663,96 @@ io.on('connection', (socket) => {
     console.log(`[ROOM] Sala ${room.id} removida pelo criador.`);
   });
 
+  // Tabela de preços (normal e promocional) para a tela informativa antes da verificação.
+  socket.on('get-pricing', (_payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    reply({
+      ok: true,
+      promoActive: promoActive(),
+      promoUntil: PROMO_VALID_UNTIL,
+      tiers: PRICING.map((t) => ({ key: t.key, label: t.label, priceCents: t.priceCents, promoCents: t.promoCents })),
+    });
+  });
+
   // Cobrança Pix da verificação: só o criador da sala recebe o código de pagamento.
+  // O valor é o do tempo de vida escolhido na sala; fica registrado na sala (room.charge) para conferir o comprovante.
   socket.on('get-pix-payment', (payload, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     const room = rooms.get(str(payload?.roomId, MAX_ID_LENGTH));
     if (!room) return reply({ ok: false, error: 'room_not_found' });
     if (!socket.userId || room.createdById !== socket.userId) return reply({ ok: false, error: 'forbidden' });
+    if (room.type !== 'fixed') return reply({ ok: false, error: 'not_fixed_room' });
     const cfg = pixConfig();
     if (!cfg) return reply({ ok: false, error: 'pix_not_configured' });
+    const tier = tierFor(room.durationKey);
+    if (!tier) return reply({ ok: false, error: 'invalid_duration' });
+
+    if (!room.charge) {
+      room.charge = {
+        txid: pixTxid(room.id),
+        durationKey: tier.key,
+        amountCents: currentPriceCents(tier),
+        promo: promoActive(),
+        createdAt: Date.now(),
+      };
+      schedulePersist();
+    }
+    const amount = (room.charge.amountCents / 100).toFixed(2);
     reply({
       ok: true,
       key: cfg.key,
-      amount: cfg.amount,
+      amount,
+      amountCents: room.charge.amountCents,
+      promo: room.charge.promo,
+      durationKey: tier.key,
+      durationLabel: tier.label,
       merchantName: cfg.name,
-      brCode: buildPixPayload({ ...cfg, txid: pixTxid(room.id) }),
+      brCode: buildPixPayload({ ...cfg, amount, txid: room.charge.txid }),
     });
   });
 
-  // Envio da verificação: comprovante de PAGAMENTO (obrigatório) e documento do proprietário (opcional).
-  socket.on('submit-verification', (payload) => {
+  // Envio da verificação: comprovante de PAGAMENTO (obrigatório), valor informado a partir do comprovante
+  // e documento do proprietário (opcional). Responde pelo ack: { ok, error }.
+  socket.on('submit-verification', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
     const roomId = str(typeof payload === 'string' ? payload : payload?.roomId, MAX_ID_LENGTH);
     const room = rooms.get(roomId);
-    if (!room) return;
+    if (!room) return reply({ ok: false, error: 'room_not_found' });
     if (!socket.userId || room.createdById !== socket.userId) {
-      return reject(socket, 'submit-verification', 'forbidden');
+      reject(socket, 'submit-verification', 'forbidden');
+      return reply({ ok: false, error: 'forbidden' });
     }
-    if (room.type !== 'fixed') return reject(socket, 'submit-verification', 'not_fixed_room');
-    if (!isProofDataUrl(payload?.paymentProof)) {
-      return reject(socket, 'submit-verification', 'payment_proof_required');
+    if (room.type !== 'fixed') return reply({ ok: false, error: 'not_fixed_room' });
+    if (!room.charge) return reply({ ok: false, error: 'charge_not_found' });
+    if (!isProofDataUrl(payload?.paymentProof)) return reply({ ok: false, error: 'payment_proof_required' });
+
+    // Valor do comprovante precisa ser o da cobrança desta sala (tempo de vida escolhido).
+    const paidCents = parsePaidCents(payload?.paidAmount);
+    if (paidCents === null) return reply({ ok: false, error: 'paid_amount_invalid' });
+    if (paidCents !== room.charge.amountCents) {
+      return reply({ ok: false, error: 'amount_mismatch', expectedCents: room.charge.amountCents, paidCents });
     }
+
+    // Um mesmo comprovante não serve para duas salas.
+    const receiptHash = crypto.createHash('sha256').update(payload.paymentProof).digest('hex');
+    const reused = Array.from(rooms.values()).some((r) => r.id !== room.id && r.charge?.receiptHash === receiptHash);
+    if (reused) return reply({ ok: false, error: 'receipt_already_used' });
+
     const idDoc = isProofDataUrl(payload?.idDoc) ? payload.idDoc : null;
     try {
-      saveVerificationRequest(room, { paymentProof: payload.paymentProof, idDoc });
+      saveVerificationRequest(room, { paymentProof: payload.paymentProof, idDoc, paidCents, receiptHash });
     } catch (err) {
       console.error(`[VERIFY] Falha ao salvar comprovante da sala ${room.id}:`, err.message);
-      return reject(socket, 'submit-verification', 'save_failed');
+      return reply({ ok: false, error: 'save_failed' });
     }
+    room.charge.receiptHash = receiptHash;
+    room.charge.paidCents = paidCents;
+    room.charge.submittedAt = Date.now();
     room.isPending = true;
     schedulePersist();
     scheduleRoomsBroadcast();
-    console.log(`[VERIFY] Comprovante recebido para a sala ${room.id} (${room.name}).`);
+    console.log(`[VERIFY] Comprovante recebido para a sala ${room.id} (${room.name}): ${paidCents} centavos.`);
+    reply({ ok: true, roomId: room.id, status: 'pending' });
   });
 
   socket.on('join-room', (payload) => {
@@ -755,6 +893,17 @@ const sweeper = setInterval(() => {
 
   for (const room of Array.from(rooms.values())) {
     if (room.expiresAt && room.expiresAt <= now) removeRoom(room, 'expired');
+  }
+
+  // Inatividade: quem fica mais de INACTIVITY_MS sem atividade é removido da sala.
+  for (const room of Array.from(rooms.values())) {
+    for (const userId of Array.from(room.members.keys())) {
+      const last = users.get(userId)?.lastActivity ?? 0;
+      if (now - last > INACTIVITY_MS) {
+        leaveMember(room, userId, 'inactive');
+        if (!rooms.has(room.id)) break;
+      }
+    }
   }
 }, SWEEP_INTERVAL_MS);
 sweeper.unref();

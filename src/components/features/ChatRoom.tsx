@@ -2,8 +2,9 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
-import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X } from 'lucide-react';
+import { ArrowLeft, Send, Image as ImageIcon, Users, Info, X, LogOut } from 'lucide-react';
 import { Button, Card } from '../base/Base';
+import { SideTab } from '../base/SideTab';
 import { ProfilePreview } from './ProfilePreview';
 import { DirectChat } from './DirectChat';
 import { LikeButton } from './LikeButton';
@@ -171,7 +172,8 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   return (
     <div className="chat-container ph-theme">
       <header className="chat-header glass-panel rounded-header shadow-glow">
-        <button className="header-btn" onClick={() => setShowLeaveConfirm(true)}>
+        {/* Voltar só vai para a descoberta: a pessoa continua na sala. Sair é pelo botão de baixo. */}
+        <button className="header-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar para a descoberta" title="Voltar para a descoberta">
           <ArrowLeft size={22} />
         </button>
         <div className="room-info-header">
@@ -314,6 +316,15 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
           </button>
         </footer>
       </div>
+
+      {/* Saída expressa da sala (só existe dentro da sala de chat). */}
+      <SideTab
+        side="left"
+        variant="white"
+        icon={<LogOut size={14} />}
+        label="Sair"
+        onAction={() => setShowLeaveConfirm(true)}
+      />
 
       {showLeaveConfirm && (
         <div className="modal-overlay">

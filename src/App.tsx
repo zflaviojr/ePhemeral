@@ -7,27 +7,33 @@ import { ChatRoom } from './components/features/ChatRoom';
 import { Settings } from './components/features/Settings';
 import { EditProfile } from './components/features/EditProfile';
 import { RoomVerification } from './components/features/RoomVerification';
-import { SideTab } from './components/base/SideTab';
-import { Home, MessageCircle } from 'lucide-react';
+import { RoomPricing } from './components/features/RoomPricing';
 
-type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-verification';
+type View = 'auth' | 'profile-setup' | 'discovery' | 'chat' | 'settings' | 'edit-profile' | 'room-pricing' | 'room-verification';
 
 function App() {
-  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, activeDirectChat, verifyingRoomId, setVerifyingRoomId } = useEphemeralStore(useShallow(s => ({
+  const { user, activeRoom, pruneMessages, initSocket, pruneRecentInteractions, verifyingRoomId, setVerifyingRoomId, markActivity } = useEphemeralStore(useShallow(s => ({
     user: s.user,
     activeRoom: s.activeRoom,
     pruneMessages: s.pruneMessages,
     initSocket: s.initSocket,
     pruneRecentInteractions: s.pruneRecentInteractions,
-    activeDirectChat: s.activeDirectChat,
     verifyingRoomId: s.verifyingRoomId,
     setVerifyingRoomId: s.setVerifyingRoomId,
+    markActivity: s.markActivity,
   })));
   const [currentView, setCurrentView] = useState<View>('auth');
 
   useEffect(() => {
     initSocket();
   }, [initSocket]);
+
+  // Atividade do usuário na sala (toque, tecla, rolagem): evita a remoção por inatividade.
+  useEffect(() => {
+    const events = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
+    events.forEach(ev => window.addEventListener(ev, markActivity, { passive: true, capture: true }));
+    return () => events.forEach(ev => window.removeEventListener(ev, markActivity, { capture: true }));
+  }, [markActivity]);
 
   // Timer Global para mensagens efêmeras (10 minutos)
   // No demo, vamos rodar a cada 5 segundos para limpar mensagens expiradas
@@ -63,6 +69,17 @@ function App() {
         return <Settings onViewChange={setCurrentView} />;
       case 'edit-profile':
         return <EditProfile onViewChange={setCurrentView} />;
+      case 'room-pricing':
+        return verifyingRoomId ? (
+          <RoomPricing
+            roomId={verifyingRoomId}
+            onBack={() => {
+              setVerifyingRoomId(null);
+              setCurrentView('discovery');
+            }}
+            onNext={() => setCurrentView('room-verification')}
+          />
+        ) : <Discovery onViewChange={setCurrentView} />;
       case 'room-verification':
         return verifyingRoomId ? (
           <RoomVerification 
@@ -90,28 +107,6 @@ function App() {
         {!(currentView === 'chat' && activeRoom) && renderView()}
       </main>
 
-      {/* Aba esquerda: abre a tela principal sem sair da sala */}
-      {user && activeRoom && currentView === 'chat' && !activeDirectChat && (
-        <SideTab
-          side="left"
-          variant="white"
-          icon={<Home size={14} />}
-          label="Início"
-          onAction={() => setCurrentView('discovery')}
-        />
-      )}
-
-      {/* Aba direita: volta para a sala de onde partiu */}
-      {user && activeRoom && currentView !== 'chat' && !activeDirectChat && (
-        <SideTab
-          side="right"
-          variant="room"
-          icon={<MessageCircle size={14} />}
-          label="Sala"
-          onAction={() => setCurrentView('chat')}
-        />
-      )}
-      
     </div>
   );
 }

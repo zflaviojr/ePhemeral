@@ -369,3 +369,20 @@ body {
 .discovery-container.ph-theme .pv-avatar { background-color: rgba(255,255,255,.3); }
 .discovery-container.ph-theme .recent-contact-bolinha span { color: var(--pv-sub); }
 
+
+/* Telas de configuração e edição: mesma paleta e cabeçalho da descoberta (.ph-page). */
+.ph-page .ph-page-header { display: flex; align-items: center; gap: 12px; padding: 16px 20px 26px; background: var(--pv-header); color: #fff; }
+.ph-page .ph-page-header h1, .ph-page .ph-page-header h2 { flex: 1; margin: 0; font-family: 'Quicksand', sans-serif; font-size: 20px; font-weight: 700; color: #fff !important; text-align: left; }
+.ph-page .ph-back-btn { background: rgba(255,255,255,.18); border: none; color: #fff; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; }
+.ph-page .ph-page-header .icon-main-color { color: #fff !important; }
+.ph-page .ph-page-header .settings-header-spacer { width: 38px; }
+.ph-page .glass-panel, .ph-page .setting-item, .ph-page .form-card, .ph-page .welcome-card { background: var(--pv-card) !important; color: var(--pv-text); border: none !important; box-shadow: 0 4px 20px rgba(124,92,191,.12) !important; border-radius: 22px !important; }
+.ph-page .title-main-color, .ph-page .text-main-color, .ph-page .label-main-color { color: var(--pv-text) !important; }
+.ph-page .icon-main-color { color: var(--pv-accent) !important; }
+.ph-page .chevron-muted { color: var(--pv-sub); }
+.ph-page .input-base { background: var(--pv-input-bg); color: var(--pv-text); border: 1px solid var(--pv-accent-light); border-radius: 16px; }
+.ph-page .tab-switch.active { background: var(--pv-accent); }
+
+/* Telas dentro da área de rolagem não encolhem: o fundo acompanha todo o conteúdo (ex.: muitas salas). */
+.main-content > * { flex-shrink: 0; }
+.ph-page .ph-page-header p { color: rgba(255,255,255,.9) !important; }

@@ -19,6 +19,21 @@ const PIX_ERRORS: Record<string, string> = {
   timeout: 'O servidor não respondeu a tempo. Tente novamente.',
 };
 
+const SUBMIT_ERRORS: Record<string, string> = {
+  paid_amount_invalid: 'Informe o valor pago, como 0,99 ou 29,99.',
+  payment_proof_required: 'Anexe o comprovante de pagamento.',
+  charge_not_found: 'Gere a cobrança Pix antes de enviar o comprovante.',
+  receipt_already_used: 'Este comprovante já foi usado em outra sala.',
+  save_failed: 'Não foi possível salvar o comprovante. Tente novamente.',
+  forbidden: 'Somente o criador da sala pode verificá-la.',
+  not_fixed_room: 'Só salas fixas podem ser verificadas.',
+  room_not_found: 'Sala não encontrada.',
+  offline: 'Sem conexão com o servidor. Tente novamente.',
+  timeout: 'O servidor não respondeu a tempo. Tente novamente.',
+};
+
+const centsLabel = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
+
 // Fluxo de verificação: 1) pagar via Pix, 2) enviar o comprovante de PAGAMENTO e o documento.
 export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, roomId }) => {
   const { t } = useTranslation();
@@ -30,6 +45,8 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   const [copied, setCopied] = useState(false);
   const [paymentProof, setPaymentProof] = useState<string | null>(null);
   const [idPhoto, setIdPhoto] = useState<string | null>(null);
+  const [paidAmount, setPaidAmount] = useState('');
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const proofInputRef = useRef<HTMLInputElement>(null);
@@ -68,12 +85,22 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
     }
   };
 
-  const handleSubmit = () => {
-    if (!paymentProof || !idPhoto) return;
+  // O servidor confere o valor digitado com a cobrança da sala e se o comprovante ainda não foi usado.
+  const handleSubmit = async () => {
+    if (!paymentProof || !paidAmount.trim()) return;
     setIsSubmitting(true);
-    submitVerification(roomId, paymentProof, idPhoto);
+    setSubmitError(null);
+    const res = await submitVerification(roomId, paymentProof, idPhoto, paidAmount.trim());
     setIsSubmitting(false);
-    setIsSuccess(true);
+    if (res.ok) {
+      setIsSuccess(true);
+      return;
+    }
+    if (res.error === 'amount_mismatch') {
+      setSubmitError(`O valor do comprovante (${centsLabel(res.paidCents ?? 0)}) não confere com a cobrança desta sala (${centsLabel(res.expectedCents ?? 0)}).`);
+      return;
+    }
+    setSubmitError(SUBMIT_ERRORS[res.error] ?? 'Não foi possível enviar. Tente novamente.');
   };
 
   if (isSuccess) {
@@ -84,7 +111,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
             <CheckCircle size={60} className="icon-success" />
           </div>
           <h2 className="title-main-color">Comprovante enviado!</h2>
-          <p>A sala <strong>{room.name}</strong> será liberada assim que o pagamento for conferido. Você verá o selo de verificada na descoberta.</p>
+          <p>A sala <strong>{room.name}</strong> será liberada assim que o pagamento for conferido. O tempo de vida começa na liberação.</p>
           <Button onClick={onBack} fluid className="mt-xl">Voltar para Descoberta</Button>
         </div>
         <style>{`
@@ -102,9 +129,9 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   const amountLabel = pix && pix.ok && pix.amount ? `R$ ${pix.amount.replace('.', ',')}` : null;
 
   return (
-    <div className="verification-screen animate-fade-in">
-      <header className="verification-header glass-panel rounded-header shadow-sm">
-        <button className="back-btn" onClick={onBack} aria-label="Voltar"><ChevronLeft size={24} /></button>
+    <div className="verification-screen ph-theme ph-page animate-fade-in">
+      <header className="verification-header ph-page-header">
+        <button className="ph-back-btn" onClick={onBack} aria-label="Voltar"><ChevronLeft size={24} /></button>
         <div className="header-text">
           <h1 className="title-main-color">{t('profile.owner_verification', 'Verificação de Proprietário')}</h1>
           <p className="subtitle">Sala: <strong>{room.name}</strong></p>
@@ -162,6 +189,16 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
               <><Camera size={32} className="upload-icon" /><span>Tirar ou anexar comprovante</span></>
             )}
           </div>
+          <label className="paid-field">
+            <span>Valor pago no comprovante</span>
+            <input
+              className="paid-input"
+              inputMode="decimal"
+              placeholder={amountLabel ? amountLabel.replace('R$ ', '') : '0,00'}
+              value={paidAmount}
+              onChange={e => setPaidAmount(e.target.value)}
+            />
+          </label>
         </section>
 
         <section className="upload-section">
@@ -178,10 +215,11 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         </section>
 
         <div className="submission-actions">
+          {submitError && <p className="submit-error" role="alert">{submitError}</p>}
           <Button
             onClick={handleSubmit}
             fluid
-            disabled={!paymentProof || !idPhoto || isSubmitting}
+            disabled={!paymentProof || !paidAmount.trim() || isSubmitting}
             className="submit-btn shadow-glow"
           >
             {isSubmitting ? <><Loader2 size={20} className="spin" /> Enviando...</> : 'Enviar para verificação'}
@@ -191,7 +229,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
       </div>
 
       <style>{`
-        .verification-screen { min-height: 100vh; background: var(--bg-grey); padding-bottom: 40px; font-family: 'Inter', sans-serif; }
+        .verification-screen { min-height: 100dvh; background: var(--pv-bg); color: var(--pv-text); padding-bottom: 40px; font-family: 'Nunito', sans-serif; }
         .verification-header { padding: 25px 20px; display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
         .back-btn { background: none; border: none; color: var(--primary-dark); cursor: pointer; padding: 5px; }
         .header-text h1 { font-size: 1.2rem; margin: 0; font-weight: 800; }
@@ -215,11 +253,11 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         .pix-hint { margin: 0; font-size: 0.75rem; color: #777; }
         .pix-copy-row { width: 100%; display: flex; gap: 8px; align-items: stretch; }
         .pix-code { flex: 1; min-width: 0; border: 1px solid #ddd; border-radius: 12px; padding: 8px 10px; font-size: 0.7rem; color: #555; background: #fafafa; }
-        .pix-copy-btn { display: flex; align-items: center; gap: 6px; border: none; border-radius: 12px; padding: 0 12px; background: var(--primary-color); color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+        .pix-copy-btn { display: flex; align-items: center; gap: 6px; border: none; border-radius: 12px; padding: 0 12px; background: var(--pv-accent); color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
         .pix-key { margin: 0; font-size: 0.75rem; color: #777; word-break: break-all; }
 
         .upload-box {
-          height: 120px; background: white; border: 2px dashed #ddd; border-radius: 24px;
+          height: 120px; background: var(--pv-card); border: 2px dashed var(--pv-accent-light); border-radius: 24px;
           display: flex; flex-direction: column; align-items: center; justify-content: center;
           gap: 12px; color: #999; cursor: pointer; transition: all 0.2s;
         }
@@ -228,10 +266,19 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         .upload-icon { opacity: 0.5; }
         .upload-box span { font-size: 0.85rem; font-weight: 700; }
 
+        .paid-field { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+        .paid-field span { font-size: 0.85rem; font-weight: 700; color: var(--primary-dark); margin-left: 5px; }
+        .paid-input { border: 1px solid #ddd; border-radius: 16px; padding: 12px 14px; font-size: 1rem; background: white; font-variant-numeric: tabular-nums; }
+        .submit-error { color: #d35400; font-size: 0.85rem; font-weight: 700; margin: 0 0 12px; line-height: 1.4; }
         .file-preview { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #06D6A0; }
 
         .submission-actions { margin-top: 10px; text-align: center; }
         .submit-btn { height: 55px; border-radius: 18px; font-weight: 800; font-size: 1rem; }
+        .verification-screen .button-primary { background: var(--pv-accent); }
+        .verification-screen .info-card, .verification-screen .pix-card { background: var(--pv-card); }
+        .verification-screen .info-text h3, .verification-screen .section-title { color: var(--pv-text); }
+        .verification-screen .upload-desc, .verification-screen .pix-hint, .verification-screen .pix-key, .verification-screen .security-note { color: var(--pv-sub); }
+        .verification-screen .paid-input, .verification-screen .pix-code { background: var(--pv-input-bg); color: var(--pv-text); border-color: var(--pv-accent-light); }
         .security-note { font-size: 0.7rem; color: #999; margin-top: 15px; font-weight: 500; }
 
         .spin { animation: spin 1s linear infinite; }

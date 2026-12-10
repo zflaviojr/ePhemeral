@@ -25,12 +25,12 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
   };
 
   return (
-    <div className="settings-container">
-      <header className="settings-header glass-panel rounded-header shadow-glow">
-        <button type="button" className="back-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar">
+    <div className="settings-container ph-theme ph-page">
+      <header className="ph-page-header">
+        <button type="button" className="ph-back-btn" onClick={() => onViewChange('discovery')} aria-label="Voltar">
           <ChevronLeft size={24} className="icon-main-color" />
         </button>
-        <h1 className="title-main-color">{t('profile.settings')}</h1>
+        <h1>{t('profile.settings')}</h1>
         <span className="settings-header-spacer" aria-hidden="true" />
       </header>
 
@@ -97,7 +97,7 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
       )}
 
       <style>{`
-        .settings-container { padding: 0 0 100px; min-height: 100vh; background-color: var(--bg-grey); font-family: 'Inter', sans-serif; }
+        .settings-container { padding: 0 0 100px; min-height: 100dvh; background-color: var(--pv-bg); color: var(--pv-text); font-family: 'Nunito', sans-serif; }
         .settings-header { display: flex; align-items: center; justify-content: space-between; padding: 25px 20px; margin-bottom: 20px; }
         .settings-header h1 { font-size: 1.5rem; margin: 0; font-weight: 800; text-align: center; }
         .settings-header .back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; padding: 8px; border-radius: 50%; -webkit-tap-highlight-color: transparent; }

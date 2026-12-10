@@ -2,6 +2,20 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Tempo de vida, preços e Pix por sala (mudancas-finais-lancamento-v0)
+- **Tempo da sala (`Discovery.tsx`, `server.cjs`)**: ao criar sala fixa, a pessoa escolhe o tempo de vida: 1 h, 12 h, 24 h, 30 dias ou 1 ano. O tempo começa a contar na liberação da verificação.
+- **Preços (`server.cjs`, tabela `PRICING`)**: normal R$ 0,99 / 2,99 / 5,99 / 29,99 / 199,00. Promocional R$ 0,49 / 0,99 / 1,99 / 9,99 / 59,99, válido até **10/03/2027** (`PROMO_VALID_UNTIL`, 90 dias). O servidor informa a promoção e a data.
+- **Tela de preços (`RoomPricing.tsx`)**: antes da verificação, mostra os tempos com valor normal e promocional, a data de validade da promoção e o botão **Seguir**, que abre a verificação.
+- **Cobrança Pix (`server.cjs`, `get-pix-payment`)**: o valor do código Pix é o do tempo escolhido. A cobrança fica gravada na sala (`charge`: código, valor, data). Chave padrão: `8844f960-7027-4ea6-a954-3714988c4df2`, que pode ser trocada por `PIX_KEY`.
+- **Verificação funcional (`RoomVerification.tsx`, `server.cjs`, `submit-verification`)**: o proprietário informa o valor do comprovante. O servidor recusa valor diferente da cobrança da sala e recusa comprovante já usado em outra sala. Cada envio grava `meta.json` com sala, dono, tempo, valor esperado e valor pago. A leitura da imagem do comprovante continua manual (rota `/admin`).
+- **Admin (`server.cjs`)**: `GET /admin/verifications` lista valor esperado e pago. Liberar a sala inicia o tempo de vida.
+- **Botões da sala (`ChatRoom.tsx`, `App.tsx`)**: a seta do topo volta para a descoberta sem sair da sala. O botão **Sair** de baixo passa a sair da sala de fato (com confirmação) e só existe dentro da sala. A aba "Sala" foi removida.
+- **Inatividade (`server.cjs`, `useEphemeralStore.ts`)**: quem fica mais de 10 minutos sem atividade na sala é removido, com aviso na descoberta. O cliente envia um sinal de atividade no máximo uma vez por minuto (`INACTIVITY_MS` muda o prazo).
+- **Cartão de perfil (`ProfilePreview.tsx`)**: ícones de WhatsApp e Instagram maiores, número do WhatsApp exibido. Os contatos ficam centralizados e o texto de cada linha parte do mesmo ponto.
+- **Fundo da descoberta (`index.css`)**: ao crescer a lista de salas, o fundo lilás acompanha todo o conteúdo. Antes, a tela era limitada a uma altura de tela e o restante ficava com a cor branca do app.
+- **Visual (`Settings.tsx`, `EditProfile.tsx`, `RoomVerification.tsx`)**: configurações, edição de perfil e verificação usam a mesma paleta e o mesmo cabeçalho da descoberta.
+- **Testes**: `tools/pricing-check.cjs` cobre tabela, cobrança, comprovante, liberação e inatividade. `tools/integration-check.cjs` foi atualizado para o novo fluxo de verificação (sala fixa exige tempo).
+
 ## [2026-12-10] - Header da Discovery: avatar mais alto e engrenagem flutuando na borda
 - **Discovery (`Discovery.tsx`)**: o avatar subiu para o topo, alinhado ao título, e o padding superior do header caiu de 48 px para 12 px, eliminando o espaço vazio.
 - O ícone de Configurações saiu da coluna do avatar e ficou no canto inferior direito, sobre a curva entre o lilás e o fundo claro, com fundo sólido e borda na cor do fundo para parecer flutuando.
