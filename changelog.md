@@ -2,6 +2,11 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-10] - Precisão de geolocalização e visibilidade das salas
+- **Posição estável (`src/utils/geo.ts`, `Discovery.tsx`)**: leituras do GPS dentro do próprio erro de precisão não deslocam mais a posição exibida. Parado, a posição oscila poucos metros; ao se mover de fato, ela é atualizada na hora.
+- **Raio de cada sala**: salas efêmeras usavam um 100 m fixo no filtro, ignorando o raio definido na criação. Agora cada sala usa o próprio raio (salas antigas sem raio mantêm 100 m efêmeras e 50 m fixas).
+- **Tolerância do GPS**: a sala aparece se a distância for menor ou igual ao raio mais a imprecisão do GPS (máximo de 20 m), evitando que salas sumam por ruído.
+
 ## [2026-12-10] - Ajustes da sala fixa e botões Voltar (mudancas-finais-lancamento-v0)
 - **Botões Voltar (`ph-back-btn` em `index.css`)**: todas as telas usam o mesmo botão em círculo da verificação (chat, conversa privada, configurações, edição de perfil, preços e verificação).
 - **Card de perfil (`ProfilePreview.tsx`)**: sem os textos WhatsApp e Instagram; ficam só os ícones ao lado do número e do @usuário.
