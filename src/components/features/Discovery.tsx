@@ -14,9 +14,7 @@ interface DiscoveryProps {
 
 export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
-  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages, notice, setNotice } = useEphemeralStore(useShallow(s => ({
-    notice: s.notice,
-    setNotice: s.setNotice,
+  const { rooms, setActiveRoom, addRoom, recentInteractions, pruneRecentInteractions, setLocation, location, user, activeDirectChat, setActiveDirectChat, unreadDirectMessages } = useEphemeralStore(useShallow(s => ({
     rooms: s.rooms,
     setActiveRoom: s.setActiveRoom,
     addRoom: s.addRoom,
@@ -278,13 +276,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
           <Settings size={18} strokeWidth={2.2} />
         </button>
       </header>
-
-      {notice && (
-        <div className="pv-notice" role="status">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} aria-label="Fechar aviso"><X size={14} /></button>
-        </div>
-      )}
 
       <div className="pv-sections">
         <section className={`pv-section pv-recent ${recentInteractions.length === 0 ? 'is-empty' : ''}`} aria-hidden={recentInteractions.length === 0}>
@@ -587,8 +578,6 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .plan-option-price s { color: #9a8fb0; font-weight: 600; margin-right: 2px; }
         .plan-promo-note { margin: 0; font-size: .72rem; font-weight: 700; color: #b0561c; text-align: center; }
         .duration-hint { margin: 0; font-size: 0.75rem; color: #888; }
-        .pv-notice { margin: 0 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--pv-accent-light); color: var(--pv-text); border-radius: 14px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
-        .pv-notice button { background: none; border: none; color: var(--pv-text); cursor: pointer; padding: 2px; display: flex; }
       `}</style>
     </div>
   );
