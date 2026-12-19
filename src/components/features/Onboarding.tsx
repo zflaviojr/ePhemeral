@@ -46,15 +46,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
   };
 
   return (
-    <div className="onboarding-container ph-theme ph-page">
-      <header className="ph-page-header">
-        <div className="brand-section">
-          <h1>{t('common.app_name')}</h1>
-          <p className="subtitle">{t('auth.subtitle')}</p>
-        </div>
-      </header>
+    <div className="onboarding-container">
+      <div className="brand-section">
+        <h1>{t('common.app_name')}</h1>
+        <p className="subtitle">{t('auth.subtitle')}</p>
+      </div>
 
-      <Card className="onboarding-card form-card">
+      <Card className="onboarding-card ph-theme ph-page">
         {step === 'phone' ? (
           <div className="step-content">
             <h2>{t('auth.welcome')}</h2>
@@ -166,23 +164,24 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
       </Card>
       
       <style>{`
-        /* Mesmo padrão visual da Edição de Perfil (ph-theme / ph-page). */
-        .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--pv-sub); cursor: pointer; }
-        .social-field-row input { width: 16px; height: 16px; accent-color: var(--pv-accent); }
+        .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--pv-sub, var(--text-secondary, #666)); cursor: pointer; }
+        .social-field-row input { width: 16px; height: 16px; accent-color: var(--pv-accent, var(--primary-color)); }
 
-        .onboarding-container { min-height: 100dvh; display: flex; flex-direction: column; background: var(--pv-bg); color: var(--pv-text); font-family: 'Nunito', sans-serif; padding-bottom: 40px; }
-        .brand-section { text-align: left; }
-        .brand-section h1 { color: #fff; font-family: 'Quicksand', sans-serif; font-size: 20px; margin: 0; font-weight: 700; letter-spacing: 0; }
-        .subtitle { color: rgba(255,255,255,.9); font-weight: 600; font-size: 13px; margin: 2px 0 0; }
+        .onboarding-container { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-lg); background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg-grey) 100%); font-family: 'Inter', sans-serif; }
+        .brand-section { text-align: center; margin-bottom: var(--space-xl); }
+        .brand-section h1 { color: var(--primary-dark); font-size: 3.5rem; margin: 0; font-weight: 900; letter-spacing: -2px; }
+        .subtitle { color: var(--primary-color); font-weight: 600; font-size: 1.1rem; }
 
-        .onboarding-card { width: calc(100% - 40px); max-width: 420px; margin: 24px auto 0; padding: 24px; animation: slideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        /* Cartão de formulário: mesmo padrão visual da Edição de Perfil (paleta ph-theme). */
+        .onboarding-card { width: 100%; max-width: 400px; padding: 30px; border-radius: 32px; animation: slideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .onboarding-card.ph-theme { background: var(--pv-card); color: var(--pv-text); border: none; box-shadow: 0 4px 20px rgba(124,92,191,.12); }
 
         .step-content { display: flex; flex-direction: column; gap: 20px; }
-        .step-content h2 { margin: 0; color: var(--pv-accent); font-size: 1.4rem; font-weight: 800; font-family: 'Quicksand', sans-serif; }
+        .step-content h2 { margin: 0; color: var(--pv-accent); font-size: 1.5rem; font-weight: 800; }
         .step-content p { color: var(--pv-sub); font-size: 0.9rem; margin-top: -10px; }
 
         .form-group { display: flex; flex-direction: column; gap: 8px; }
-        .form-group label { font-size: 0.9rem; font-weight: 700; color: var(--pv-accent); margin-left: 5px; opacity: .85; }
+        .form-group label { font-size: 0.85rem; font-weight: 700; color: var(--pv-accent); margin-left: 4px; }
         
         .profile-uploads-grid { display: flex; gap: 15px; align-items: center; margin: 10px 0; }
         .upload-item { flex: 1; display: flex; flex-direction: column; align-items: center; }
