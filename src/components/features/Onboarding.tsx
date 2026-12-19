@@ -6,7 +6,9 @@ import { Camera, Image as ImageIcon, Check } from 'lucide-react';
 import { compressImage } from '../../utils/compressImage';
 
 // Foto de perfil oculta por enquanto (fase de testes). O código fica aqui: basta voltar para true.
-const SHOW_AVATAR_UPLOAD = false;
+const SHOW_AVATAR_UPLOAD = true;
+// Botão de banner oculto por enquanto (fase de testes). O código fica aqui.
+const SHOW_BANNER_UPLOAD = false;
 
 interface OnboardingProps {
   onViewChange: (view: 'discovery') => void;
@@ -133,7 +135,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
                  </button>
                </div>
                )}
-               <div className="upload-item">
+               <div className="upload-item" style={SHOW_BANNER_UPLOAD ? undefined : { display: 'none' }}>
                  <input 
                    type="file" 
                    id="banner-input" 

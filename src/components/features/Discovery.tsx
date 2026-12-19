@@ -520,7 +520,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         /* Recolher/reexibir: a altura anima (grid-template-rows) em vez de sumir de uma vez. */
         .pv-collapse { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .4s cubic-bezier(.4,0,.2,1), opacity .3s ease, visibility .4s; }
         .pv-collapse.collapsed { grid-template-rows: 0fr; opacity: 0; visibility: hidden; pointer-events: none; }
-        .pv-collapse > .pv-grid { min-height: 0; overflow: hidden; }
+        .pv-collapse > .pv-grid { min-height: 0; overflow: visible; }
+        .pv-collapse.collapsed > .pv-grid { overflow: hidden; }
         .pv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
         .pv-grid .empty-msg { grid-column: 1 / -1; }
         .pv-tile { display: flex; flex-direction: column; align-items: center; cursor: pointer; position: relative; animation: pvAppear .6s ease-out both; }
