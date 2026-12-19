@@ -46,13 +46,15 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
   };
 
   return (
-    <div className="onboarding-container">
-      <div className="brand-section">
-        <h1>{t('common.app_name')}</h1>
-        <p className="subtitle">{t('auth.subtitle')}</p>
-      </div>
+    <div className="onboarding-container ph-theme ph-page">
+      <header className="ph-page-header">
+        <div className="brand-section">
+          <h1>{t('common.app_name')}</h1>
+          <p className="subtitle">{t('auth.subtitle')}</p>
+        </div>
+      </header>
 
-      <Card className="onboarding-card glass-panel shadow-glow">
+      <Card className="onboarding-card form-card">
         {step === 'phone' ? (
           <div className="step-content">
             <h2>{t('auth.welcome')}</h2>
@@ -164,31 +166,31 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
       </Card>
       
       <style>{`
-        .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--text-secondary, #666); cursor: pointer; }
-        .social-field-row input { width: 16px; height: 16px; accent-color: var(--primary-color); }
+        /* Mesmo padrão visual da Edição de Perfil (ph-theme / ph-page). */
+        .social-field-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: var(--pv-sub); cursor: pointer; }
+        .social-field-row input { width: 16px; height: 16px; accent-color: var(--pv-accent); }
 
-        .onboarding-container { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-lg); background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg-grey) 100%); font-family: 'Inter', sans-serif; }
-        .brand-section { text-align: center; margin-bottom: var(--space-xl); }
-        .brand-section h1 { color: var(--primary-dark); font-size: 3.5rem; margin: 0; font-weight: 900; letter-spacing: -2px; }
-        .subtitle { color: var(--primary-color); font-weight: 600; font-size: 1.1rem; }
-        
-        .onboarding-card { width: 100%; max-width: 400px; padding: 30px; border-radius: 32px; animation: slideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-        .shadow-glow { box-shadow: 0 20px 60px rgba(138, 136, 251, 0.2); }
-        
+        .onboarding-container { min-height: 100dvh; display: flex; flex-direction: column; background: var(--pv-bg); color: var(--pv-text); font-family: 'Nunito', sans-serif; padding-bottom: 40px; }
+        .brand-section { text-align: left; }
+        .brand-section h1 { color: #fff; font-family: 'Quicksand', sans-serif; font-size: 20px; margin: 0; font-weight: 700; letter-spacing: 0; }
+        .subtitle { color: rgba(255,255,255,.9); font-weight: 600; font-size: 13px; margin: 2px 0 0; }
+
+        .onboarding-card { width: calc(100% - 40px); max-width: 420px; margin: 24px auto 0; padding: 24px; animation: slideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
         .step-content { display: flex; flex-direction: column; gap: 20px; }
-        .step-content h2 { margin: 0; color: var(--primary-dark); font-size: 1.5rem; font-weight: 800; }
-        .step-content p { color: var(--text-secondary); font-size: 0.9rem; margin-top: -10px; }
+        .step-content h2 { margin: 0; color: var(--pv-accent); font-size: 1.4rem; font-weight: 800; font-family: 'Quicksand', sans-serif; }
+        .step-content p { color: var(--pv-sub); font-size: 0.9rem; margin-top: -10px; }
 
-        .form-group { display: flex; flex-direction: column; gap: 6px; }
-        .form-group label { font-size: 0.85rem; font-weight: 700; color: var(--primary-dark); margin-left: 4px; }
+        .form-group { display: flex; flex-direction: column; gap: 8px; }
+        .form-group label { font-size: 0.9rem; font-weight: 700; color: var(--pv-accent); margin-left: 5px; opacity: .85; }
         
         .profile-uploads-grid { display: flex; gap: 15px; align-items: center; margin: 10px 0; }
         .upload-item { flex: 1; display: flex; flex-direction: column; align-items: center; }
         
         .upload-circle-btn, .upload-banner-btn { border: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; transition: all 0.3s; width: 100%; border-radius: 20px; padding: 15px; font-weight: 700; font-size: 0.8rem; }
         
-        .upload-circle-btn.primary { background: var(--primary-color); color: white; }
-        .upload-banner-btn.secondary { background: var(--primary-light); color: var(--primary-dark); }
+        .upload-circle-btn.primary { background: var(--pv-accent); color: white; }
+        .upload-banner-btn.secondary { background: var(--pv-input-bg); color: var(--pv-accent); border: 1.5px solid var(--pv-accent-light); }
         .success { background: #4CAF50 !important; color: white !important; }
         
         @keyframes slideUp {
