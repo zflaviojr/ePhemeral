@@ -169,8 +169,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
 
         .onboarding-container { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-lg); background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg-grey) 100%); font-family: 'Inter', sans-serif; }
         .brand-section { text-align: center; margin-bottom: var(--space-xl); }
-        .brand-section h1 { color: var(--primary-dark); font-size: 3.5rem; margin: 0; font-weight: 900; letter-spacing: -2px; }
-        .subtitle { color: var(--primary-color); font-weight: 600; font-size: 1.1rem; }
+        .brand-section h1 { color: var(--pv-accent, #7c5cbf); font-size: 3.5rem; margin: 0; font-weight: 900; letter-spacing: -2px; }
+        .subtitle { color: var(--pv-sub, #6b5a8a); font-weight: 600; font-size: 1.1rem; }
 
         /* Cartão de formulário: mesmo padrão visual da Edição de Perfil (paleta ph-theme). */
         .onboarding-card { width: 100%; max-width: 400px; padding: 30px; border-radius: 32px; animation: slideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
