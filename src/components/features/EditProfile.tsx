@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
-import { ArrowLeft, Camera } from 'lucide-react';
+import { ArrowLeft, Camera, Trash2 } from 'lucide-react';
 
 interface EditProfileProps {
   onViewChange: (view: 'settings') => void;
@@ -82,6 +82,17 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
             <button type="button" className="edit-img-overlay" onClick={() => document.getElementById('edit-banner')?.click()}>
               <Camera size={26} />
             </button>
+            {formData.banner && (
+              <button
+                type="button"
+                className="banner-remove-btn"
+                aria-label="Remover banner"
+                title="Remover banner"
+                onClick={() => setFormData(prev => ({ ...prev, banner: '' }))}
+              >
+                <Trash2 size={18} />
+              </button>
+            )}
           </div>
           <div className="avatar-edit shadow-md" style={{ backgroundImage: `url(${formData.avatar})` }}>
             <input type="file" id="edit-avatar" hidden accept="image/*" onChange={(e) => handleFileChange(e, 'avatar')} />
@@ -160,6 +171,8 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
         .edit-content { flex: 1; overflow-y: auto; padding: 25px 20px 120px; -webkit-overflow-scrolling: touch; }
         .image-edit { position: relative; margin-bottom: 60px; }
         .banner-edit { height: 150px; background-color: var(--primary-light); background-size: cover; background-position: center; border-radius: 20px; position: relative; overflow: hidden; }
+        .banner-remove-btn { position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .banner-remove-btn:active { transform: scale(.92); }
         .avatar-edit { width: 100px; height: 100px; background-color: white; background-size: cover; background-position: center; border-radius: 50%; border: 4px solid var(--bg-grey); position: absolute; bottom: -50px; left: 20px; z-index: 5; }
         .edit-img-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.25); border: none; color: white; display: flex; align-items: center; justify-content: center; opacity: 1; cursor: pointer; border-radius: inherit; }
         .back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; padding: 8px; border-radius: 50%; -webkit-tap-highlight-color: transparent; }

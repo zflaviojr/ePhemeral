@@ -112,10 +112,12 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
 
         .profile-hero { margin-bottom: var(--space-xl); padding: 0 20px; }
         .banner-mock { height: 130px; background: linear-gradient(45deg, var(--primary-color), var(--primary-dark)); border-radius: 25px; }
-        .profile-info-row { display: flex; align-items: flex-end; gap: var(--space-md); margin-top: -45px; padding: 0 15px; }
+        .profile-info-row { display: flex; align-items: flex-start; gap: var(--space-md); margin-top: -45px; padding: 0 15px; }
         .avatar-large { width: 90px; height: 90px; background: white; border: 4px solid var(--bg-grey); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 800; color: var(--primary-dark); box-shadow: var(--shadow-md); background-size: cover; background-position: center; }
-        .text-info h2 { margin: 0; font-size: 1.3rem; font-weight: 800; }
-        .text-info p { margin: 2px 0 0; color: var(--text-secondary); font-size: 0.9rem; font-weight: 500; }
+        /* Nome e telefone descem para fora da faixa do banner e ficam ao lado da parte de baixo da foto. */
+        .text-info { padding-top: 58px; min-width: 0; }
+        .text-info h2 { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--pv-accent, var(--primary-dark)); line-height: 1.2; overflow-wrap: anywhere; }
+        .text-info p { margin: 4px 0 0; color: var(--pv-sub, var(--text-secondary)); font-size: 0.9rem; font-weight: 600; }
         .welcome-card { margin-top: 15px; border-radius: 20px; padding: 15px; }
         .welcome-card p { margin: 0; font-size: 0.9rem; font-style: italic; color: var(--text-secondary); line-height: 1.4; }
 

@@ -2,6 +2,15 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-19] - Ajustes de salas, cadastro e perfil (melhorias-finais-v0.1)
+- **Sala não validada (`RoomPricing.tsx`, `server.cjs`)**: ao tocar em Verificar, a primeira tela mostra o motivo da recusa (sala não validada ou verificação não concluída). A sala definitiva some no instante do prazo (10 min): o servidor agenda a remoção e a descoberta também esconde a sala quando o prazo passa, sem esperar a próxima poda de 15 s.
+- **Mensagens de sistema (`ChatRoom.tsx`, `index.css`)**: entrada, saída e aviso de mensagem privada esmaecem e recolhem nos últimos 0,8 s, em vez de sumir de uma vez.
+- **Salas da tela principal (`Discovery.tsx`)**: recolher e reexibir Salas Fixas, Salas Efêmeras e Contatos Recentes anima a altura e a opacidade.
+- **Cadastro (`Onboarding.tsx`)**: "Nome" vira "Nome de Exibição"; os checkboxes dizem "no meu perfil". A foto de perfil fica oculta (`SHOW_AVATAR_UPLOAD = false`), sem remover o código.
+- **Reuso de comprovante**: `ALLOW_RECEIPT_REUSE` vem ligado por padrão nesta fase de testes (`ALLOW_RECEIPT_REUSE=false` desliga).
+- **Cartão de perfil (`Settings.tsx`)**: nome e telefone descem para fora da faixa do banner e o nome usa a cor de destaque lilás.
+- **Editor de perfil (`EditProfile.tsx`)**: botão de lixeira no canto inferior direito do banner para remover a imagem.
+
 ## [2026-12-18] - Confirmação automática do Pix e validação de comprovante por data (melhorias-finais-v0.1)
 - **Confirmação do Pix (`server.cjs`, `RoomVerification.tsx`)**: depois do QR Code, o cliente consulta o status a cada 5 s (`get-pix-status`) e o servidor consulta o provedor (no máximo a cada 4 s por cobrança). Quando pago, aparece a mensagem "Pagamento confirmado" logo abaixo do card do QR Code, e o comprovante deixa de ser pedido.
 - **Provedor (`PIX_PROVIDER`)**: `none` (padrão, sem conferência automática) ou `simulate` (só para teste local, confirma após `PIX_SIMULATE_PAID_AFTER_MS`). Para produção falta um PSP com cobrança dinâmica (consulta por txid ou webhook); ver `queryPixProvider`.

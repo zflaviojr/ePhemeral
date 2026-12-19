@@ -16,20 +16,28 @@ interface ChatRoomProps {
 const SYSTEM_MSG_VISIBLE_MS = 10 * 1000;
 
 // Mensagem de sistema ("entrou na sala", "saiu da sala"): some 10 s depois de chegar.
+const SYSTEM_MSG_FADE_MS = 800;
+
+// Mensagem de sistema: esmaece e recolhe nos últimos 0,8 s, depois sai da lista.
 const SystemMessage: React.FC<{ text: string; timestamp: number }> = ({ text, timestamp }) => {
-  const [visible, setVisible] = useState(() => Date.now() - timestamp < SYSTEM_MSG_VISIBLE_MS);
+  const [phase, setPhase] = useState<'in' | 'out' | 'gone'>(() => {
+    const age = Date.now() - timestamp;
+    if (age >= SYSTEM_MSG_VISIBLE_MS) return 'gone';
+    return age >= SYSTEM_MSG_VISIBLE_MS - SYSTEM_MSG_FADE_MS ? 'out' : 'in';
+  });
   useEffect(() => {
-    const remaining = SYSTEM_MSG_VISIBLE_MS - (Date.now() - timestamp);
-    if (remaining <= 0) {
-      setVisible(false);
-      return;
+    const age = Date.now() - timestamp;
+    if (age >= SYSTEM_MSG_VISIBLE_MS) return; // já passou do prazo: o estado inicial já está em 'gone'
+    const timers: number[] = [];
+    if (age < SYSTEM_MSG_VISIBLE_MS - SYSTEM_MSG_FADE_MS) {
+      timers.push(window.setTimeout(() => setPhase('out'), SYSTEM_MSG_VISIBLE_MS - SYSTEM_MSG_FADE_MS - age));
     }
-    const timer = window.setTimeout(() => setVisible(false), remaining);
-    return () => window.clearTimeout(timer);
+    timers.push(window.setTimeout(() => setPhase('gone'), SYSTEM_MSG_VISIBLE_MS - age));
+    return () => timers.forEach(t => window.clearTimeout(t));
   }, [timestamp]);
-  if (!visible) return null;
+  if (phase === 'gone') return null;
   return (
-    <div className="system-msg-center">
+    <div className={`system-msg-center ${phase === 'out' ? 'leaving' : ''}`}>
       <span>{text}</span>
     </div>
   );

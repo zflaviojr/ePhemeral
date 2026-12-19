@@ -38,6 +38,15 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   const [showFixedList, setShowFixedList] = React.useState(true);
   const [showAdhocList, setShowAdhocList] = React.useState(true);
   const [roomToDelete, setRoomToDelete] = React.useState<string | null>(null);
+  // Relógio para esconder salas "não validada" no instante do prazo (sem esperar nova atualização do servidor).
+  const hasUnvalidatedRoom = rooms.some(r => r.verification?.status === 'unvalidated');
+  const [clock, setClock] = React.useState(() => Date.now());
+  useEffect(() => {
+    if (!hasUnvalidatedRoom) return;
+    setClock(Date.now());
+    const id = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasUnvalidatedRoom]);
 
   // Localização: watchPosition em alta precisão. IP só entra como último recurso, marcado como aproximado.
   const LAST_LOC_KEY = 'ephemeral-last-location';
@@ -207,6 +216,9 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
   };
 
   // Cada sala tem o raio definido na criação (em metros). Salas antigas sem raio usam 100 m (padrão anterior).
+  const isExpiredUnvalidated = (r: { verification?: { status?: string }; expiresAt?: number }) =>
+    r.verification?.status === 'unvalidated' && !!r.expiresAt && r.expiresAt <= clock;
+
   const nearbyAdhocRooms = rooms.filter(r => {
     if (r.type !== 'adhoc') return false;
     if (!location || location.approx || !r.lat || !r.lng) return true;
@@ -215,6 +227,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
 
   const nearbyFixedRooms = rooms.filter(r => {
     if (r.type !== 'fixed') return false;
+    if (isExpiredUnvalidated(r)) return false;
     if (!location || location.approx || !r.lat || !r.lng) return true;
     const isOwner = r.createdBy === user?.name;
     const isWithinRange = isWithinRoomRange(location, r.lat, r.lng, r.radius || 50);
@@ -320,7 +333,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               </button>
             </div>
           </div>
-          <div className={`pv-grid ${showFixedList ? '' : 'collapsed'}`}>
+          <div className={`pv-collapse ${showFixedList ? '' : 'collapsed'}`}>
+          <div className="pv-grid">
             {nearbyFixedRooms.map(room => {
               const isOwner = room.createdBy === user?.name;
               const count = countOf(room);
@@ -368,6 +382,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
             })}
             {nearbyFixedRooms.length === 0 && <p className="empty-msg">Nenhuma sala fixa verificada por perto</p>}
           </div>
+          </div>
         </section>
 
         <section className="pv-section">
@@ -383,7 +398,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               </button>
             </div>
           </div>
-          <div className={`pv-grid ${showAdhocList ? '' : 'collapsed'}`}>
+          <div className={`pv-collapse ${showAdhocList ? '' : 'collapsed'}`}>
+          <div className="pv-grid">
             {nearbyAdhocRooms.map(room => {
               const count = countOf(room);
               return (
@@ -400,6 +416,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
               );
             })}
             {nearbyAdhocRooms.length === 0 && <p className="empty-msg">Nenhuma sala efêmera por perto</p>}
+          </div>
           </div>
         </section>
 
@@ -500,8 +517,11 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
         .pv-icon-btn.add { background: var(--pv-accent); color: #fff; }
         .pv-icon-btn:active { transform: scale(.9); }
 
-        .pv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; transition: opacity .35s ease; }
-        .pv-grid.collapsed { display: none; }
+        /* Recolher/reexibir: a altura anima (grid-template-rows) em vez de sumir de uma vez. */
+        .pv-collapse { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .4s cubic-bezier(.4,0,.2,1), opacity .3s ease, visibility .4s; }
+        .pv-collapse.collapsed { grid-template-rows: 0fr; opacity: 0; visibility: hidden; pointer-events: none; }
+        .pv-collapse > .pv-grid { min-height: 0; overflow: hidden; }
+        .pv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
         .pv-grid .empty-msg { grid-column: 1 / -1; }
         .pv-tile { display: flex; flex-direction: column; align-items: center; cursor: pointer; position: relative; animation: pvAppear .6s ease-out both; }
         .pv-tile.pending { opacity: .6; cursor: default; }

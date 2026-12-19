@@ -56,7 +56,8 @@ const RATE_PER_SECOND = 10;                       // recarga por segundo
 //   VERIFICATIONS_DIR  pasta onde ficam os comprovantes enviados (padrão: ./verifications)
 //   PIX_PROVIDER       confirmação automática do Pix: "none" (padrão, sem conferência automática)
 //                      ou "simulate" (só para teste local, confirma sozinho após PIX_SIMULATE_PAID_AFTER_MS)
-//   ALLOW_RECEIPT_REUSE  "true" permite reutilizar o mesmo comprovante (modo teste). Padrão: false (produção).
+//   ALLOW_RECEIPT_REUSE  "true" permite reutilizar o mesmo comprovante (modo teste). Padrão: true nesta fase de testes
+//                      (use ALLOW_RECEIPT_REUSE=false para voltar à regra de produção).
 // Chave Pix padrão (aleatória, recebedora). PIX_KEY, se definida, tem prioridade.
 const DEFAULT_PIX_KEY = '8844f960-7027-4ea6-a954-3714988c4df2';
 const PIX_KEY = (process.env.PIX_KEY || DEFAULT_PIX_KEY).trim();
@@ -67,7 +68,8 @@ const ADMIN_TOKEN = (process.env.ADMIN_TOKEN || '').trim();
 const PIX_PROVIDER = (process.env.PIX_PROVIDER || 'none').trim().toLowerCase();
 const PIX_SIMULATE_PAID_AFTER_MS = Number(process.env.PIX_SIMULATE_PAID_AFTER_MS) || 15 * 1000;
 const PIX_STATUS_MIN_INTERVAL_MS = 4000;            // consulta ao provedor no máximo a cada 4 s por cobrança
-const ALLOW_RECEIPT_REUSE = /^(1|true|yes)$/i.test((process.env.ALLOW_RECEIPT_REUSE || '').trim());
+// Fase de testes: reuso de comprovante liberado por padrão. Defina ALLOW_RECEIPT_REUSE=false para desligar.
+const ALLOW_RECEIPT_REUSE = /^(1|true|yes)$/i.test((process.env.ALLOW_RECEIPT_REUSE ?? 'true').trim());
 const VERIFICATIONS_DIR = process.env.VERIFICATIONS_DIR || path.join(__dirname, 'verifications');
 const MAX_PROOF_LENGTH = 4 * 1024 * 1024;         // comprovante/documento em base64 (chars)
 const MAX_PAID_TEXT = 12;
@@ -852,6 +854,13 @@ function finalizeVerification(room, attempts, outcome) {
     setVerification(room, { status, attempts, reason: outcome.reason, decidedAt: now });
     room.expiresAt = now + UNVALIDATED_TTL_MS; // some da descoberta em 10 min
     setLatestVerificationStatus(room.id, 'unvalidated', outcome.reason);
+    // Remoção no instante exato do prazo (além da poda periódica de 15 s).
+    const roomId = room.id;
+    const expiresAt = room.expiresAt;
+    setTimeout(() => {
+      const current = rooms.get(roomId);
+      if (current && current.expiresAt === expiresAt) removeRoom(current, 'expired');
+    }, UNVALIDATED_TTL_MS + 50);
   } else {
     status = 'not_validated';
     room.isPending = false;

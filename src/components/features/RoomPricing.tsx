@@ -61,6 +61,15 @@ export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext
       </header>
 
       <div className="pricing-body">
+        {(room?.verification?.status === 'not_validated' || room?.verification?.status === 'unvalidated') && (
+          <div className={`pricing-reason ${room.verification.status === 'unvalidated' ? 'final' : ''}`} role="alert">
+            <strong>{room.verification.status === 'unvalidated' ? 'Sala não validada' : 'Verificação não concluída'}</strong>
+            <p>{room.verification.reason || 'O comprovante ou o documento não pôde ser conferido.'}</p>
+            {room.verification.status === 'unvalidated'
+              ? <p className="pricing-reason-note">Ela some da descoberta em 10 minutos.</p>
+              : <p className="pricing-reason-note">Você pode enviar outro comprovante e o documento.</p>}
+          </div>
+        )}
         <div className="pricing-hero">
           <Sparkles size={22} />
           <div>
@@ -128,6 +137,11 @@ export const RoomPricing: React.FC<RoomPricingProps> = ({ roomId, onBack, onNext
       <style>{`
         .pricing-screen { min-height: 100dvh; background: var(--pv-bg); color: var(--pv-text); font-family: 'Nunito', sans-serif; padding-bottom: 40px; }
         .pricing-header { display: flex; align-items: center; gap: 12px; padding: 16px 20px 22px; background: var(--pv-header); color: #fff; }
+        .pricing-reason { background: rgba(255, 126, 103, .12); border: 1px solid rgba(255, 126, 103, .35); color: var(--pv-text); border-radius: 18px; padding: 14px 16px; margin-bottom: 14px; font-size: 14px; line-height: 1.45; }
+        .pricing-reason strong { color: #E0553D; font-weight: 800; }
+        .pricing-reason p { margin: 6px 0 0; }
+        .pricing-reason-note { font-size: 12px; opacity: .8; }
+        .pricing-reason.final { background: rgba(224, 85, 61, .14); }
         .pricing-header h1 { font-family: 'Quicksand', sans-serif; font-size: 20px; margin: 0; font-weight: 700; }
         .pricing-header p { margin: 2px 0 0; font-size: 13px; opacity: .9; }
         .pricing-back { background: rgba(255,255,255,.18); border: none; color: #fff; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }

@@ -5,6 +5,9 @@ import { Button, Card } from '../base/Base';
 import { Camera, Image as ImageIcon, Check } from 'lucide-react';
 import { compressImage } from '../../utils/compressImage';
 
+// Foto de perfil oculta por enquanto (fase de testes). O código fica aqui: basta voltar para true.
+const SHOW_AVATAR_UPLOAD = false;
+
 interface OnboardingProps {
   onViewChange: (view: 'discovery') => void;
 }
@@ -66,7 +69,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
             <h2>{t('auth.creating_profile')}</h2>
             
             <div className="form-group">
-              <label>{t('auth.name')}</label>
+              <label>Nome de Exibição</label>
               <input 
                 className="input-base"
                 type="text" 
@@ -97,15 +100,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
               />
               <label className="social-field-row">
                 <input type="checkbox" checked={formData.showInstagram} onChange={(e) => setFormData({...formData, showInstagram: e.target.checked})} />
-                Mostrar Instagram no meu cartão
+                Mostrar Instagram no meu perfil
               </label>
               <label className="social-field-row">
                 <input type="checkbox" checked={formData.showWhatsapp} onChange={(e) => setFormData({...formData, showWhatsapp: e.target.checked})} />
-                Mostrar meu WhatsApp no meu cartão
+                Mostrar meu WhatsApp no meu perfil
               </label>
             </div>
 
             <div className="profile-uploads-grid">
+               {SHOW_AVATAR_UPLOAD && (
                <div className="upload-item">
                  <input 
                    type="file" 
@@ -128,6 +132,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
                    <span>{t('auth.upload_avatar', 'Foto')}</span>
                  </button>
                </div>
+               )}
                <div className="upload-item">
                  <input 
                    type="file" 
