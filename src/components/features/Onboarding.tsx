@@ -174,14 +174,18 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
 
         /* Cartão de formulário: mesmo padrão visual da Edição de Perfil (paleta ph-theme). */
         .onboarding-card { width: 100%; max-width: 400px; padding: 30px; border-radius: 32px; animation: slideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-        .onboarding-card.ph-theme { background: var(--pv-card); color: var(--pv-text); border: none; box-shadow: 0 4px 20px rgba(124,92,191,.12); }
+        /* Mesmas medidas e cores do formulário de Editar Perfil. */
+        .onboarding-card.ph-theme { background: var(--pv-card); color: var(--pv-text); border: none; box-shadow: 0 4px 20px rgba(124,92,191,.12); border-radius: 24px; padding: 20px; font-family: 'Nunito', sans-serif; }
+        .onboarding-card.ph-theme .input-base { background: var(--pv-input-bg); color: var(--pv-text); border: 1.5px solid var(--pv-accent-light); border-radius: 16px; padding: 12px; font-family: 'Nunito', sans-serif; font-size: 1rem; outline: none; }
+        .onboarding-card.ph-theme .input-base:focus { border-color: var(--pv-accent); }
+        .onboarding-card.ph-theme textarea.input-base { min-height: 100px; resize: none; }
 
         .step-content { display: flex; flex-direction: column; gap: 20px; }
-        .step-content h2 { margin: 0; color: var(--pv-accent); font-size: 1.5rem; font-weight: 800; }
+        .step-content h2 { margin: 0; color: var(--pv-accent); font-size: 20px; font-weight: 700; font-family: 'Quicksand', sans-serif; }
         .step-content p { color: var(--pv-sub); font-size: 0.9rem; margin-top: -10px; }
 
         .form-group { display: flex; flex-direction: column; gap: 8px; }
-        .form-group label { font-size: 0.85rem; font-weight: 700; color: var(--pv-accent); margin-left: 4px; }
+        .form-group label { font-size: 0.9rem; font-weight: 700; color: var(--pv-accent); margin-left: 5px; }
         
         .profile-uploads-grid { display: flex; gap: 15px; align-items: center; margin: 10px 0; }
         .upload-item { flex: 1; display: flex; flex-direction: column; align-items: center; }
