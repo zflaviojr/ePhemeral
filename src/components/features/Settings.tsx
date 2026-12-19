@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { User, Moon, Sun, ChevronRight, ChevronLeft, X } from 'lucide-react';
+import { applyDarkMode, getStoredDarkMode } from '../../utils/theme';
 
 interface SettingsProps {
   onViewChange: (view: 'discovery' | 'edit-profile') => void;
@@ -11,12 +12,13 @@ interface SettingsProps {
 export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
   const { user } = useEphemeralStore();
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(getStoredDarkMode);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const toggleDarkMode = () => {
-    setIsDarkMode(!isDarkMode);
-    document.documentElement.setAttribute('data-theme', !isDarkMode ? 'dark' : 'light');
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    applyDarkMode(next);
   };
 
   const confirmLogout = () => {

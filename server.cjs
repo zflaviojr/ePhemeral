@@ -54,6 +54,9 @@ const RATE_PER_SECOND = 10;                       // recarga por segundo
 //   PROMO_START        início da promoção (ISO 8601). Padrão: lançamento v0 (10/12/2026)
 //   ADMIN_TOKEN        token das rotas /admin (liberar ou recusar salas)
 //   VERIFICATIONS_DIR  pasta onde ficam os comprovantes enviados (padrão: ./verifications)
+//   PIX_PROVIDER       confirmação automática do Pix: "none" (padrão, sem conferência automática)
+//                      ou "simulate" (só para teste local, confirma sozinho após PIX_SIMULATE_PAID_AFTER_MS)
+//   ALLOW_RECEIPT_REUSE  "true" permite reutilizar o mesmo comprovante (modo teste). Padrão: false (produção).
 // Chave Pix padrão (aleatória, recebedora). PIX_KEY, se definida, tem prioridade.
 const DEFAULT_PIX_KEY = '8844f960-7027-4ea6-a954-3714988c4df2';
 const PIX_KEY = (process.env.PIX_KEY || DEFAULT_PIX_KEY).trim();
@@ -61,6 +64,10 @@ const PIX_AMOUNT = (process.env.PIX_AMOUNT || '').trim();
 const PIX_MERCHANT_NAME = (process.env.PIX_MERCHANT_NAME || 'ePhemeral').trim();
 const PIX_MERCHANT_CITY = (process.env.PIX_MERCHANT_CITY || 'SAO PAULO').trim();
 const ADMIN_TOKEN = (process.env.ADMIN_TOKEN || '').trim();
+const PIX_PROVIDER = (process.env.PIX_PROVIDER || 'none').trim().toLowerCase();
+const PIX_SIMULATE_PAID_AFTER_MS = Number(process.env.PIX_SIMULATE_PAID_AFTER_MS) || 15 * 1000;
+const PIX_STATUS_MIN_INTERVAL_MS = 4000;            // consulta ao provedor no máximo a cada 4 s por cobrança
+const ALLOW_RECEIPT_REUSE = /^(1|true|yes)$/i.test((process.env.ALLOW_RECEIPT_REUSE || '').trim());
 const VERIFICATIONS_DIR = process.env.VERIFICATIONS_DIR || path.join(__dirname, 'verifications');
 const MAX_PROOF_LENGTH = 4 * 1024 * 1024;         // comprovante/documento em base64 (chars)
 const MAX_PAID_TEXT = 12;
@@ -71,7 +78,7 @@ const INACTIVITY_MS = Number(process.env.INACTIVITY_MS) || 10 * 60 * 1000; // re
 // Verificação assíncrona: fila consumida por VERIFY_CONCURRENCY worker(s), com OCR no comprovante.
 const VERIFY_CONCURRENCY = Math.max(1, Number(process.env.VERIFY_CONCURRENCY) || 1);
 const VERIFY_MAX_ATTEMPTS = 2;               // após a 2ª tentativa sem validação, a sala fica não validada
-const UNVALIDATED_TTL_MS = 10 * 60 * 1000;   // sala não validada definitivamente some em 10 min
+const UNVALIDATED_TTL_MS = Number(process.env.UNVALIDATED_TTL_MS) || 10 * 60 * 1000; // sala não validada definitivamente some em 10 min
 const VERIFY_RECORDS_FILE = process.env.VERIFY_RECORDS_FILE || path.join(__dirname, 'verification-records.json');
 const REPORT_EMAIL = (process.env.REPORT_EMAIL || '').trim(); // destino do relatório de não validadas (definido no ambiente, não no código)
 const SMTP_HOST = (process.env.SMTP_HOST || '').trim();
@@ -533,7 +540,7 @@ function saveVerificationRequest(room, { paymentProof, idDoc, paidCents, receipt
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const dir = path.join(VERIFICATIONS_DIR, room.id, stamp);
   fs.mkdirSync(dir, { recursive: true });
-  writeProof(dir, 'comprovante-pagamento', paymentProof);
+  if (paymentProof) writeProof(dir, 'comprovante-pagamento', paymentProof);
   if (idDoc) writeProof(dir, 'documento-proprietario', idDoc);
   writeVerificationMeta(dir, {
     roomId: room.id,
@@ -547,8 +554,72 @@ function saveVerificationRequest(room, { paymentProof, idDoc, paidCents, receipt
     paidCents,
     promo: room.charge.promo,
     receiptHash,
+    paidVia: room.charge.paidVia || 'receipt',
     amountMatches: paidCents === room.charge.amountCents,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Confirmação do Pix (polling). O servidor consulta o provedor e o cliente consulta o servidor.
+// "none": nenhuma conferência automática; a sala depende do comprovante.
+// "simulate": só para teste local; marca como paga depois de PIX_SIMULATE_PAID_AFTER_MS.
+// Produção: trocar queryPixProvider por um PSP com cobrança dinâmica (consulta por txid ou webhook).
+// ---------------------------------------------------------------------------
+function queryPixProvider(charge, now = Date.now()) {
+  if (PIX_PROVIDER === 'simulate') {
+    return now - charge.createdAt >= PIX_SIMULATE_PAID_AFTER_MS ? { paid: true, paidAt: now } : { paid: false };
+  }
+  return { paid: false };
+}
+
+function refreshPixStatus(room) {
+  const charge = room.charge;
+  if (!charge || charge.status === 'paid') return;
+  const now = Date.now();
+  if (charge.lastCheckedAt && now - charge.lastCheckedAt < PIX_STATUS_MIN_INTERVAL_MS) return;
+  charge.lastCheckedAt = now;
+  try {
+    const result = queryPixProvider(charge, now);
+    if (result.paid) {
+      charge.status = 'paid';
+      charge.paidAt = result.paidAt;
+      charge.paidVia = 'provider';
+      schedulePersist();
+      console.log(`[PIX] Pagamento confirmado pelo provedor na sala ${room.id}.`);
+    }
+  } catch (err) {
+    console.error(`[PIX] Falha ao consultar o provedor da sala ${room.id}:`, err.message);
+  }
+}
+
+// Dia (YYYY-MM-DD) no fuso de Brasília, para comparar com a data impressa no comprovante.
+const BR_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+const brDay = (ts) => BR_DAY.format(new Date(ts));
+
+const PT_MONTHS = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+
+// Datas (YYYY-MM-DD) encontradas no texto do comprovante: "18/12/2026", "18/12/26" ou "18 de dez. de 2026".
+function receiptDates(text) {
+  const days = [];
+  const push = (y, m, d) => {
+    if (m < 1 || m > 12 || d < 1 || d > 31) return;
+    days.push(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+  };
+  for (const m of text.matchAll(/\b(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/g)) {
+    const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    push(year, Number(m[2]), Number(m[1]));
+  }
+  for (const m of text.matchAll(/\b(\d{1,2})\s+(?:de\s+)?([a-zA-Z]{3})[a-zA-Z]*\.?\s+(?:de\s+)?(\d{4})\b/g)) {
+    const month = PT_MONTHS[m[2].toLowerCase()];
+    if (month) push(Number(m[3]), month, Number(m[1]));
+  }
+  return days;
+}
+
+// Data mais recente do comprovante. Null se o OCR não achou nenhuma data.
+function latestReceiptDay(text) {
+  const days = receiptDates(text);
+  return days.length ? days.sort().pop() : null;
 }
 
 function writeVerificationMeta(dir, meta) {
@@ -609,10 +680,48 @@ function ocrWorker() {
   }
   return ocrWorkerPromise;
 }
+// Tempo máximo do OCR: um arquivo inválido não pode travar a fila de verificação.
+const OCR_TIMEOUT_MS = Number(process.env.OCR_TIMEOUT_MS) || 60 * 1000;
+
+// Confere a assinatura do arquivo (PNG, JPEG ou WEBP) antes do OCR. Arquivo inválido não chega ao Tesseract.
+function imageLooksValid(buf) {
+  if (buf.length < 12) return false;
+  const png = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const jpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const webp = buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+  return png || jpeg || webp;
+}
+
+// Um erro interno do Tesseract (arquivo truncado etc.) não pode derrubar o servidor.
+process.on('uncaughtException', (err) => {
+  if (err && typeof err.stack === 'string' && /tesseract/i.test(err.stack)) {
+    console.error('[VERIFY] Erro interno do OCR (ignorado):', err.message);
+    ocrWorkerPromise = null;
+    return;
+  }
+  console.error('[FATAL]', err);
+  process.exit(1);
+});
+
 async function ocrText(filePath) {
+  if (!imageLooksValid(fs.readFileSync(filePath))) throw new Error('invalid_image');
   const worker = await ocrWorker();
-  const { data } = await worker.recognize(filePath);
-  return data?.text || '';
+  let timer;
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('ocr_timeout')), OCR_TIMEOUT_MS); });
+  try {
+    const { data } = await Promise.race([worker.recognize(filePath), timeout]);
+    return data?.text || '';
+  } catch (err) {
+    if (err.message === 'ocr_timeout') {
+      // Worker travado: descarta e cria outro na próxima leitura.
+      const stuck = ocrWorkerPromise;
+      ocrWorkerPromise = null;
+      stuck?.then((w) => w.terminate()).catch(() => {});
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Valores em reais encontrados no texto, em centavos ("19,90", "19.90", "1.019,90").
@@ -641,7 +750,35 @@ async function checkPaymentReceipt(room, dir) {
     return { ...base, ok: false, reason: `O valor ${centsLabelServer(expected)} da cobrança não foi encontrado no comprovante.` };
   }
   if (!pixFound) return { ...base, ok: false, reason: 'O comprovante não parece ser de uma transferência Pix.' };
-  return { ...base, ok: true, reason: null };
+  // Data: o comprovante precisa ser desta cobrança (mesmo dia ou depois). Comprovante antigo já foi usado.
+  // Com ALLOW_RECEIPT_REUSE (modo teste) essa conferência não se aplica.
+  const receiptDay = latestReceiptDay(normalized);
+  const dateOk = !!receiptDay && receiptDay >= brDay(room.charge.createdAt);
+  if (!ALLOW_RECEIPT_REUSE) {
+    if (!receiptDay) return { ...base, receiptDay, ok: false, reason: 'Não foi possível ler a data do comprovante. Envie um comprovante com data visível.' };
+    if (!dateOk) return { ...base, receiptDay, ok: false, reason: 'Este comprovante é anterior a esta cobrança e já foi usado. Envie o comprovante do pagamento atual.' };
+  }
+  return { ...base, receiptDay, dateOk, ok: true, reason: null };
+}
+
+// Documento de identidade (OCR): precisa parecer um documento oficial e citar o nome do proprietário.
+// Sem essa conferência a sala não é liberada.
+function stripAccents(text) {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+async function checkIdDocument(room, dir) {
+  const file = fs.readdirSync(dir).find((f) => f.startsWith('documento-proprietario.'));
+  if (!file) return { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
+  const text = stripAccents(await ocrText(path.join(dir, file))).replace(/\s+/g, ' ').toUpperCase();
+  if (text.trim().length < 10) return { ok: false, reason: 'Não foi possível ler o documento. Envie uma foto nítida.' };
+  if (!/REPUBLICA|REGISTRO GERAL|CARTEIRA NACIONAL|HABILITACAO|PASSAPORTE|IDENTIDADE|CPF/.test(text)) {
+    return { ok: false, reason: 'A foto não parece ser de documento de identidade (RG, CNH ou passaporte).' };
+  }
+  const firstName = stripAccents(String(room.createdBy || '')).trim().split(/\s+/)[0]?.toUpperCase();
+  if (firstName && firstName.length >= 3 && !text.includes(firstName)) {
+    return { ok: false, reason: 'O nome no documento não confere com o nome do proprietário.' };
+  }
+  return { ok: true, reason: null };
 }
 
 function centsLabelServer(cents) {
@@ -679,7 +816,17 @@ async function processVerification(roomId) {
   const attempts = room.verification.attempts || 1;
   let outcome;
   try {
-    outcome = dir ? await checkPaymentReceipt(room, dir) : { ok: false, reason: 'Comprovante não encontrado. Envie novamente.' };
+    if (room.charge.paidVia === 'provider' && room.charge.status === 'paid') {
+      // Pagamento confirmado pelo provedor: não há comprovante para ler.
+      outcome = { ok: true, reason: null };
+    } else {
+      outcome = dir ? await checkPaymentReceipt(room, dir) : { ok: false, reason: 'Comprovante não encontrado. Envie novamente.' };
+    }
+    // Pagamento conferido: o documento de identidade também precisa ser conferido para liberar a sala.
+    if (outcome.ok) {
+      const idOutcome = dir ? await checkIdDocument(room, dir) : { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
+      if (!idOutcome.ok) outcome = { ...outcome, ok: false, reason: idOutcome.reason };
+    }
   } catch (err) {
     console.error(`[VERIFY] OCR falhou na sala ${roomId}:`, err.message);
     outcome = { ok: false, reason: 'Não foi possível analisar o comprovante agora. Envie novamente.', error: err.message };
@@ -998,6 +1145,7 @@ io.on('connection', (socket) => {
     const tier = tierFor(payload?.durationKey);
     if (!tier) return reply({ ok: false, error: 'invalid_duration' });
     if (room.durationKey !== tier.key) {
+      if (room.charge?.status === 'paid') return reply({ ok: false, error: 'already_paid' });
       const limitCode = roomLimitError(room.createdById, roomBucket({ type: 'fixed', durationKey: tier.key }), room.id);
       if (limitCode) return reply({ ok: false, error: limitCode });
       room.durationKey = tier.key;
@@ -1028,9 +1176,11 @@ io.on('connection', (socket) => {
         amountCents: currentPriceCents(tier),
         promo: promoActive(),
         createdAt: Date.now(),
+        status: 'pending',
       };
       schedulePersist();
     }
+    refreshPixStatus(room);
     const amount = (room.charge.amountCents / 100).toFixed(2);
     reply({
       ok: true,
@@ -1042,7 +1192,20 @@ io.on('connection', (socket) => {
       durationLabel: tier.label,
       merchantName: cfg.name,
       brCode: buildPixPayload({ ...cfg, amount, txid: room.charge.txid }),
+      status: room.charge.status || 'pending',
+      paidAt: room.charge.paidAt ?? null,
     });
+  });
+
+  // Consulta de status do Pix feita pelo cliente em intervalo curto (o servidor consulta o provedor).
+  socket.on('get-pix-status', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const room = rooms.get(str(payload?.roomId, MAX_ID_LENGTH));
+    if (!room) return reply({ ok: false, error: 'room_not_found' });
+    if (!socket.userId || room.createdById !== socket.userId) return reply({ ok: false, error: 'forbidden' });
+    if (!room.charge) return reply({ ok: false, error: 'charge_not_found' });
+    refreshPixStatus(room);
+    reply({ ok: true, status: room.charge.status || 'pending', paidAt: room.charge.paidAt ?? null });
   });
 
   // Envio da verificação: comprovante de PAGAMENTO (obrigatório), valor informado a partir do comprovante
@@ -1063,30 +1226,45 @@ io.on('connection', (socket) => {
     const attempts = (room.verification?.attempts || 0) + 1;
     if (attempts > VERIFY_MAX_ATTEMPTS) return reply({ ok: false, error: 'attempts_exhausted' });
     if (!room.charge) return reply({ ok: false, error: 'charge_not_found' });
-    if (!isProofDataUrl(payload?.paymentProof)) return reply({ ok: false, error: 'payment_proof_required' });
+    // Documento de identidade é obrigatório: sem ele a sala não entra em conferência.
+    const idDoc = isProofDataUrl(payload?.idDoc) ? payload.idDoc : null;
+    if (!idDoc) return reply({ ok: false, error: 'id_doc_required' });
+    // Pix confirmado pelo provedor: não precisa de comprovante.
+    refreshPixStatus(room);
+    const providerPaid = room.charge.status === 'paid' && room.charge.paidVia === 'provider';
 
-    // Valor do comprovante precisa ser o da cobrança desta sala (tempo de vida escolhido).
-    const paidCents = parsePaidCents(payload?.paidAmount);
-    if (paidCents === null) return reply({ ok: false, error: 'paid_amount_invalid' });
-    if (paidCents !== room.charge.amountCents) {
-      return reply({ ok: false, error: 'amount_mismatch', expectedCents: room.charge.amountCents, paidCents });
+    let paymentProof = null;
+    let paidCents = room.charge.amountCents;
+    let receiptHash = null;
+    if (!providerPaid) {
+      if (!isProofDataUrl(payload?.paymentProof)) return reply({ ok: false, error: 'payment_proof_required' });
+
+      // Valor do comprovante precisa ser o da cobrança desta sala (tempo de vida escolhido).
+      paidCents = parsePaidCents(payload?.paidAmount);
+      if (paidCents === null) return reply({ ok: false, error: 'paid_amount_invalid' });
+      if (paidCents !== room.charge.amountCents) {
+        return reply({ ok: false, error: 'amount_mismatch', expectedCents: room.charge.amountCents, paidCents });
+      }
+
+      // Reuso de comprovante: bloqueado em produção (ALLOW_RECEIPT_REUSE=false).
+      receiptHash = crypto.createHash('sha256').update(payload.paymentProof).digest('hex');
+      if (!ALLOW_RECEIPT_REUSE) {
+        // Um mesmo comprovante não serve para duas salas.
+        const reused = Array.from(rooms.values()).some((r) => r.id !== room.id && r.charge?.receiptHash === receiptHash);
+        if (reused) return reply({ ok: false, error: 'receipt_already_used' });
+        // Nova tentativa exige outro comprovante (não o mesmo já analisado).
+        if (room.charge.receiptHash === receiptHash) return reply({ ok: false, error: 'same_receipt' });
+      }
+      paymentProof = payload.paymentProof;
     }
 
-    // Um mesmo comprovante não serve para duas salas.
-    const receiptHash = crypto.createHash('sha256').update(payload.paymentProof).digest('hex');
-    const reused = Array.from(rooms.values()).some((r) => r.id !== room.id && r.charge?.receiptHash === receiptHash);
-    if (reused) return reply({ ok: false, error: 'receipt_already_used' });
-    // Nova tentativa exige outro comprovante (não o mesmo já analisado).
-    if (room.charge.receiptHash === receiptHash) return reply({ ok: false, error: 'same_receipt' });
-
-    const idDoc = isProofDataUrl(payload?.idDoc) ? payload.idDoc : null;
     try {
-      saveVerificationRequest(room, { paymentProof: payload.paymentProof, idDoc, paidCents, receiptHash, attempt: attempts });
+      saveVerificationRequest(room, { paymentProof, idDoc, paidCents, receiptHash, attempt: attempts });
     } catch (err) {
       console.error(`[VERIFY] Falha ao salvar comprovante da sala ${room.id}:`, err.message);
       return reply({ ok: false, error: 'save_failed' });
     }
-    room.charge.receiptHash = receiptHash;
+    if (receiptHash) room.charge.receiptHash = receiptHash;
     room.charge.paidCents = paidCents;
     room.charge.submittedAt = Date.now();
     room.isPending = true;
@@ -1256,6 +1434,7 @@ resumeQueuedVerifications();
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Ephemeral Backend running on port ${PORT}`);
+  console.log(`[PIX] provedor=${PIX_PROVIDER}, ALLOW_RECEIPT_REUSE=${ALLOW_RECEIPT_REUSE}`);
 });
 
 // Encerramento limpo: grava salas fixas pendentes antes de sair.

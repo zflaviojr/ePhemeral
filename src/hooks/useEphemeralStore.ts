@@ -126,8 +126,10 @@ interface EphemeralState {
   pruneRecentInteractions: () => void;
   joinRoom: (roomId: string, user: User) => void;
   leaveRoom: (roomId: string, userId: string) => void;
-  submitVerification: (roomId: string, paymentProof: string, idDoc: string | null, paidAmount: string) => Promise<VerificationResult>;
+  // paymentProof e paidAmount são null quando o Pix já foi confirmado pelo provedor (sem comprovante).
+  submitVerification: (roomId: string, paymentProof: string | null, idDoc: string | null, paidAmount: string | null) => Promise<VerificationResult>;
   getPixPayment: (roomId: string) => Promise<PixPayment>;
+  getPixStatus: (roomId: string) => Promise<PixStatus>;
   setRoomDuration: (roomId: string, durationKey: DurationKey) => Promise<{ ok: boolean; error?: string }>;
   getPricing: () => Promise<PricingInfo>;
   deleteRoom: (roomId: string) => void;
@@ -138,8 +140,10 @@ interface EphemeralState {
 export type DurationKey = '1h' | '12h' | '24h' | '30d' | '1y';
 
 export type PixPayment =
-  | { ok: true; key: string; amount: string; amountCents: number; promo: boolean; durationKey: DurationKey; durationLabel: string; merchantName: string; brCode: string }
+  | { ok: true; key: string; amount: string; amountCents: number; promo: boolean; durationKey: DurationKey; durationLabel: string; merchantName: string; brCode: string; status: 'pending' | 'paid'; paidAt: number | null }
   | { ok: false; error: string };
+
+export type PixStatus = { ok: true; status: 'pending' | 'paid'; paidAt: number | null } | { ok: false; error: string };
 
 export interface PricingTier {
   key: DurationKey;
@@ -547,6 +551,15 @@ export const useEphemeralStore = create<EphemeralState>()(
         const { socket } = get();
         if (!socket) return resolve({ ok: false, error: 'offline' });
         socket.timeout(8000).emit('get-pix-payment', { roomId }, (err: Error | null, res: PixPayment) => {
+          resolve(err ? { ok: false, error: 'timeout' } : res);
+        });
+      }),
+
+      // Polling do status do Pix (o servidor consulta o provedor de pagamento).
+      getPixStatus: (roomId: string) => new Promise<PixStatus>((resolve) => {
+        const { socket } = get();
+        if (!socket) return resolve({ ok: false, error: 'offline' });
+        socket.timeout(8000).emit('get-pix-status', { roomId }, (err: Error | null, res: PixStatus) => {
           resolve(err ? { ok: false, error: 'timeout' } : res);
         });
       }),

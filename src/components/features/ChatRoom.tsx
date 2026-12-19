@@ -13,6 +13,28 @@ interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
 }
 
+const SYSTEM_MSG_VISIBLE_MS = 10 * 1000;
+
+// Mensagem de sistema ("entrou na sala", "saiu da sala"): some 10 s depois de chegar.
+const SystemMessage: React.FC<{ text: string; timestamp: number }> = ({ text, timestamp }) => {
+  const [visible, setVisible] = useState(() => Date.now() - timestamp < SYSTEM_MSG_VISIBLE_MS);
+  useEffect(() => {
+    const remaining = SYSTEM_MSG_VISIBLE_MS - (Date.now() - timestamp);
+    if (remaining <= 0) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(false), remaining);
+    return () => window.clearTimeout(timer);
+  }, [timestamp]);
+  if (!visible) return null;
+  return (
+    <div className="system-msg-center">
+      <span>{text}</span>
+    </div>
+  );
+};
+
 export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
   // Assina só os campos usados aqui: sem isso, a sala (montada mesmo oculta)
@@ -228,11 +250,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
             </div>
             {messages.map((msg) => {
               if (msg.senderId === 'system') {
-                return (
-                  <div key={msg.id} className="system-msg-center">
-                    <span>{msg.text}</span>
-                  </div>
-                );
+                return <SystemMessage key={msg.id} text={msg.text} timestamp={msg.timestamp} />;
               }
 
               const age = Date.now() - msg.timestamp;

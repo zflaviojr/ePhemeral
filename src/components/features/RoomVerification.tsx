@@ -25,6 +25,7 @@ const PIX_ERRORS: Record<string, string> = {
 const SUBMIT_ERRORS: Record<string, string> = {
   paid_amount_invalid: 'Informe o valor pago, como 0,99 ou 29,99.',
   payment_proof_required: 'Anexe o comprovante de pagamento.',
+  id_doc_required: 'Anexe o documento de identidade do proprietário.',
   charge_not_found: 'Gere a cobrança Pix antes de enviar o comprovante.',
   receipt_already_used: 'Este comprovante já foi usado em outra sala.',
   save_failed: 'Não foi possível salvar o comprovante. Tente novamente.',
@@ -45,10 +46,11 @@ const centsLabel = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.'
 // Fluxo de verificação: 1) pagar via Pix, 2) enviar o comprovante de PAGAMENTO e o documento.
 export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, roomId }) => {
   const { t } = useTranslation();
-  const { rooms, submitVerification, getPixPayment } = useEphemeralStore();
+  const { rooms, submitVerification, getPixPayment, getPixStatus } = useEphemeralStore();
   const room = rooms.find(r => r.id === roomId);
 
   const [pix, setPix] = useState<PixPayment | null>(null);
+  const [paidConfirmed, setPaidConfirmed] = useState(false);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [paymentProof, setPaymentProof] = useState<string | null>(null);
@@ -62,9 +64,27 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
 
   useEffect(() => {
     let cancelled = false;
-    getPixPayment(roomId).then(res => { if (!cancelled) setPix(res); });
+    getPixPayment(roomId).then(res => {
+      if (cancelled) return;
+      setPix(res);
+      if (res.ok && res.status === 'paid') setPaidConfirmed(true);
+    });
     return () => { cancelled = true; };
   }, [roomId, getPixPayment]);
+
+  // Polling: enquanto o Pix não foi confirmado, o cliente pergunta ao servidor a cada 5 s.
+  useEffect(() => {
+    if (!pix || !pix.ok || paidConfirmed) return;
+    let cancelled = false;
+    const check = () => {
+      getPixStatus(roomId).then(res => {
+        if (!cancelled && res.ok && res.status === 'paid') setPaidConfirmed(true);
+      });
+    };
+    check();
+    const timer = window.setInterval(check, 5000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [pix, paidConfirmed, roomId, getPixStatus]);
 
   useEffect(() => {
     if (!pix || !pix.ok) return;
@@ -93,12 +113,15 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
     }
   };
 
-  // O servidor confere o valor digitado com a cobrança da sala e se o comprovante ainda não foi usado.
+  // Com o Pix confirmado não há comprovante a enviar. Senão, o servidor confere o valor, a data e o reuso do comprovante.
   const handleSubmit = async () => {
-    if (!paymentProof || !paidAmount.trim()) return;
+    if (!idPhoto) return;
+    if (!paidConfirmed && (!paymentProof || !paidAmount.trim())) return;
     setIsSubmitting(true);
     setSubmitError(null);
-    const res = await submitVerification(roomId, paymentProof, idPhoto, paidAmount.trim());
+    const res = paidConfirmed
+      ? await submitVerification(roomId, null, idPhoto, null)
+      : await submitVerification(roomId, paymentProof, idPhoto, paidAmount.trim());
     setIsSubmitting(false);
     if (res.ok) {
       setIsSuccess(true);
@@ -178,7 +201,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
           <Shield size={24} className="icon-main-color" />
           <div className="info-text">
             <h3>Por que verificar?</h3>
-            <p>Salas verificadas ganham o selo de autenticidade e aparecem para todos no raio de alcance. Pague pelo Pix e envie o comprovante de pagamento.</p>
+            <p>Salas verificadas ganham o selo de autenticidade e aparecem para todos no raio de alcance. Pague pelo Pix. Quando o pagamento for confirmado, não é preciso enviar comprovante.</p>
           </div>
         </Card>
 
@@ -212,8 +235,18 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
               </>
             )}
           </Card>
+          {paidConfirmed && (
+            <div className="pix-paid" role="status">
+              <CheckCircle size={22} className="icon-success" />
+              <div>
+                <strong>Pagamento confirmado</strong>
+                <p>Recebemos o Pix desta sala. Não é preciso enviar o comprovante.</p>
+              </div>
+            </div>
+          )}
         </section>
 
+        {!paidConfirmed && (
         <section className="upload-section">
           <h3 className="section-title"><Receipt size={16} /> 2. Comprovante de pagamento</h3>
           <p className="upload-desc">Print ou foto do comprovante do Pix (valor, data e destinatário visíveis).</p>
@@ -250,6 +283,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
             />
           </label>
         </section>
+        )}
 
         <section className="upload-section">
           <h3 className="section-title">{t('profile.upload_id', 'Documento de Identidade')}</h3>
@@ -269,7 +303,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
           <Button
             onClick={handleSubmit}
             fluid
-            disabled={!paymentProof || !paidAmount.trim() || isSubmitting}
+            disabled={!idPhoto || (!paidConfirmed && (!paymentProof || !paidAmount.trim())) || isSubmitting}
             className="submit-btn"
           >
             {isSubmitting ? <><Loader2 size={20} className="spin" /> Enviando...</> : 'Enviar para verificação'}
@@ -305,6 +339,9 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
         .pix-code { flex: 1; min-width: 0; border: 1px solid #ddd; border-radius: 12px; padding: 8px 10px; font-size: 0.7rem; color: #555; background: #fafafa; }
         .pix-copy-btn { display: flex; align-items: center; gap: 6px; border: none; border-radius: 12px; padding: 0 12px; background: var(--pv-accent); color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
         .pix-key { margin: 0; font-size: 0.75rem; color: #777; word-break: break-all; }
+        .pix-paid { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 20px; background: rgba(6, 214, 160, 0.1); border: 1px solid #06D6A0; color: var(--pv-text); }
+        .pix-paid strong { font-size: 0.95rem; color: var(--primary-dark); }
+        .pix-paid p { margin: 2px 0 0; font-size: 0.8rem; color: var(--pv-sub); }
 
         .upload-box {
           height: 120px; background: var(--pv-card); border: 2px dashed var(--pv-accent-light); border-radius: 24px;

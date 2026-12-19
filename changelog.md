@@ -2,6 +2,20 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-18] - Confirmação automática do Pix e validação de comprovante por data (melhorias-finais-v0.1)
+- **Confirmação do Pix (`server.cjs`, `RoomVerification.tsx`)**: depois do QR Code, o cliente consulta o status a cada 5 s (`get-pix-status`) e o servidor consulta o provedor (no máximo a cada 4 s por cobrança). Quando pago, aparece a mensagem "Pagamento confirmado" logo abaixo do card do QR Code, e o comprovante deixa de ser pedido.
+- **Provedor (`PIX_PROVIDER`)**: `none` (padrão, sem conferência automática) ou `simulate` (só para teste local, confirma após `PIX_SIMULATE_PAID_AFTER_MS`). Para produção falta um PSP com cobrança dinâmica (consulta por txid ou webhook); ver `queryPixProvider`.
+- **Comprovante por data (`server.cjs`)**: a data lida no comprovante (OCR) precisa ser da cobrança atual (dia de Brasília igual ou posterior à criação da cobrança). Comprovante anterior é recusado como já usado.
+- **Flag `ALLOW_RECEIPT_REUSE`** (padrão `false`): com `true`, o mesmo comprovante pode ser usado em mais de uma sala e a conferência de data não se aplica. Só para modo teste.
+- **Troca de tempo bloqueada após pagamento** (`set-room-duration`, `already_paid`).
+- **Documento obrigatório**: o envio sem documento de identidade é recusado (`id_doc_required`).
+- **Liberação automática**: a sala é liberada sozinha quando o Pix (ou o comprovante) está conferido E o documento do proprietário passou na conferência por OCR (`checkIdDocument`: parece documento oficial e cita o primeiro nome do proprietário). Sem uma das duas, a sala não é liberada. A rota `/admin` continua como alternativa.
+- **Fluxo após criar sala fixa (`Discovery.tsx`)**: depois de criar, segue para a tela de tempo e, em seguida, para a verificação. O botão Verificar da lista continua igual.
+- **Correções de estabilidade do OCR (`server.cjs`)**: arquivo inválido ou truncado derrubava o servidor (erro interno do Tesseract) e travava a fila. Agora a assinatura do arquivo (PNG, JPEG, WEBP) é conferida antes do OCR, há tempo limite (`OCR_TIMEOUT_MS`, padrão 60 s) e erro interno do OCR não derruba o processo. Sala "não validada" na 2ª tentativa some no prazo (`UNVALIDATED_TTL_MS`, testável por variável).
+- **Modo escuro (`utils/theme.ts`, `Settings.tsx`, `main.tsx`)**: a escolha é salva no navegador e aplicada ao abrir o app.
+- **Mensagens de sistema (`ChatRoom.tsx`)**: "entrou na sala" e "saiu da sala" somem 10 s depois de chegarem.
+- **Testes (`tools/pix-check.cjs`)**: 14 verificações (confirmação pelo polling, comprovante obrigatório, reuso bloqueado e permitido pela flag).
+
 ## [2026-12-10] - Precisão de geolocalização e visibilidade das salas
 - **Posição estável (`src/utils/geo.ts`, `Discovery.tsx`)**: leituras do GPS dentro do próprio erro de precisão não deslocam mais a posição exibida. Parado, a posição oscila poucos metros; ao se mover de fato, ela é atualizada na hora.
 - **Raio de cada sala**: salas efêmeras usavam um 100 m fixo no filtro, ignorando o raio definido na criação. Agora cada sala usa o próprio raio (salas antigas sem raio mantêm 100 m efêmeras e 50 m fixas).

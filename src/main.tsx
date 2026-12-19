@@ -4,6 +4,9 @@ import App from './App.tsx'
 import './design-system.css'
 import './index.css'
 import './i18n'
+import { applyStoredDarkMode } from './utils/theme'
+
+applyStoredDarkMode()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

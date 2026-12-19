@@ -180,8 +180,9 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
 
   const handleCreateRoom = () => {
     if (newRoomName.trim() && user) {
+      const newId = Math.random().toString(36).substr(2, 9);
       addRoom({
-        id: Math.random().toString(36).substr(2, 9),
+        id: newId,
         name: newRoomName,
         type: createType,
         distance: 0,
@@ -196,6 +197,12 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
       });
       setNewRoomName('');
       setShowCreateModal(false);
+      // Sala fixa: logo após a criação segue para a verificação (tempo de vida e Pix).
+      // O botão Verificar da lista continua disponível para salas pendentes.
+      if (createType === 'fixed') {
+        useEphemeralStore.getState().setVerifyingRoomId(newId);
+        onViewChange('room-pricing');
+      }
     }
   };
 
