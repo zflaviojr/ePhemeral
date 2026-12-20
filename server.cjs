@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const { ocrWithOrientations } = require('./ocr-orientation.cjs');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -823,20 +824,30 @@ function namesApproxMatch(payerName, docText) {
   const hits = want.filter((t) => docWords.some((w) => w === t || w.startsWith(t) || t.startsWith(w)));
   return hits.length >= Math.min(2, want.length);
 }
+// Documento pode vir de lado ou de cabeça para baixo: ocrWithOrientations tenta as orientações (ver ocr-orientation.cjs).
 async function checkIdDocument(room, dir, payerName) {
   const file = fs.readdirSync(dir).find((f) => f.startsWith('documento-proprietario.'));
   if (!file) return { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
-  const text = stripAccents(await ocrText(path.join(dir, file))).replace(/\s+/g, ' ').toUpperCase();
-  if (text.trim().length < 10) return { ok: false, reason: 'Não foi possível ler o documento. Envie uma foto nítida.' };
-  if (!/REPUBLICA|REGISTRO GERAL|CARTEIRA NACIONAL|HABILITACAO|PASSAPORTE|IDENTIDADE|CPF/.test(text)) {
-    return { ok: false, reason: 'A foto não parece ser de documento de identidade (RG, CNH ou passaporte).' };
-  }
-  // Nome do comprovante x nome do documento (ambos do OCR). O nome de exibição do cadastro não entra aqui.
-  if (!payerName) return { ok: false, reason: 'Não foi possível ler o nome de quem fez o Pix no comprovante. Envie um comprovante mais nítido.' };
-  if (!namesApproxMatch(payerName, text)) {
-    return { ok: false, reason: 'O nome no comprovante não confere com o nome do documento.' };
-  }
-  return { ok: true, reason: null };
+  const judge = (raw) => {
+    const text = stripAccents(raw).replace(/\s+/g, ' ').toUpperCase();
+    if (text.trim().length < 10) return { ok: false, rank: 0, reason: 'Não foi possível ler o documento. Envie uma foto nítida.' };
+    if (!/REPUBLICA|REGISTRO GERAL|CARTEIRA NACIONAL|HABILITACAO|PASSAPORTE|IDENTIDADE|CPF/.test(text)) {
+      return { ok: false, rank: 0, reason: 'A foto não parece ser de documento de identidade (RG, CNH ou passaporte).' };
+    }
+    // Nome do comprovante x nome do documento (ambos do OCR). O nome de exibição do cadastro não entra aqui.
+    if (!payerName) return { ok: false, rank: 1, reason: 'Não foi possível ler o nome de quem fez o Pix no comprovante. Envie um comprovante mais nítido.' };
+    if (!namesApproxMatch(payerName, text)) {
+      return { ok: false, rank: 1, reason: 'O nome no comprovante não confere com o nome do documento.' };
+    }
+    return { ok: true, rank: 2, reason: null };
+  };
+  const worker = await ocrWorker();
+  const result = await ocrWithOrientations(
+    path.join(dir, file),
+    async (buf) => (await worker.recognize(buf)).data?.text || '',
+    judge,
+  );
+  return { ok: result.ok, reason: result.reason };
 }
 
 function centsLabelServer(cents) {
