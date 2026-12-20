@@ -777,19 +777,29 @@ function stripAccents(text) {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 // Palavras que não são nome de pessoa (conectivos, rótulos de campos do comprovante).
-const NAME_STOPWORDS = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E', 'JR', 'FILHO', 'NETO', 'SOBRINHO', 'CPF', 'CNPJ', 'PIX', 'BANCO', 'CHAVE', 'INSTITUICAO', 'DESTINO', 'PAGADOR', 'REMETENTE', 'ORIGEM', 'VALOR', 'DATA', 'TIPO', 'TRANSFERENCIA']);
+const NAME_STOPWORDS = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E', 'JR', 'FILHO', 'NETO', 'SOBRINHO', 'CPF', 'CNPJ', 'PIX', 'BANCO', 'CHAVE', 'INSTITUICAO', 'DESTINO', 'PAGADOR', 'REMETENTE', 'ORIGEM', 'VALOR', 'DATA', 'TIPO', 'TRANSFERENCIA', 'PAGAMENTO', 'COMPROVANTE', 'NOME', 'CONTA', 'POUPANCA', 'CORRENTE']);
 function nameTokens(name) {
   return stripAccents(String(name || '')).toUpperCase().split(/[^A-Z]+/).filter((t) => t.length >= 3 && !NAME_STOPWORDS.has(t));
+}
+// Texto do campo depois do rótulo (ex.: "Destino Nome JOSE ..."), até o próximo rótulo do comprovante.
+// Sem o prefixo "NOME", que não faz parte do nome, e sem avançar para o campo seguinte (Origem/Pagador).
+const RECEIPT_FIELD_STOP = /\s(?:CPF|CNPJ|INSTITUI[CÇ]AO|TIPO|CHAVE|VALOR|DATA|ORIGEM|PAGADOR|REMETENTE|DESTINO|MENSAGEM|IDENTIFICADOR)\b/;
+function receiptFieldWords(upperText, label) {
+  const idx = upperText.search(new RegExp('\\b' + label + '\\b'));
+  if (idx < 0) return null;
+  let rest = upperText.slice(idx + label.length).replace(/^\s*[:\-]?\s*/, '').replace(/^NOME\s*[:\-]?\s*/, '');
+  const stop = rest.search(RECEIPT_FIELD_STOP);
+  if (stop >= 0) rest = rest.slice(0, stop);
+  return rest.split(/[^A-Z]+/).filter((w) => w.length >= 3);
 }
 // Nome do pagador (quem fez o Pix, o proprietário) no comprovante, lido pelo OCR após o rótulo.
 function extractReceiptPayer(normalized) {
   const up = stripAccents(String(normalized || '')).toUpperCase();
-  for (const label of ['PAGADOR', 'REMETENTE', 'ORIGEM', 'DE']) {
-    const m = up.match(new RegExp('\\b' + label + '\\b\\s*[:\\-]?\\s*((?:[A-Z]+\\s+){0,2}[A-Z]{3,}(?:\\s+[A-Z]{3,}){0,4})'));
-    if (m) {
-      const tokens = nameTokens(m[1]);
-      if (tokens.length) return tokens.join(' ');
-    }
+  // Sem o rótulo "DE": ele pegava "de pagamento" do título do comprovante.
+  for (const label of ['PAGADOR', 'REMETENTE', 'ORIGEM']) {
+    const words = receiptFieldWords(up, label);
+    const tokens = (words || []).filter((w) => !NAME_STOPWORDS.has(w)).slice(0, 6);
+    if (tokens.length) return tokens.join(' ');
   }
   return null;
 }
@@ -797,11 +807,10 @@ function extractReceiptPayer(normalized) {
 // Compara por aproximação: pelo menos 80% das partes do nome esperado aparecem (palavra igual ou abreviada).
 function destinationMatches(normalized) {
   const up = stripAccents(String(normalized || '')).toUpperCase();
-  const m = up.match(/\bDESTINO\b\s*[:\-]?\s*((?:[A-Z]+\s+){0,2}[A-Z]{3,}(?:\s+[A-Z]{3,}){0,6})/);
-  if (!m) return { found: false, ok: false };
+  const words = receiptFieldWords(up, 'DESTINO');
+  if (!words) return { found: false, ok: false };
   const want = nameTokens(PIX_EXPECTED_RECIPIENT_NAME);
   if (want.length === 0) return { found: true, ok: false };
-  const words = m[1].split(/[^A-Z]+/).filter((w) => w.length >= 3);
   const hits = want.filter((t) => words.some((w) => w === t || w.startsWith(t) || t.startsWith(w)));
   return { found: true, ok: hits.length >= Math.ceil(want.length * 0.8) };
 }
