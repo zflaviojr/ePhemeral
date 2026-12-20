@@ -63,6 +63,8 @@ const DEFAULT_PIX_KEY = '8844f960-7027-4ea6-a954-3714988c4df2';
 const PIX_KEY = (process.env.PIX_KEY || DEFAULT_PIX_KEY).trim();
 const PIX_AMOUNT = (process.env.PIX_AMOUNT || '').trim();
 const PIX_MERCHANT_NAME = (process.env.PIX_MERCHANT_NAME || 'ePhemeral').trim();
+// Conta que deve aparecer no campo "Destino" do comprovante (anti-fraude). Parametrizável por variável de ambiente.
+const PIX_EXPECTED_RECIPIENT_NAME = (process.env.PIX_EXPECTED_RECIPIENT_NAME || 'José Flávio Mendes Vieira Júnior').trim();
 const PIX_MERCHANT_CITY = (process.env.PIX_MERCHANT_CITY || 'SAO PAULO').trim();
 const ADMIN_TOKEN = (process.env.ADMIN_TOKEN || '').trim();
 const PIX_PROVIDER = (process.env.PIX_PROVIDER || 'none').trim().toLowerCase();
@@ -752,6 +754,10 @@ async function checkPaymentReceipt(room, dir) {
     return { ...base, ok: false, reason: `O valor ${centsLabelServer(expected)} da cobrança não foi encontrado no comprovante.` };
   }
   if (!pixFound) return { ...base, ok: false, reason: 'O comprovante não parece ser de uma transferência Pix.' };
+  const destination = destinationMatches(normalized);
+  if (!destination.ok) {
+    return { ...base, destinoOk: false, ok: false, reason: 'O Pix não foi feito para a conta correta. Confira o destinatário do comprovante.' };
+  }
   // Data: o comprovante precisa ser desta cobrança (mesmo dia ou depois). Comprovante antigo já foi usado.
   // Com ALLOW_RECEIPT_REUSE (modo teste) essa conferência não se aplica.
   const receiptDay = latestReceiptDay(normalized);
@@ -769,17 +775,33 @@ function stripAccents(text) {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 // Palavras que não são nome de pessoa (conectivos, rótulos de campos do comprovante).
-const NAME_STOPWORDS = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E', 'JR', 'FILHO', 'NETO', 'SOBRINHO', 'CPF', 'CNPJ', 'PIX', 'BANCO', 'CHAVE', 'INSTITUICAO']);
+const NAME_STOPWORDS = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E', 'JR', 'FILHO', 'NETO', 'SOBRINHO', 'CPF', 'CNPJ', 'PIX', 'BANCO', 'CHAVE', 'INSTITUICAO', 'DESTINO', 'PAGADOR', 'REMETENTE', 'ORIGEM', 'VALOR', 'DATA', 'TIPO', 'TRANSFERENCIA']);
 function nameTokens(name) {
   return stripAccents(String(name || '')).toUpperCase().split(/[^A-Z]+/).filter((t) => t.length >= 3 && !NAME_STOPWORDS.has(t));
 }
 // Nome do pagador (quem fez o Pix, o proprietário) no comprovante, lido pelo OCR após o rótulo.
 function extractReceiptPayer(normalized) {
   const up = stripAccents(String(normalized || '')).toUpperCase();
-  const m = up.match(/\b(?:PAGADOR|REMETENTE|ORIGEM|DE)\b\s*[:\-]?\s*((?:[A-Z]+\s+){0,2}[A-Z]{3,}(?:\s+[A-Z]{3,}){0,4})/);
-  if (!m) return null;
-  const tokens = nameTokens(m[1]);
-  return tokens.length ? tokens.join(' ') : null;
+  for (const label of ['PAGADOR', 'REMETENTE', 'ORIGEM', 'DE']) {
+    const m = up.match(new RegExp('\\b' + label + '\\b\\s*[:\\-]?\\s*((?:[A-Z]+\\s+){0,2}[A-Z]{3,}(?:\\s+[A-Z]{3,}){0,4})'));
+    if (m) {
+      const tokens = nameTokens(m[1]);
+      if (tokens.length) return tokens.join(' ');
+    }
+  }
+  return null;
+}
+// Campo "Destino" do comprovante: a conta que recebeu precisa ser a configurada (PIX_EXPECTED_RECIPIENT_NAME).
+// Compara por aproximação: pelo menos 80% das partes do nome esperado aparecem (palavra igual ou abreviada).
+function destinationMatches(normalized) {
+  const up = stripAccents(String(normalized || '')).toUpperCase();
+  const m = up.match(/\bDESTINO\b\s*[:\-]?\s*((?:[A-Z]+\s+){0,2}[A-Z]{3,}(?:\s+[A-Z]{3,}){0,6})/);
+  if (!m) return { found: false, ok: false };
+  const want = nameTokens(PIX_EXPECTED_RECIPIENT_NAME);
+  if (want.length === 0) return { found: true, ok: false };
+  const words = m[1].split(/[^A-Z]+/).filter((w) => w.length >= 3);
+  const hits = want.filter((t) => words.some((w) => w === t || w.startsWith(t) || t.startsWith(w)));
+  return { found: true, ok: hits.length >= Math.ceil(want.length * 0.8) };
 }
 // Compara por aproximação: palavra igual ou abreviada ("FLAV" ~ "FLAVIO"), sem exigir a ordem dos nomes.
 // Exige pelo menos duas partes do nome (ou a única, se o nome tiver só uma).
