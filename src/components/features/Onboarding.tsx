@@ -186,6 +186,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
 
         .form-group { display: flex; flex-direction: column; gap: 8px; }
         .form-group label { font-size: 0.9rem; font-weight: 700; color: var(--pv-accent); margin-left: 5px; }
+        /* Opções de checkbox não são rótulos de campo: mesmo texto da Edição de Perfil. */
+        .onboarding-card.ph-theme .social-field-row { font-size: 0.85rem; font-weight: 400; color: var(--pv-sub); margin-left: 0; }
+        .onboarding-card.ph-theme .social-field-row input { accent-color: var(--pv-accent); }
         
         .profile-uploads-grid { display: flex; gap: 15px; align-items: center; margin: 10px 0; }
         .upload-item { flex: 1; display: flex; flex-direction: column; align-items: center; }

@@ -130,11 +130,11 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
             />
             <label className="social-field-row">
               <input type="checkbox" checked={formData.showInstagram} onChange={(e) => setFormData({...formData, showInstagram: e.target.checked})} />
-              Mostrar Instagram no meu cartão
+              Mostrar Instagram no meu perfil
             </label>
             <label className="social-field-row">
               <input type="checkbox" checked={formData.showWhatsapp} onChange={(e) => setFormData({...formData, showWhatsapp: e.target.checked})} />
-              Mostrar meu WhatsApp no meu cartão
+              Mostrar meu WhatsApp no meu perfil
             </label>
           </div>
           <Button type="submit" fluid>{t('common.save')}</Button>
