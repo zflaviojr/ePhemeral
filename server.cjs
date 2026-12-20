@@ -760,7 +760,7 @@ async function checkPaymentReceipt(room, dir) {
     if (!receiptDay) return { ...base, receiptDay, ok: false, reason: 'Não foi possível ler a data do comprovante. Envie um comprovante com data visível.' };
     if (!dateOk) return { ...base, receiptDay, ok: false, reason: 'Este comprovante é anterior a esta cobrança e já foi usado. Envie o comprovante do pagamento atual.' };
   }
-  return { ...base, receiptDay, dateOk, ok: true, reason: null };
+  return { ...base, receiptDay, dateOk, payerName: extractReceiptPayer(normalized), ok: true, reason: null };
 }
 
 // Documento de identidade (OCR): precisa parecer um documento oficial e citar o nome do proprietário.
@@ -768,7 +768,29 @@ async function checkPaymentReceipt(room, dir) {
 function stripAccents(text) {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
-async function checkIdDocument(room, dir) {
+// Palavras que não são nome de pessoa (conectivos, rótulos de campos do comprovante).
+const NAME_STOPWORDS = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E', 'JR', 'FILHO', 'NETO', 'SOBRINHO', 'CPF', 'CNPJ', 'PIX', 'BANCO', 'CHAVE', 'INSTITUICAO']);
+function nameTokens(name) {
+  return stripAccents(String(name || '')).toUpperCase().split(/[^A-Z]+/).filter((t) => t.length >= 3 && !NAME_STOPWORDS.has(t));
+}
+// Nome do pagador (quem fez o Pix, o proprietário) no comprovante, lido pelo OCR após o rótulo.
+function extractReceiptPayer(normalized) {
+  const up = stripAccents(String(normalized || '')).toUpperCase();
+  const m = up.match(/\b(?:PAGADOR|REMETENTE|ORIGEM|DE)\b\s*[:\-]?\s*((?:[A-Z]+\s+){0,2}[A-Z]{3,}(?:\s+[A-Z]{3,}){0,4})/);
+  if (!m) return null;
+  const tokens = nameTokens(m[1]);
+  return tokens.length ? tokens.join(' ') : null;
+}
+// Compara por aproximação: palavra igual ou abreviada ("FLAV" ~ "FLAVIO"), sem exigir a ordem dos nomes.
+// Exige pelo menos duas partes do nome (ou a única, se o nome tiver só uma).
+function namesApproxMatch(payerName, docText) {
+  const want = nameTokens(payerName);
+  if (want.length === 0) return false;
+  const docWords = stripAccents(String(docText || '')).toUpperCase().split(/[^A-Z]+/).filter((w) => w.length >= 3);
+  const hits = want.filter((t) => docWords.some((w) => w === t || w.startsWith(t) || t.startsWith(w)));
+  return hits.length >= Math.min(2, want.length);
+}
+async function checkIdDocument(room, dir, payerName) {
   const file = fs.readdirSync(dir).find((f) => f.startsWith('documento-proprietario.'));
   if (!file) return { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
   const text = stripAccents(await ocrText(path.join(dir, file))).replace(/\s+/g, ' ').toUpperCase();
@@ -776,9 +798,10 @@ async function checkIdDocument(room, dir) {
   if (!/REPUBLICA|REGISTRO GERAL|CARTEIRA NACIONAL|HABILITACAO|PASSAPORTE|IDENTIDADE|CPF/.test(text)) {
     return { ok: false, reason: 'A foto não parece ser de documento de identidade (RG, CNH ou passaporte).' };
   }
-  const firstName = stripAccents(String(room.createdBy || '')).trim().split(/\s+/)[0]?.toUpperCase();
-  if (firstName && firstName.length >= 3 && !text.includes(firstName)) {
-    return { ok: false, reason: 'O nome no documento não confere com o nome do proprietário.' };
+  // Nome do comprovante x nome do documento (ambos do OCR). O nome de exibição do cadastro não entra aqui.
+  if (!payerName) return { ok: false, reason: 'Não foi possível ler o nome de quem fez o Pix no comprovante. Envie um comprovante mais nítido.' };
+  if (!namesApproxMatch(payerName, text)) {
+    return { ok: false, reason: 'O nome no comprovante não confere com o nome do documento.' };
   }
   return { ok: true, reason: null };
 }
@@ -826,8 +849,14 @@ async function processVerification(roomId) {
     }
     // Pagamento conferido: o documento de identidade também precisa ser conferido para liberar a sala.
     if (outcome.ok) {
-      const idOutcome = dir ? await checkIdDocument(room, dir) : { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
+      const payerName = outcome.payerName;
+      const idOutcome = dir ? await checkIdDocument(room, dir, payerName) : { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
       if (!idOutcome.ok) outcome = { ...outcome, ok: false, reason: idOutcome.reason };
+    }
+    // O nome do pagador só serve para a conferência acima; não vai para o registro da sala.
+    if (outcome && 'payerName' in outcome) {
+      const { payerName: _drop, ...rest } = outcome;
+      outcome = rest;
     }
   } catch (err) {
     console.error(`[VERIFY] OCR falhou na sala ${roomId}:`, err.message);
