@@ -63,8 +63,10 @@ const DEFAULT_PIX_KEY = '8844f960-7027-4ea6-a954-3714988c4df2';
 const PIX_KEY = (process.env.PIX_KEY || DEFAULT_PIX_KEY).trim();
 const PIX_AMOUNT = (process.env.PIX_AMOUNT || '').trim();
 const PIX_MERCHANT_NAME = (process.env.PIX_MERCHANT_NAME || 'ePhemeral').trim();
-// Conta que deve aparecer no campo "Destino" do comprovante (anti-fraude). Parametrizável por variável de ambiente.
-const PIX_EXPECTED_RECIPIENT_NAME = (process.env.PIX_EXPECTED_RECIPIENT_NAME || 'José Flávio Mendes Vieira Júnior').trim();
+// Conta que deve aparecer no campo "Destino" do comprovante (anti-fraude). Vem do arquivo de parâmetros
+// do serviço (no servidor, /etc/ephemeral.env). Sem o valor, nenhum comprovante é aceito.
+const PIX_EXPECTED_RECIPIENT_NAME = (process.env.PIX_EXPECTED_RECIPIENT_NAME || '').trim();
+if (!PIX_EXPECTED_RECIPIENT_NAME) console.warn('[PIX] PIX_EXPECTED_RECIPIENT_NAME não definido: comprovantes serão recusados até configurar.');
 const PIX_MERCHANT_CITY = (process.env.PIX_MERCHANT_CITY || 'SAO PAULO').trim();
 const ADMIN_TOKEN = (process.env.ADMIN_TOKEN || '').trim();
 const PIX_PROVIDER = (process.env.PIX_PROVIDER || 'none').trim().toLowerCase();
