@@ -732,10 +732,15 @@ async function ocrText(filePath) {
 }
 
 // Valores em reais encontrados no texto, em centavos ("19,90", "19.90", "1.019,90").
+// O OCR às vezes lê o "0" como "o"/"O" e a vírgula como espaço ("R$ o 49" = R$ 0,49), então o valor depois de "R$" é lido com essa tolerância.
 function amountsInText(text) {
   const found = new Set();
   for (const m of text.matchAll(/(\d{1,3}(?:\.\d{3})+|\d{1,6})[,.](\d{2})(?!\d)/g)) {
     found.add(Number(m[1].replace(/\./g, '')) * 100 + Number(m[2]));
+  }
+  for (const m of text.matchAll(/R\$\s*((?:[\doOQ]{1,3}\.)*[\doOQ]{1,6})\s*[,.\s]\s*(\d{2})(?!\d)/gi)) {
+    const reais = m[1].replace(/\./g, '').replace(/[oOQ]/gi, '0');
+    found.add(Number(reais) * 100 + Number(m[2]));
   }
   return found;
 }
