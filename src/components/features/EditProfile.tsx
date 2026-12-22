@@ -13,6 +13,7 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
   const { user, updateUser } = useEphemeralStore();
   const [formData, setFormData] = useState({
     name: user?.name || '',
+    email: user?.email || '',
     welcomeMessage: user?.welcomeMessage || '',
     instagram: user?.instagram || '',
     showInstagram: user?.showInstagram ?? false,
@@ -110,6 +111,16 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
               value={formData.name}
               required
               onChange={(e) => setFormData({...formData, name: e.target.value})}
+            />
+          </div>
+          <div className="form-group">
+            <label className="label-main-color">E-mail</label>
+            <input
+              className="input-base"
+              type="email"
+              value={formData.email}
+              placeholder="seuemail@exemplo.com"
+              onChange={(e) => setFormData({...formData, email: e.target.value})}
             />
           </div>
           <div className="form-group">

@@ -8,6 +8,7 @@ interface User {
   id: string;
   name: string;
   phone: string;
+  email?: string;
   avatar?: string;
   banner?: string;
   welcomeMessage?: string;
@@ -128,7 +129,7 @@ interface EphemeralState {
   leaveRoom: (roomId: string, userId: string) => void;
   // paymentProof e paidAmount são null quando o Pix já foi confirmado pelo provedor (sem comprovante).
   submitVerification: (roomId: string, paymentProof: string | null, idDoc: string | null, paidAmount: string | null) => Promise<VerificationResult>;
-  getPixPayment: (roomId: string) => Promise<PixPayment>;
+  getPixPayment: (roomId: string, email?: string) => Promise<PixPayment>;
   getPixStatus: (roomId: string) => Promise<PixStatus>;
   setRoomDuration: (roomId: string, durationKey: DurationKey) => Promise<{ ok: boolean; error?: string }>;
   getPricing: () => Promise<PricingInfo>;
@@ -547,10 +548,10 @@ export const useEphemeralStore = create<EphemeralState>()(
       },
 
       // Pede ao servidor o código Pix (QR code / copia e cola) da verificação desta sala.
-      getPixPayment: (roomId: string) => new Promise<PixPayment>((resolve) => {
+      getPixPayment: (roomId: string, email?: string) => new Promise<PixPayment>((resolve) => {
         const { socket } = get();
         if (!socket) return resolve({ ok: false, error: 'offline' });
-        socket.timeout(8000).emit('get-pix-payment', { roomId }, (err: Error | null, res: PixPayment) => {
+        socket.timeout(8000).emit('get-pix-payment', { roomId, email }, (err: Error | null, res: PixPayment) => {
           resolve(err ? { ok: false, error: 'timeout' } : res);
         });
       }),

@@ -144,11 +144,20 @@ const pendingDMs = new Map();
 const str = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
 const newId = () => crypto.randomUUID();
 
+// E-mail do criador da sala, usado no pagamento Pix. Fica só na memória do servidor (não vai aos outros usuários).
+const userEmails = new Map();   // userId -> e-mail
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function validEmail(raw) {
+  const v = typeof raw === 'string' ? raw.trim().slice(0, 120) : '';
+  return EMAIL_RE.test(v) ? v : null;
+}
+
 function sanitizeUser(raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.id !== 'string' || !raw.id || raw.id.length > MAX_ID_LENGTH) return null;
   if (raw.id === SYSTEM_SENDER_ID) return null; // reservado para mensagens geradas pelo servidor
   const user = { ...raw, id: raw.id, name: str(raw.name, MAX_NAME_LENGTH) };
+  delete user.email; // o e-mail não vai para os outros usuários (ver userEmails)
   for (const field of ['avatar', 'banner']) {
     if (typeof user[field] === 'string' && user[field].length > MAX_IMAGE_FIELD_LENGTH) delete user[field];
   }
@@ -622,12 +631,14 @@ async function mpRequest(method, urlPath, body, idempotencyKey) {
 }
 
 // Cria a order Pix da sala (uma vez). Chamada só quando PIX_PROVIDER=mercadopago.
-async function ensureMercadoPagoOrder(room) {
+async function ensureMercadoPagoOrder(room, payerEmail) {
   const charge = room.charge;
   if (!charge || charge.mpOrderId) return;
   if (mpCreating.has(room.id)) return mpCreating.get(room.id);
   const task = (async () => {
-    if (!MP_PAYER_EMAIL) throw new Error('MP_PAYER_EMAIL não configurado');
+    // E-mail do criador da sala; sem ele, usa o MP_PAYER_EMAIL do ambiente (fallback).
+    const payer = payerEmail || MP_PAYER_EMAIL;
+    if (!payer) throw new Error('e-mail do pagador não configurado (MP_PAYER_EMAIL)');
     const amount = (charge.amountCents / 100).toFixed(2);
     const body = {
       type: 'online',
@@ -640,7 +651,7 @@ async function ensureMercadoPagoOrder(room) {
           payment_method: { id: 'pix', type: 'bank_transfer' },
         }],
       },
-      payer: { email: MP_PAYER_EMAIL },
+      payer: { email: payer },
     };
     const data = await mpRequest('POST', '/v1/orders', body, charge.txid);
     const pay = data.transactions?.payments?.[0];
@@ -704,6 +715,20 @@ function cancelMercadoPagoOrder(mpOrderId) {
     .catch((err) => console.error(`[PIX] Não foi possível cancelar a order ${mpOrderId}:`, err.message));
 }
 
+
+// Nome de quem pagou o Pix, pela API de pagamentos do Mercado Pago (quando o provedor devolve o pagador).
+async function fetchMercadoPagoPayer(charge) {
+  if (PIX_PROVIDER !== 'mercadopago' || !charge?.mpPaymentId) return { name: null };
+  try {
+    const data = await mpRequest('GET', `/v1/payments/${encodeURIComponent(charge.mpPaymentId)}`);
+    const p = data.payer || {};
+    const name = [p.first_name, p.last_name].filter(Boolean).join(' ').trim();
+    return { name: name || null };
+  } catch (err) {
+    console.error('[PIX] Não foi possível ler o pagador no Mercado Pago:', err.message);
+    return { name: null };
+  }
+}
 
 function refreshPixStatus(room) {
   const charge = room.charge;
@@ -960,7 +985,7 @@ function namesApproxMatch(payerName, docText) {
   return hits.length >= Math.min(2, want.length);
 }
 // Documento pode vir de lado ou de cabeça para baixo: ocrWithOrientations tenta as orientações (ver ocr-orientation.cjs).
-async function checkIdDocument(room, dir, payerName) {
+async function checkIdDocument(room, dir, payerName, nameRequired = true) {
   const file = fs.readdirSync(dir).find((f) => f.startsWith('documento-proprietario.'));
   if (!file) return { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
   const judge = (raw) => {
@@ -970,6 +995,8 @@ async function checkIdDocument(room, dir, payerName) {
       return { ok: false, rank: 0, reason: 'A foto não parece ser de documento de identidade (RG, CNH ou passaporte).' };
     }
     // Nome do comprovante x nome do documento (ambos do OCR). O nome de exibição do cadastro não entra aqui.
+    // Sem nome de pagador (Pix confirmado sem comprovante e sem nome no Mercado Pago): só o documento é conferido.
+    if (!nameRequired) return { ok: true, rank: 2, reason: null };
     if (!payerName) return { ok: false, rank: 1, reason: 'Não foi possível ler o nome de quem fez o Pix no comprovante. Envie um comprovante mais nítido.' };
     if (!namesApproxMatch(payerName, text)) {
       return { ok: false, rank: 1, reason: 'O nome no comprovante não confere com o nome do documento.' };
@@ -1021,15 +1048,16 @@ async function processVerification(roomId) {
   let outcome;
   try {
     if (room.charge.paidVia === 'provider' && room.charge.status === 'paid') {
-      // Pagamento confirmado pelo provedor: não há comprovante para ler.
-      outcome = { ok: true, reason: null };
+      // Pagamento confirmado pelo provedor: não há comprovante para ler. O nome de quem pagou vem do Mercado Pago, se ele devolver.
+      const payer = await fetchMercadoPagoPayer(room.charge);
+      outcome = { ok: true, reason: null, payerName: payer.name, payerSource: payer.name ? 'provider' : 'none' };
     } else {
       outcome = dir ? await checkPaymentReceipt(room, dir) : { ok: false, reason: 'Comprovante não encontrado. Envie novamente.' };
     }
     // Pagamento conferido: o documento de identidade também precisa ser conferido para liberar a sala.
     if (outcome.ok) {
       const payerName = outcome.payerName;
-      const idOutcome = dir ? await checkIdDocument(room, dir, payerName) : { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
+      const idOutcome = dir ? await checkIdDocument(room, dir, payerName, outcome.payerSource !== 'none') : { ok: false, reason: 'Documento de identidade não encontrado. Envie novamente.' };
       if (!idOutcome.ok) outcome = { ...outcome, ok: false, reason: idOutcome.reason };
     }
     // O nome do pagador só serve para a conferência acima; não vai para o registro da sala.
@@ -1424,6 +1452,11 @@ io.on('connection', (socket) => {
     if (!room) return reply({ ok: false, error: 'room_not_found' });
     if (!socket.userId || room.createdById !== socket.userId) return reply({ ok: false, error: 'forbidden' });
     if (room.type !== 'fixed') return reply({ ok: false, error: 'not_fixed_room' });
+    if (payload?.email !== undefined && payload?.email !== null && payload?.email !== '') {
+      const email = validEmail(payload.email);
+      if (!email) return reply({ ok: false, error: 'invalid_email' });
+      userEmails.set(socket.userId, email);
+    }
     const cfg = pixConfig();
     if (!cfg) return reply({ ok: false, error: 'pix_not_configured' });
     const tier = tierFor(room.durationKey);
@@ -1443,7 +1476,7 @@ io.on('connection', (socket) => {
     if (PIX_PROVIDER === 'mercadopago') {
       const charge = room.charge;
       try {
-        await ensureMercadoPagoOrder(room);
+        await ensureMercadoPagoOrder(room, userEmails.get(socket.userId));
       } catch (err) {
         console.error(`[PIX] Falha ao criar a cobrança no Mercado Pago da sala ${room.id}:`, err.message);
         return reply({ ok: false, error: 'pix_provider_unavailable' });

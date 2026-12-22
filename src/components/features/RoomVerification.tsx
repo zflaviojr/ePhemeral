@@ -14,6 +14,7 @@ interface RoomVerificationProps {
 }
 
 const PIX_ERRORS: Record<string, string> = {
+  invalid_email: 'Informe um e-mail válido.',
   pix_not_configured: 'O pagamento via Pix ainda não está disponível. Tente novamente mais tarde.',
   forbidden: 'Somente o criador da sala pode verificá-la.',
   room_not_found: 'Sala não encontrada.',
@@ -46,7 +47,11 @@ const centsLabel = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.'
 // Fluxo de verificação: 1) pagar via Pix, 2) enviar o comprovante de PAGAMENTO e o documento.
 export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, roomId }) => {
   const { t } = useTranslation();
-  const { rooms, submitVerification, getPixPayment, getPixStatus } = useEphemeralStore();
+  const { rooms, user, updateUser, submitVerification, getPixPayment, getPixStatus } = useEphemeralStore();
+  // E-mail do cadastro: pedido só quando ainda não existe; depois o Pix sai direto com ele.
+  const savedEmail = user?.email ?? '';
+  const [emailInput, setEmailInput] = useState(savedEmail);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const room = rooms.find(r => r.id === roomId);
 
   const [pix, setPix] = useState<PixPayment | null>(null);
@@ -63,14 +68,15 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   const idInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!savedEmail) return;
     let cancelled = false;
-    getPixPayment(roomId).then(res => {
+    getPixPayment(roomId, savedEmail).then(res => {
       if (cancelled) return;
       setPix(res);
       if (res.ok && res.status === 'paid') setPaidConfirmed(true);
     });
     return () => { cancelled = true; };
-  }, [roomId, getPixPayment]);
+  }, [roomId, getPixPayment, savedEmail]);
 
   // Polling: enquanto o Pix não foi confirmado, o cliente pergunta ao servidor a cada 5 s.
   useEffect(() => {
@@ -96,6 +102,16 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
   }, [pix]);
 
   if (!room) return null;
+
+  // Salva o e-mail no perfil (EditProfile também permite trocá-lo).
+  const saveEmail = () => {
+    const value = emailInput.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setEmailError('Informe um e-mail válido.');
+      return;
+    }
+    updateUser({ email: value });
+  };
 
   const pickImage = (file: File | undefined, maxWidth: number, setter: (v: string) => void) => {
     if (!file) return;
@@ -207,6 +223,15 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
 
         <section className="upload-section">
           <h3 className="section-title"><QrCode size={16} /> 1. Pague via Pix</h3>
+          {!savedEmail && (
+            <Card className="pix-card glass-panel shadow-sm">
+              <p className="pix-hint">Informe o e-mail do seu cadastro para gerar o Pix. Ele fica salvo no seu perfil e não será pedido de novo.</p>
+              <input className="pix-code" type="email" value={emailInput} placeholder="seuemail@exemplo.com" aria-label="E-mail para o Pix" onChange={e => { setEmailInput(e.target.value); setEmailError(null); }} />
+              {emailError && <p className="pix-error">{emailError}</p>}
+              <button type="button" className="pix-copy-btn" onClick={saveEmail}>Continuar</button>
+            </Card>
+          )}
+          {savedEmail && (
           <Card className="pix-card glass-panel shadow-sm">
             {!pix && (
               <div className="pix-loading"><Loader2 size={22} className="spin" /> Gerando cobrança...</div>
@@ -235,6 +260,7 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
               </>
             )}
           </Card>
+          )}
           {paidConfirmed && (
             <div className="pix-paid" role="status">
               <CheckCircle size={22} className="icon-success" />
