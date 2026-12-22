@@ -210,8 +210,8 @@
     <div class="hero-grid">
       <div>
         <p class="eyebrow">Conheça gente no lugar onde você está</p>
-        <h1>Está num bar e não conhece ninguém? <em>Fale com quem está ali.</em></h1>
-        <p class="lead">O ePhemeral mostra as salas do lugar onde você está. Entre, veja quem está por perto, comece a conversar com desconhecidos que também querem conversar e siga para um chat privado quando fizer sentido.</p>
+        <h1>Está em um lugar e não conhece ninguém? <em>Entre numa sala do lugar e fale com quem está ali!</em></h1>
+        <p class="lead">O ePhemeral mostra as salas do lugar onde você está. Entre, veja quem está por perto, comece a conversar com desconhecidos que também querem conversar Converse na sala com todo mundo. Quando fizer sentido, siga para um chat privado.</p>
         <div class="ctas">
           <a class="btn" href="javascript:void 0" data-app-link>Entrar no ePhemeral
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -226,7 +226,7 @@
       </div>
 
       <div class="stage" aria-label="Demonstração do app ePhemeral">
-        <div class="float f1"><i style="background:#8A88FB">A</i><div>Ana<small>a 120 m · no Bar da Esquina</small></div></div>
+        <div class="float f1"><i style="background:#8A88FB">A</i><div>Ana<small>a 120 m · no Barzinho da Esquina</small></div></div>
         <div class="float f2"><i style="background:#FF7E67">R</i><div>Rafa<small>a 40 m · na sala</small></div></div>
         <div class="float f3"><i style="background:#2FB38A">L</i><div>Lu<small>quer dividir a mesa</small></div></div>
         <div class="you">Você está aqui · Centro</div>
@@ -250,7 +250,7 @@
             <div class="chat-head">
               <span class="back">‹</span>
               <div class="info">
-                <h6 id="room-name">Bar da Esquina</h6>
+                <h6 id="room-name">Barzinho da Esquina</h6>
                 <small>Efêmera · <span id="room-count">11</span> pessoas</small>
               </div>
               <div class="faces" id="faces"></div>
@@ -279,10 +279,11 @@
       <p class="sub">Você não precisa conhecer ninguém antes. O app mostra quem está no mesmo ambiente e deixa a conversa começar.</p>
     </div>
     <div class="steps">
-      <div class="card"><div class="n">1</div><h3>Veja as salas do lugar</h3><p>A sua localização mostra salas que surgem no bar, na praça, na fila ou no evento onde você está. Algumas são temporárias, outras são fixas.</p></div>
+      <div class="card"><div class="n">1</div><h3>Veja as salas do lugar</h3><p>A sua localização mostra salas que surgem no barzinho, na praça, na fila ou no evento onde você está. Algumas são temporárias, outras são fixas.</p></div>
       <div class="card"><div class="n">2</div><h3>Entre e veja quem está ali</h3><p>Avatar, banner e bio ajudam você a se apresentar. Quem está na sala aparece, e você decide quanto mostrar.</p></div>
       <div class="card"><div class="n">3</div><h3>Converse e siga em privado</h3><p>Responda no grupo ou abra um chat privado com quem chamou sua atenção. Se os dois quiserem, troquem WhatsApp e Instagram.</p></div>
     </div>
+  <p class="sub" style="margin-top:48px"><strong style="color:var(--ink)">Chegou em um lugar e não tem sala? Crie sua própria sala efêmera que some quando todo mundo for embora.</strong><br>As pessoas conversam, e quando vão embora, as salas também vão!</p>
   </div>
 </section>
 
@@ -291,12 +292,12 @@
     <div class="head">
       <p class="kicker">Para o que você vive de verdade</p>
       <h2>Conexão em lugares comuns</h2>
-      <p class="sub">Bar, show, praça, aeroporto, feira. Onde há gente, há uma sala para conversar.</p>
+      <p class="sub">Barzinho, show, praça, aeroporto, feira. Onde há gente, há uma sala para conversar.</p>
     </div>
     <div class="feats">
       <div class="feat-card">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div>
-        <div><h3>Salas que surgem onde você está</h3><p>O app encontra as salas próximas à sua localização. Quem chega ao lugar já vê a conversa acontecendo.</p></div>
+        <div><h3>Salas que surgem onde você está</h3><p>O app encontra as salas perto da sua localização. Quem chega ao lugar já vê a conversa acontecendo. Não existe uma sala no colégio? Você mesmo pode criar e todos ali podem entrar e conversar!</p></div>
       </div>
       <div class="feat-card">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M19 14.5c1.4.9 2.3 2.4 2.5 5.5"/></svg></div>
@@ -359,7 +360,7 @@
   const R = reduce ? 0 : 1;
 
   const ROOMS = [
-    { id:'bar',  name:'Bar da Esquina', kind:'Efêmera', people:11, dist:'20 m',  color:'#615EF0', ch:'B', hot:true },
+    { id:'bar',  name:'Barzinho da Esquina', kind:'Efêmera', people:11, dist:'20 m',  color:'#615EF0', ch:'B', hot:true },
     { id:'praca',name:'Praça da Sé',    kind:'Efêmera', people:6,  dist:'120 m', color:'#8A88FB', ch:'P' },
     { id:'cafe', name:'Cafeteria Central', kind:'Verificada', people:3, dist:'300 m', color:'#2FB38A', ch:'C', fixed:true },
     { id:'fila', name:'Fila do Show',   kind:'Efêmera', people:4,  dist:'450 m', color:'#FF7E67', ch:'F' }
