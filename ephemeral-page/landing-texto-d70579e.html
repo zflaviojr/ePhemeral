@@ -94,8 +94,8 @@
   .scene .tag{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 7px;border-radius:999px;font:800 7.5px Nunito,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#fff;box-shadow:0 0 0 2px #fff}
   .scene .tag.ok{background:var(--ok)}
   .scene .tag.warm{background:var(--warm)}
-  .tile h5{font-family:Quicksand,sans-serif;font-size:12px;font-weight:700;margin:12px 0 0;max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-  .tile p{font-size:10.5px;color:var(--sub);margin:0;max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .tile h5{font-family:Quicksand,sans-serif;font-size:12px;font-weight:700;margin:12px 0 0;width:max-content;max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  .tile p{font-size:10.5px;color:var(--sub);margin:0;width:max-content;max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
   .tabbar{margin-top:auto;display:flex;justify-content:space-around;padding:12px 26px 22px;background:#fff;border-radius:26px 26px 0 0;box-shadow:0 -8px 20px -12px rgba(45,27,78,.25)}
   .tabbar i{width:24px;height:24px;border-radius:8px;background:var(--accent-light)}
   .tabbar i:nth-child(2){background:var(--accent)}
@@ -140,6 +140,41 @@
   .send{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#9B7DD4,#7C5CBF);color:#fff;display:grid;place-items:center;flex-shrink:0;transition:transform .2s}
   .send svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-left:-2px}
   .send.tap{transform:scale(.86)}
+
+  /* Tela principal: contatos recentes e estado vazio de salas efêmeras */
+  .recent-sec{display:none}
+  .recent-sec.on{display:block;animation:pop .45s ease both}
+  .recents{display:flex;gap:14px;padding:0 16px}
+  .recent{width:74px;display:flex;flex-direction:column;align-items:center;animation:pop .45s ease both}
+  .recent i{width:70px;height:70px;border-radius:50%;border:2px solid #7C5CBF;overflow:hidden;display:block}
+  .recent span{margin-top:6px;font-family:Quicksand,sans-serif;font-size:12px;font-weight:700;color:var(--text)}
+  .recent svg,.pav svg,.pav-s svg{width:100%;height:100%;display:block}
+  .rooms .empty{grid-column:1 / -1;height:62px;margin:0 4px;border:2px dashed #C4B0E8;border-radius:18px;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--sub);text-align:center;animation:pop .4s ease both}
+
+  /* Card de perfil (sobre a sala) */
+  .profile{position:absolute;inset:0;z-index:7;background:rgba(45,27,78,.5);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .35s ease}
+  .profile.on{opacity:1;pointer-events:auto}
+  .pcard{position:relative;width:250px;background:#fff;border-radius:30px;box-shadow:0 24px 44px -20px rgba(45,27,78,.6);transform:translateY(18px) scale(.96);transition:transform .45s cubic-bezier(.2,.9,.3,1.1)}
+  .profile.on .pcard{transform:none}
+  .pban{height:96px;border-radius:30px 30px 0 0;background:linear-gradient(135deg,#7C5CBF 0%,#9B7DD4 50%,#B89BE5 100%);position:relative}
+  .pclose{position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:50%;background:rgba(45,27,78,.28);display:grid;place-items:center}
+  .pclose svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}
+  .pav{position:absolute;left:50%;top:60px;transform:translateX(-50%);width:80px;height:80px;border-radius:50%;border:3px solid #fff;overflow:hidden;box-shadow:0 8px 16px -8px rgba(45,27,78,.5)}
+  .pbody{padding:52px 18px 18px;text-align:center}
+  .pname{font-family:Quicksand,sans-serif;font-size:20px;font-weight:700;color:var(--accent-soft)}
+  .prow{display:flex;align-items:center;gap:10px;margin:9px 0 0 26px;text-align:left}
+  .prow i{width:34px;height:34px;border-radius:11px;background:#F1ECFB;display:grid;place-items:center;flex-shrink:0}
+  .prow svg{width:17px;height:17px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .prow span{font-size:13px;font-weight:600;color:var(--sub)}
+  .pbio{display:flex;align-items:center;gap:8px;margin-top:14px;background:#F6F5F9;border-radius:16px;padding:10px 14px;font-size:12.5px;font-weight:600;color:var(--sub);text-align:left}
+  .pbio svg{width:14px;height:14px;flex-shrink:0;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round}
+  .pbtn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;height:44px;border-radius:16px;background:linear-gradient(135deg,#9B7DD4,#7C5CBF);color:#fff;font:700 14px Quicksand,sans-serif;box-shadow:0 12px 20px -12px rgba(124,92,191,.9);transition:transform .2s}
+  .pbtn svg{width:17px;height:17px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .pbtn.press{transform:scale(.96)}
+
+  /* Chat privado */
+  .pav-s{width:44px;height:44px;border-radius:50%;border:2px solid #fff;overflow:hidden;flex-shrink:0;display:block}
+  .back.press{transform:scale(.9)}
 
   /* Ring de toque */
   .touch{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2px solid var(--accent);background:rgba(124,92,191,.16);opacity:0;pointer-events:none;z-index:4;transition:opacity .25s, transform .4s}
@@ -273,7 +308,7 @@
 
         <div class="phone"><div class="screen" id="screen">
 
-          <!-- Descoberta: cabeçalho, salas fixas e salas efêmeras, como no app -->
+          <!-- Tela principal: cabeçalho, contatos recentes, salas fixas e efêmeras -->
           <div class="view on" id="v-disc">
             <div class="disc-head">
               <div>
@@ -281,7 +316,11 @@
                 <div class="gps"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>-23.5505, -46.6333 ±5 m</div>
               </div>
               <div class="avatar" id="my-avatar"></div>
-              <div class="gear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+              <div class="gear"><svg viewBox="0 0 24 24"><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+            </div>
+            <div class="recent-sec" id="recent-sec">
+              <div class="sec"><span class="lbl">Contatos recentes</span></div>
+              <div class="recents" id="recents"></div>
             </div>
             <div class="sec">
               <span class="lbl">Salas fixas</span>
@@ -293,7 +332,6 @@
               <span class="btns"><i><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></i><i class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i></span>
             </div>
             <div class="rooms two" id="rooms-eph"></div>
-            <div class="tabbar"><i></i><i></i><i></i></div>
           </div>
 
           <!-- Chat da sala -->
@@ -315,6 +353,42 @@
               <span class="attach"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></span>
               <div class="field" id="field"><span class="ph">Digite uma mensagem...</span></div>
               <div class="send" id="send" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></div>
+            </div>
+          </div>
+
+          <!-- Chat privado com a pessoa do perfil -->
+          <div class="view" id="v-priv">
+            <div class="chat-head">
+              <div class="chat-top">
+                <span class="back" id="priv-back"><svg viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+                <span class="pav-s" id="priv-av"></span>
+                <div class="info">
+                  <h6>Miminho</h6>
+                  <div class="meta"><span class="pill">Privado</span><small>Efêmero • 10m</small></div>
+                </div>
+              </div>
+            </div>
+            <div class="warn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Mensagens somem em 10 minutos.</div>
+            <div class="msgs" id="pmsgs"></div>
+            <div class="composer">
+              <span class="attach"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></span>
+              <div class="field" id="pfield"><span class="ph">Digite uma mensagem...</span></div>
+              <div class="send" id="psend" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></div>
+            </div>
+          </div>
+
+          <!-- Card de perfil de quem está na sala -->
+          <div class="profile" id="profile">
+            <div class="pcard">
+              <div class="pban"><span class="pclose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div>
+              <div class="pav" id="pav"></div>
+              <div class="pbody">
+                <div class="pname">Miminho</div>
+                <div class="prow"><i><svg viewBox="0 0 24 24"><path d="M21 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></i><span>(11) 90000-0000</span></div>
+                <div class="prow"><i><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17.2" cy="6.8" r=".6"/></svg></i><span>@miminho.fake</span></div>
+                <div class="pbio"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Cadê o chope? 🍺</div>
+                <div class="pbtn" id="pbtn"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg>Conversar Agora</div>
+              </div>
             </div>
           </div>
 
@@ -414,10 +488,11 @@
   document.querySelectorAll('[data-app-link]').forEach(a => { a.href = APP_URL; a.rel = 'noopener'; });
 
   // ---- Demonstração fiel ao app: salas fixas e efêmeras, você entra no Arena Pub,
-  // pessoas entram, conversam e as mensagens somem com o tempo.
+  // abre o perfil de uma pessoa da sala, conversa em privado e volta à tela principal.
   const $ = id => document.getElementById(id);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+  const PH = '<span class="ph">Digite uma mensagem...</span>';
 
   const ICONS = {
     cafe:   '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18h22v12a10 10 0 0 1-10 10h-2a10 10 0 0 1-10-10z"/><path d="M32 22h3a5 5 0 0 1 0 10h-3"/><path d="M16 6c-2 3 2 4 0 8M24 6c-2 3 2 4 0 8"/></svg>',
@@ -427,29 +502,11 @@
     predio: '<svg viewBox="0 0 48 48"><rect x="11" y="8" width="26" height="34" rx="2" fill="#7C5CBF"/><rect x="16" y="13" width="5" height="5" fill="#FFD36B"/><rect x="27" y="13" width="5" height="5" fill="#FFD36B"/><rect x="16" y="22" width="5" height="5" fill="#FFD36B"/><rect x="27" y="22" width="5" height="5" fill="#FFD36B"/><rect x="21" y="34" width="6" height="8" fill="#C4B0E8"/></svg>'
   };
 
-  // Fotos fictícias (retratos estilizados, sem pessoas reais)
-  const PEOPLE = {
-    me:      { bg:'#F3E8FF', skin:'#F2C9A5', hair:'#3B2A4F', shirt:'#7C5CBF' },
-    Rafa:    { bg:'#FFE1C4', skin:'#D9A27E', hair:'#2D1B12', shirt:'#E0875A' },
-    Lu:      { bg:'#D4F1E6', skin:'#F5D0B5', hair:'#8A4B2E', shirt:'#3FAE8F' },
-    Miminho: { bg:'#F9D6E4', skin:'#E8B894', hair:'#5B3A29', shirt:'#D4638A' },
-    Ana:     { bg:'#E3D8F6', skin:'#C98E6B', hair:'#1E1A2B', shirt:'#9B7DD4' }
-  };
-  function portrait(p){
-    return '<svg viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" fill="' + p.bg + '"/>'
-      + '<path d="M6 54c2-11 10-17 20-17s18 6 20 17z" fill="' + p.shirt + '"/>'
-      + '<ellipse cx="26" cy="23" rx="9.5" ry="10.5" fill="' + p.skin + '"/>'
-      + '<path d="M15.5 22c-.4-8 4-12.5 10.5-12.5S37 14 36.5 22c-1.8-3.2-5-4.6-10.5-4.6S17.3 18.8 15.5 22z" fill="' + p.hair + '"/>'
-      + '<circle cx="22.5" cy="24" r="1" fill="#2D1B4E"/><circle cx="29.5" cy="24" r="1" fill="#2D1B4E"/>'
-      + '<path d="M22.5 28.2q3.5 2.6 7 0" fill="none" stroke="#2D1B4E" stroke-width="1" stroke-linecap="round"/></svg>';
-  }
-  $('my-avatar').innerHTML = portrait(PEOPLE.me);
-
   const ROOMS = [
     { id:'cafe', name:'Cafeteria Central', owner:'Sistema',  people:12, icon:'cafe',   fixed:true, tag:{ text:'Verificada', cls:'ok' } },
-    { id:'mc',   name:'Cinema Star',      owner:'Anônimo',  people:3, icon:'cinema', fixed:true, tag:{ text:'Não verif.', cls:'warm' } },
-    { id:'bar',  name:'Arena Pub',         owner:'Anônimo',  people:27, icon:'bar',    fixed:true, tag:{ text:'Não verif.', cls:'warm' } },
-    { id:'casa', name:'Casa',              owner:'Anônimo',  people:4, icon:'casa' },
+    { id:'mc',   name:'Cinema Star',      owner:'Anônimo',  people:3,  icon:'cinema', fixed:true, tag:{ text:'Verificada', cls:'ok' } },
+    { id:'bar',  name:'Arena Pub',         owner:'Anônimo',  people:27, icon:'bar',    fixed:true, tag:{ text:'Verificada', cls:'ok' } },
+    { id:'casa', name:'Casa',              owner:'Anônimo',  people:4,  icon:'casa' },
     { id:'pred', name:'Condomínio Clar…',  owner:'Anônimo',  people:18, icon:'predio' }
   ];
 
@@ -468,6 +525,27 @@
     'Quase tudo é efêmero. Depois, some.'
   ];
 
+  // Fotos fictícias (retratos estilizados, sem pessoas reais)
+  const PEOPLE = {
+    me:      { bg:'#F3E8FF', skin:'#F2C9A5', hair:'#3B2A4F', shirt:'#7C5CBF' },
+    Rafa:    { bg:'#FFE1C4', skin:'#D9A27E', hair:'#2D1B12', shirt:'#E0875A' },
+    Lu:      { bg:'#D4F1E6', skin:'#F5D0B5', hair:'#8A4B2E', shirt:'#3FAE8F' },
+    Miminho: { bg:'#F9D6E4', skin:'#E8B894', hair:'#5B3A29', shirt:'#D4638A' },
+    Ana:     { bg:'#E3D8F6', skin:'#C98E6B', hair:'#1E1A2B', shirt:'#9B7DD4' }
+  };
+  function portrait(p){
+    return '<svg viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" fill="' + p.bg + '"/>'
+      + '<path d="M6 54c2-11 10-17 20-17s18 6 20 17z" fill="' + p.shirt + '"/>'
+      + '<ellipse cx="26" cy="23" rx="9.5" ry="10.5" fill="' + p.skin + '"/>'
+      + '<path d="M15.5 22c-.4-8 4-12.5 10.5-12.5S37 14 36.5 22c-1.8-3.2-5-4.6-10.5-4.6S17.3 18.8 15.5 22z" fill="' + p.hair + '"/>'
+      + '<circle cx="22.5" cy="24" r="1" fill="#2D1B4E"/><circle cx="29.5" cy="24" r="1" fill="#2D1B4E"/>'
+      + '<path d="M22.5 28.2q3.5 2.6 7 0" fill="none" stroke="#2D1B4E" stroke-width="1" stroke-linecap="round"/></svg>';
+  }
+  $('my-avatar').innerHTML = portrait(PEOPLE.me);
+  $('pav').innerHTML = portrait(PEOPLE.Miminho);
+  $('priv-av').innerHTML = portrait(PEOPLE.Miminho);
+
+
   function setCap(i){
     const p = $('cap-text');
     p.style.opacity = 0;
@@ -480,15 +558,30 @@
     $('rooms-eph').innerHTML = '';
     $('msgs').innerHTML = '';
     $('faces').innerHTML = '';
-    $('field').innerHTML = '<span class="ph">Digite uma mensagem...</span>';
+    $('pmsgs').innerHTML = '';
+    $('recents').innerHTML = '';
+    $('recent-sec').classList.remove('on');
+    $('field').innerHTML = PH;
+    $('pfield').innerHTML = PH;
     $('send').classList.remove('tap');
     $('touch').classList.remove('on');
+    showProfile(false);
     setCount(ROOMS.find(r => r.id === 'bar').people);
   }
 
   function show(view){
     $('v-disc').classList.toggle('on', view === 'disc');
     $('v-chat').classList.toggle('on', view === 'chat');
+    $('v-priv').classList.toggle('on', view === 'priv');
+  }
+
+  function showProfile(on){
+    $('profile').classList.toggle('on', on);
+  }
+
+  function badge(el, n){
+    el.textContent = n + (n >= 5 ? ' 🔥' : '');
+    el.classList.toggle('hot', n >= 5);
   }
 
   function addRoom(r){
@@ -512,14 +605,15 @@
     return el;
   }
 
+  // Sem sala efêmera por perto (tela principal depois da conversa)
+  function noEphemeral(){
+    $('rooms-eph').innerHTML = '<div class="empty">Nenhuma sala efêmera por perto</div>';
+  }
+
   function setCount(n){
     $('room-count').textContent = n;
     const el = document.querySelector('.tile[data-id="bar"] .count');
     if (el) badge(el, n);
-  }
-  function badge(el, n){
-    el.textContent = n + (n >= 5 ? ' 🔥' : '');
-    el.classList.toggle('hot', n >= 5);
   }
 
   function addFace(name){
@@ -532,35 +626,46 @@
     return w;
   }
 
-  function sys(text){
+  function addRecent(name){
+    const w = document.createElement('div'); w.className = 'recent';
+    const i = document.createElement('i');
+    i.innerHTML = portrait(PEOPLE[name]);
+    const s = document.createElement('span'); s.textContent = name;
+    w.append(i, s);
+    $('recents').append(w);
+    $('recent-sec').classList.add('on');
+    return w;
+  }
+
+  function sys(text, box = 'msgs'){
     const d = document.createElement('div');
     d.className = 'sys'; d.textContent = text;
-    $('msgs').append(d);
+    $(box).append(d);
     return d;
   }
 
-  function addMsg(m){
+  function addMsg(m, box = 'msgs'){
     const wrap = document.createElement('div');
     wrap.className = 'msg' + (m.me ? ' me' : '');
-    if (!m.me){
+    if (!m.me && !m.priv){
       const w = document.createElement('div'); w.className = 'who'; w.textContent = m.who; wrap.append(w);
     }
     const b = document.createElement('div'); b.className = 'bubble'; b.textContent = m.text;
     wrap.append(b);
-    $('msgs').append(wrap);
+    $(box).append(wrap);
     return wrap;
   }
 
-  function showTyping(name){
+  function showTyping(name, box = 'msgs'){
     const t = document.createElement('div');
     t.className = 'typing';
     t.innerHTML = '<span class="dots"><b></b><b></b><b></b></span><span>' + name + ' está digitando</span>';
-    $('msgs').append(t);
+    $(box).append(t);
     return t;
   }
 
-  async function typeText(text){
-    const field = $('field');
+  async function typeText(text, fieldId = 'field'){
+    const field = $(fieldId);
     field.innerHTML = '';
     const span = document.createElement('span');
     const caret = document.createElement('span'); caret.className = 'caret';
@@ -571,8 +676,13 @@
     }
   }
 
-  async function tapTile(id){
-    const el = document.querySelector('.tile[data-id="' + id + '"]');
+  async function pressEl(el, cls = 'press'){
+    el.classList.add(cls);
+    await wait(200);
+    el.classList.remove(cls);
+  }
+
+  async function tapEl(el){
     const touch = $('touch');
     const rect = el.getBoundingClientRect();
     const scr = $('screen').getBoundingClientRect();
@@ -580,9 +690,7 @@
     touch.style.top  = (rect.top  - scr.top  + rect.height / 2) + 'px';
     touch.classList.add('on');
     await wait(320);
-    el.classList.add('press');
-    await wait(200);
-    el.classList.remove('press');
+    await pressEl(el);
     touch.classList.remove('on');
   }
 
@@ -599,13 +707,13 @@
 
     // 2) você entra no Arena Pub, que já tem gente
     setCap(1);
-    await tapTile('bar');
+    await tapEl(document.querySelector('.tile[data-id="bar"]'));
     show('chat');
     addFace('Rafa');
     addFace('Lu');
     await wait(900);
-    setCount(base + 1); addFace('Miminho'); sys('Miminho entrou na sala'); await wait(800);
-    setCount(base + 2); const anaFace = addFace('Ana'); sys('Ana entrou na sala'); await wait(900);
+    setCount(base + 1); const miminho = addFace('Miminho'); sys('Miminho entrou na sala'); await wait(800);
+    setCount(base + 2); addFace('Ana'); sys('Ana entrou na sala'); await wait(900);
 
     // 3) a conversa: gente digitando, mensagens chegando
     setCap(2);
@@ -618,26 +726,44 @@
     addMsg(MSGS[3]); await wait(1000);
 
     // eu respondo
-    await typeText(MINE);
-    $('send').classList.add('tap'); await wait(200); $('send').classList.remove('tap');
-    $('field').innerHTML = '<span class="ph">Digite uma mensagem...</span>';
+    await typeText(MINE, 'field');
+    await pressEl($('send'), 'tap');
+    $('field').innerHTML = PH;
     addMsg({ me:true, text:MINE });
-    await wait(1600);
+    await wait(1400);
 
-    // 4) o tempo passa: as mensagens somem
+    // 4) toca em Miminho: o card de perfil abre
+    await tapEl(miminho);
+    showProfile(true);
+    await wait(1600);
+    await pressEl($('pbtn'));
+    showProfile(false);
+    await wait(500);
+
+    // 5) chat privado com ela
+    show('priv');
+    sys('Diga olá para Miminho! 👋', 'pmsgs');
+    await wait(1000);
+    await typeText('Oi! Você também está aqui?', 'pfield');
+    await pressEl($('psend'), 'tap');
+    $('pfield').innerHTML = PH;
+    addMsg({ me:true, text:'Oi! Você também está aqui?' }, 'pmsgs');
+    await wait(900);
+    const t4 = showTyping('Miminho', 'pmsgs'); await wait(1100); t4.remove();
+    addMsg({ priv:true, text:'Tô sim! Bora pegar um chope? 🍺' }, 'pmsgs');
+    await wait(1800);
+
+    // 6) o tempo passa: as mensagens somem e você sai para a tela principal
     setCap(3);
-    for (const b of [...$('msgs').querySelectorAll('.msg')]){
+    for (const b of [...$('pmsgs').querySelectorAll('.msg')]){
       b.classList.add('gone'); await wait(380);
     }
-    await wait(500);
-    anaFace.remove(); setCount(base + 1);
-    const out = sys('Ana saiu da sala');
-    out.style.opacity = '.7';
-    await wait(1500);
-
-    // volta às salas, o Arena Pub segue lá
+    await wait(400);
+    await pressEl($('priv-back'), 'press');
     show('disc');
-    await wait(3200);
+    noEphemeral();
+    addRecent('Miminho');
+    await wait(3600);
     scene();
   }
 
@@ -645,6 +771,8 @@
     reset();
     setCap(0);
     ROOMS.forEach(r => addRoom(r).classList.add('in'));
+    addRecent('Miminho');
+    noEphemeral();
   } else {
     scene();
   }
