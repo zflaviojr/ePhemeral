@@ -64,6 +64,13 @@ server {
         client_max_body_size 1m;
     }
 
+    # Webhook do Mercado Pago (confirmação automática do Pix), validado por x-signature
+    location /webhooks/ {
+        proxy_pass http://127.0.0.1:3101;
+        proxy_set_header Host $host;
+        client_max_body_size 64k;
+    }
+
     location / {
         try_files $uri /index.html;
     }
