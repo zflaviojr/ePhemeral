@@ -70,8 +70,8 @@
   .disc-head .gps svg{width:12px;height:12px;flex-shrink:0;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .disc-head .avatar{flex:0 0 46px;width:46px;height:46px;border-radius:50%;border:2px solid #fff;background:linear-gradient(135deg,#E2D7F5,#B89BE5);display:grid;place-items:center;overflow:hidden}
   
-  .gear{position:absolute;right:16px;bottom:-22px;width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 8px 18px -8px rgba(45,27,78,.5);z-index:3}
-  .gear svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .gear{position:absolute;right:16px;bottom:-22px;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--accent-soft),var(--accent));display:grid;place-items:center;box-shadow:0 8px 18px -8px rgba(45,27,78,.5);z-index:3}
+  .gear svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .sec{display:flex;justify-content:space-between;align-items:center;padding:22px 16px 10px;flex:0 0 auto}
   .sec .lbl{display:flex;align-items:center;gap:8px;font-family:Quicksand,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text)}
   .sec .lbl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
@@ -253,6 +253,13 @@
   .plx-a{width:480px;height:480px;top:-140px;right:-160px;background:radial-gradient(circle,rgba(155,125,212,.26),rgba(155,125,212,0) 68%)}
   .plx-b{width:320px;height:320px;bottom:-110px;left:-120px;background:radial-gradient(circle,rgba(124,92,191,.18),rgba(124,92,191,0) 70%)}
   .phone,.feat-card{will-change:transform}
+  /* Animação dos ícones das salas fixas: vapor do café, tela do cinema e drinques */
+  .tile .stm{transform-box:fill-box;transform-origin:50% 100%;animation:steam 2.4s ease-in-out infinite}
+  .tile .scr{animation:flick 3.6s ease-in-out infinite}
+  .tile .gl{transform-box:fill-box;transform-origin:50% 100%;animation:sway 3.2s ease-in-out infinite}
+  @keyframes steam{0%,100%{opacity:.3;transform:translateY(3px)}50%{opacity:1;transform:translateY(-3px)}}
+  @keyframes flick{0%,100%{opacity:1}46%{opacity:1}50%{opacity:.72}54%{opacity:1}}
+  @keyframes sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
   @media (max-width:960px){
     .hero-grid{grid-template-columns:1fr;gap:44px;margin-top:40px}
     h1{font-size:42px}
@@ -503,9 +510,9 @@
   const PH = '<span class="ph">Digite uma mensagem...</span>';
 
   const ICONS = {
-    cafe:   '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18h22v12a10 10 0 0 1-10 10h-2a10 10 0 0 1-10-10z"/><path d="M32 22h3a5 5 0 0 1 0 10h-3"/><path d="M16 6c-2 3 2 4 0 8M24 6c-2 3 2 4 0 8"/></svg>',
-    cinema: '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="18" width="32" height="21" rx="2"/><path d="M8 18l-2-7h36l-2 7"/><path d="M14 11l4 7M22 11l4 7M30 11l4 7"/><path d="M21 25v7l6-3.5z" fill="#7C5CBF" stroke="none"/></svg>',
-    bar:    '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 24h36"/><path d="M9 24v16M39 24v16"/><path d="M12 14h6l-1 8h-4z"/><path d="M28 12h6l-1 10h-4z"/></svg>',
+    cafe:   '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="stm" d="M18 5c-2 3 2 5 0 8"/><path class="stm" style="animation-delay:-1.2s" d="M26 5c-2 3 2 5 0 8"/><path d="M9 20h25v13a9 9 0 0 1-9 9h-7a9 9 0 0 1-9-9z" fill="#7C5CBF"/><path d="M34 23h3a5 5 0 0 1 0 10h-3"/><path d="M6 43h34"/></svg>',
+    cinema: '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="11" width="36" height="27" rx="4" fill="#7C5CBF" stroke="none"/><rect class="scr" x="11" y="16" width="26" height="17" rx="2" fill="#FFD36B" stroke="none"/><path d="M16 42h16"/></svg>',
+    bar:    '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><g class="gl"><path d="M6 11h22l-11 14z"/><path d="M17 25v14M11 41h12"/></g><path d="M31 18h12l-2 22h-8z" fill="#FFD36B"/><path d="M32 18l3-8"/></svg>',
     casa:   '<svg viewBox="0 0 48 48"><path d="M24 8l16 13v19H8V21z" fill="#7C5CBF"/><rect x="20" y="28" width="8" height="12" fill="#fff"/></svg>',
     predio: '<svg viewBox="0 0 48 48"><rect x="11" y="8" width="26" height="34" rx="2" fill="#7C5CBF"/><rect x="16" y="13" width="5" height="5" fill="#FFD36B"/><rect x="27" y="13" width="5" height="5" fill="#FFD36B"/><rect x="16" y="22" width="5" height="5" fill="#FFD36B"/><rect x="27" y="22" width="5" height="5" fill="#FFD36B"/><rect x="21" y="34" width="6" height="8" fill="#C4B0E8"/></svg>'
   };
