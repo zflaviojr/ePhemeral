@@ -247,6 +247,12 @@
   @keyframes drift{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
   @keyframes ping{0%{box-shadow:0 0 0 0 rgba(63,174,143,.6)}70%,100%{box-shadow:0 0 0 9px rgba(63,174,143,0)}}
 
+  /* Parallax suave: o celular, os cards e formas de fundo deslocam-se em velocidades diferentes */
+  .feat{position:relative;isolation:isolate;overflow:hidden}
+  .plx-bg{position:absolute;border-radius:50%;pointer-events:none;z-index:-1;will-change:transform}
+  .plx-a{width:480px;height:480px;top:-140px;right:-160px;background:radial-gradient(circle,rgba(155,125,212,.26),rgba(155,125,212,0) 68%)}
+  .plx-b{width:320px;height:320px;bottom:-110px;left:-120px;background:radial-gradient(circle,rgba(124,92,191,.18),rgba(124,92,191,0) 70%)}
+  .phone,.feat-card{will-change:transform}
   @media (max-width:960px){
     .hero-grid{grid-template-columns:1fr;gap:44px;margin-top:40px}
     h1{font-size:42px}
@@ -306,7 +312,7 @@
         <div class="chip c2"><i style="background:#E0875A">L</i><div>Lívia entrou<small>na sala do barzinho</small></div></div>
         <div class="chip c3"><i style="background:#3FAE8F">P</i><div>Pedro pediu<small>para continuar no privado</small></div></div>
 
-        <div class="phone"><div class="screen" id="screen">
+        <div class="phone" data-plx="0.04" data-max="24"><div class="screen" id="screen">
 
           <!-- Tela principal: cabeçalho, contatos recentes, salas fixas e efêmeras -->
           <div class="view on" id="v-disc">
@@ -420,6 +426,8 @@
 </section>
 
 <section class="feat" id="recursos">
+    <div class="plx-bg plx-a" data-plx="0.22" data-max="70" aria-hidden="true"></div>
+    <div class="plx-bg plx-b" data-plx="-0.14" data-max="70" aria-hidden="true"></div>
   <div class="wrap">
     <div class="head">
       <p class="kicker">Para os lugares que você frequenta</p>
@@ -430,19 +438,19 @@
       </div>
     </div>
     <div class="feats">
-      <div class="feat-card">
+      <div class="feat-card" data-plx="0.03" data-max="14">
         <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div>
         <div><h3>Conheça gente próxima de você</h3><p>O app encontra as salas perto da sua localização. Quem chega ao lugar já vê a conversa acontecendo. Não existe uma sala no colégio? Você mesmo pode criar e todos ali podem entrar e conversar!</p></div>
       </div>
-      <div class="feat-card">
+      <div class="feat-card" data-plx="0.03" data-max="14">
         <div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M19 14.5c1.4.9 2.3 2.4 2.5 5.5"/></svg></div>
         <div><h3>Contato entre desconhecidos</h3><p>Quem não se conhece começa a conversar com naturalidade, porque está no mesmo lugar e no mesmo assunto.</p></div>
       </div>
-      <div class="feat-card">
+      <div class="feat-card" data-plx="0.03" data-max="14">
         <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M3 8l9 6 9-6"/></svg></div>
         <div><h3>Chat privado direto</h3><p>Gostou de alguém da sala? Abra uma conversa particular e fale só com essa pessoa.</p></div>
       </div>
-      <div class="feat-card">
+      <div class="feat-card" data-plx="0.03" data-max="14">
         <div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17.2" cy="6.8" r=".6"/></svg></div>
         <div><h3>WhatsApp e Instagram, se você quiser</h3><p>Compartilhe seus contatos no perfil e escolha o que aparece. Nada é publicado sem a sua permissão.</p></div>
       </div>
@@ -771,6 +779,31 @@
     addRecent('Miminho');
     await wait(3600);
     scene();
+  }
+
+  // ---- Parallax suave (desligado com prefers-reduced-motion; no celular a intensidade cai pela metade)
+  if (!reduce){
+    const plx = [...document.querySelectorAll('[data-plx]')];
+    const small = matchMedia('(max-width:768px)');
+    let queued = false;
+    const frame = () => {
+      queued = false;
+      const vh = innerHeight, k = small.matches ? 0.5 : 1;
+      plx.forEach(el => {
+        const r = el.getBoundingClientRect();
+        const prev = el._y || 0;
+        if (r.bottom < -300 || r.top > vh + 300) return;
+        const cy = r.top - prev + r.height / 2;
+        const max = parseFloat(el.dataset.max || 40) * k;
+        const y = Math.max(-max, Math.min(max, (vh / 2 - cy) * parseFloat(el.dataset.plx) * k));
+        el._y = y;
+        el.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
+      });
+    };
+    const ask = () => { if (!queued){ queued = true; requestAnimationFrame(frame); } };
+    addEventListener('scroll', ask, { passive: true });
+    addEventListener('resize', ask);
+    frame();
   }
 
   if (reduce){
