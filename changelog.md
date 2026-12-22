@@ -3,11 +3,11 @@
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
 ## [2026-12-22] - Pix automático via Mercado Pago (psp-pagseguro)
-- **Provedor Mercado Pago (`server.cjs`)**: `PIX_PROVIDER=mercadopago` cria a cobrança Pix pela API (`POST /v1/payments`), com o valor da sala, e usa o QR Code/copia e cola devolvido pela API. A cobrança é criada uma vez por sala (chave de idempotência = txid).
-- **Confirmação automática**: webhook `POST /webhooks/mercadopago` (valida `x-signature` com `MP_WEBHOOK_SECRET`; sem segredo, só consulta a API) e consulta `GET /v1/payments/:id` no polling `get-pix-status`. Só confirma com aprovação, valor igual ao da cobrança e sala certa.
-- **Troca de tempo**: cancela no Mercado Pago a cobrança anterior (melhor esforço).
-- **Configuração**: `MP_ACCESS_TOKEN`, `MP_PAYER_EMAIL`, `MP_WEBHOOK_SECRET`, `MP_NOTIFICATION_URL`, `MP_PIX_EXPIRATION_MIN`, `MP_API_BASE`. Sem token ou e-mail do pagador, a cobrança responde `pix_provider_unavailable`.
-- **Testes (`tools/mp-check.cjs`)**: 24 verificações contra API simulada (criação e idempotência, valor errado, polling, webhook com e sem assinatura, cancelamento, sem token). `tools/pix-check.cjs` continua com 14/14.
+- **Provedor Mercado Pago (`server.cjs`)**: `PIX_PROVIDER=mercadopago` cria a cobrança Pix pela API de Orders (`POST /v1/orders`, `processing_mode: automatic`), com o valor da sala. O copia e cola vem da API. A cobrança é criada uma vez por sala (chave de idempotência = txid).
+- **Confirmação automática**: webhook `POST /webhooks/mercadopago` (tópico Order; valida `x-signature` com `MP_WEBHOOK_SECRET`; sem segredo, só consulta a API) e consulta `GET /v1/orders/:id` no polling `get-pix-status`. Só confirma order `processed`, com valor igual ao da cobrança e da sala certa.
+- **Troca de tempo**: cancela a order anterior na API (`POST /v1/orders/:id/cancel`, melhor esforço).
+- **Configuração**: `MP_ACCESS_TOKEN`, `MP_PAYER_EMAIL`, `MP_WEBHOOK_SECRET`, `MP_API_BASE`. Sem token ou e-mail do pagador, a cobrança responde `pix_provider_unavailable`. A URL do webhook é configurada no painel do Mercado Pago.
+- **Testes (`tools/mp-check.cjs`)**: 27 verificações contra API simulada (criação e idempotência, valor errado, polling, webhook com e sem assinatura, cancelamento, sem token). `tools/pix-check.cjs` continua com 14/14.
 
 ## [2026-12-19] - Ajustes de salas, cadastro e perfil (melhorias-finais-v0.1)
 - **Sala não validada (`RoomPricing.tsx`, `server.cjs`)**: ao tocar em Verificar, a primeira tela mostra o motivo da recusa (sala não validada ou verificação não concluída). A sala definitiva some no instante do prazo (10 min): o servidor agenda a remoção e a descoberta também esconde a sala quando o prazo passa, sem esperar a próxima poda de 15 s.

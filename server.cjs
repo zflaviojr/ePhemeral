@@ -60,9 +60,8 @@ const RATE_PER_SECOND = 10;                       // recarga por segundo
 //                      ou "mercadopago" (cobrança Pix pela API do Mercado Pago, confirmação por webhook/consulta)
 //   MP_ACCESS_TOKEN    token da API do Mercado Pago (obrigatório com PIX_PROVIDER=mercadopago)
 //   MP_PAYER_EMAIL     e-mail do pagador exigido pela API (obrigatório com PIX_PROVIDER=mercadopago)
-//   MP_WEBHOOK_SECRET  chave do webhook para validar x-signature (recomendado)
-//   MP_NOTIFICATION_URL URL pública do webhook (https://<domínio>/webhooks/mercadopago)
-//   MP_PIX_EXPIRATION_MIN validade do QR Code em minutos (padrão 60)
+//   MP_WEBHOOK_SECRET  chave do webhook para validar x-signature (recomendado). A URL do webhook (…/webhooks/mercadopago)
+//                      é configurada no painel do Mercado Pago, tópico Order.
 //   MP_API_BASE        base da API (padrão https://api.mercadopago.com; útil para testes)
 //   ALLOW_RECEIPT_REUSE  "true" permite reutilizar o mesmo comprovante (modo teste). Padrão: true nesta fase de testes
 //                      (use ALLOW_RECEIPT_REUSE=false para voltar à regra de produção).
@@ -83,12 +82,10 @@ const PIX_STATUS_MIN_INTERVAL_MS = 4000;            // consulta ao provedor no m
 
 // Mercado Pago (PIX_PROVIDER=mercadopago): cobrança Pix dinâmica pela API, confirmação por webhook e por consulta.
 const PIX_PROVIDERS = ['none', 'simulate', 'mercadopago'];
-const MP_ACCESS_TOKEN = (process.env.MP_ACCESS_TOKEN || '').trim();          // token de produção ou de teste (APP_USR-/TEST-)
+const MP_ACCESS_TOKEN = (process.env.MP_ACCESS_TOKEN || '').trim();          // token da API (APP_USR- produção, TEST- teste)
 const MP_API_BASE = (process.env.MP_API_BASE || 'https://api.mercadopago.com').trim().replace(/\/+$/, '');
-const MP_PAYER_EMAIL = (process.env.MP_PAYER_EMAIL || '').trim();            // e-mail exigido pela API no pagamento Pix
+const MP_PAYER_EMAIL = (process.env.MP_PAYER_EMAIL || '').trim();            // e-mail do pagador exigido pela API de Orders
 const MP_WEBHOOK_SECRET = (process.env.MP_WEBHOOK_SECRET || '').trim();      // chave secreta do webhook (assinatura x-signature)
-const MP_NOTIFICATION_URL = (process.env.MP_NOTIFICATION_URL || '').trim();  // URL pública do webhook, ex.: https://dominio/webhooks/mercadopago
-const MP_PIX_EXPIRATION_MIN = Number(process.env.MP_PIX_EXPIRATION_MIN) || 60; // validade do QR Code Pix, em minutos
 const MP_REQUEST_TIMEOUT_MS = 10 * 1000;
 // Fase de testes: reuso de comprovante liberado por padrão. Defina ALLOW_RECEIPT_REUSE=false para desligar.
 const ALLOW_RECEIPT_REUSE = /^(1|true|yes)$/i.test((process.env.ALLOW_RECEIPT_REUSE ?? 'true').trim());
@@ -597,17 +594,19 @@ function queryPixProvider(charge, now = Date.now()) {
 }
 
 // ---------------------------------------------------------------------------
-// Mercado Pago: cobrança Pix dinâmica (POST /v1/payments, payment_method_id "pix").
-// O QR Code (copia e cola) vem da API e fica gravado na cobrança (charge.brCode).
-// A confirmação vem pelo webhook ou pela consulta GET /v1/payments/:id. O valor e a sala
-// (external_reference) da resposta são conferidos antes de marcar como paga.
+// Mercado Pago: cobrança Pix pela API de Orders (POST /v1/orders). A API de Payments está sendo descontinuada.
+// Pix automático (processing_mode automatic): o vencimento é o padrão do Mercado Pago (24 h), sem expiration_time.
+// O copia e cola vem em transactions.payments[0].payment_method.qr_code. A confirmação vem pelo webhook ou pela
+// consulta GET /v1/orders/:id. Só marca como paga se a order for da sala (external_reference), do mesmo valor
+// (total_amount) e estiver "processed".
 // ---------------------------------------------------------------------------
-const mpCreating = new Map();   // roomId -> promise da criação da cobrança (evita duas cobranças na mesma sala)
+const MP_PROCESSED = 'processed';
+const mpCreating = new Map();   // roomId -> promise da criação da order (evita duas cobranças na mesma sala)
 const mpChecking = new Map();   // roomId -> promise da consulta ao status (evita consultas em paralelo)
 
 async function mpRequest(method, urlPath, body, idempotencyKey) {
   if (!MP_ACCESS_TOKEN) throw new Error('MP_ACCESS_TOKEN não configurado');
-  const headers = { Authorization: `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' };
+  const headers = { Authorization: `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', Accept: 'application/json' };
   if (idempotencyKey) headers['X-Idempotency-Key'] = idempotencyKey;
   const res = await fetch(`${MP_API_BASE}${urlPath}`, {
     method,
@@ -622,80 +621,89 @@ async function mpRequest(method, urlPath, body, idempotencyKey) {
   return data;
 }
 
-// Cria a cobrança Pix na sala (uma vez). Chamada só quando PIX_PROVIDER=mercadopago.
-async function ensureMercadoPagoPayment(room) {
+// Cria a order Pix da sala (uma vez). Chamada só quando PIX_PROVIDER=mercadopago.
+async function ensureMercadoPagoOrder(room) {
   const charge = room.charge;
-  if (!charge || charge.mpPaymentId) return;
+  if (!charge || charge.mpOrderId) return;
   if (mpCreating.has(room.id)) return mpCreating.get(room.id);
   const task = (async () => {
     if (!MP_PAYER_EMAIL) throw new Error('MP_PAYER_EMAIL não configurado');
-    const expires = new Date(Date.now() + MP_PIX_EXPIRATION_MIN * 60 * 1000).toISOString();
+    const amount = (charge.amountCents / 100).toFixed(2);
     const body = {
-      transaction_amount: Number((charge.amountCents / 100).toFixed(2)),
-      description: 'Verificação de sala ePhemeral',
-      payment_method_id: 'pix',
-      payer: { email: MP_PAYER_EMAIL },
+      type: 'online',
+      total_amount: amount,
       external_reference: room.id,
-      date_of_expiration: expires,
-      ...(MP_NOTIFICATION_URL ? { notification_url: MP_NOTIFICATION_URL } : {}),
+      processing_mode: 'automatic',
+      transactions: {
+        payments: [{
+          amount,
+          payment_method: { id: 'pix', type: 'bank_transfer' },
+        }],
+      },
+      payer: { email: MP_PAYER_EMAIL },
     };
-    const data = await mpRequest('POST', '/v1/payments', body, charge.txid);
-    const tx = data.point_of_interaction?.transaction_data || {};
-    if (!data.id || !tx.qr_code) throw new Error('Mercado Pago não devolveu o código Pix');
-    // A sala pode ter sido alterada enquanto a cobrança era criada: só grava se ainda for a mesma cobrança.
+    const data = await mpRequest('POST', '/v1/orders', body, charge.txid);
+    const pay = data.transactions?.payments?.[0];
+    const pm = pay?.payment_method || {};
+    if (!data.id || !pm.qr_code) throw new Error('Mercado Pago não devolveu o código Pix');
+    // A sala pode ter mudado de tempo enquanto a cobrança era criada: só grava se for a mesma cobrança.
     if (room.charge !== charge) return;
-    charge.mpPaymentId = String(data.id);
-    charge.mpStatus = data.status || 'pending';
-    charge.brCode = tx.qr_code;
-    charge.expiresAt = expires;
+    charge.mpOrderId = String(data.id);
+    charge.mpPaymentId = pay.id ? String(pay.id) : null;
+    charge.mpStatus = data.status || 'action_required';
+    charge.brCode = pm.qr_code;
+    charge.ticketUrl = pm.ticket_url || null;
     schedulePersist();
   })().finally(() => mpCreating.delete(room.id));
   mpCreating.set(room.id, task);
   return task;
 }
 
-// Aplica o status de um pagamento vindo da API. Só marca como paga se for da sala, do mesmo valor e aprovado.
-function applyMercadoPagoPayment(room, data) {
+// Aplica o status de uma order vinda da API. Só marca como paga se for da sala, do mesmo valor e processada.
+function applyMercadoPagoOrder(room, data) {
   const charge = room.charge;
-  if (!charge || !data || String(data.id) !== charge.mpPaymentId) return false;
+  if (!charge || !data || String(data.id) !== charge.mpOrderId) return false;
   if (data.external_reference && data.external_reference !== room.id) {
-    console.warn(`[PIX] Pagamento ${data.id} não pertence à sala ${room.id}; ignorado.`);
+    console.warn(`[PIX] Order ${data.id} não pertence à sala ${room.id}; ignorada.`);
     return false;
   }
-  if (Math.round(Number(data.transaction_amount) * 100) !== charge.amountCents) {
-    console.warn(`[PIX] Pagamento ${data.id} com valor diferente da cobrança da sala ${room.id}; ignorado.`);
+  if (Math.round(Number(data.total_amount) * 100) !== charge.amountCents) {
+    console.warn(`[PIX] Order ${data.id} com valor diferente da cobrança da sala ${room.id}; ignorada.`);
     return false;
   }
   charge.mpStatus = data.status;
-  if (data.status === 'approved' && charge.status !== 'paid') {
+  const payId = data.transactions?.payments?.[0]?.id;
+  if (payId) charge.mpPaymentId = String(payId);
+  if (data.status === MP_PROCESSED && charge.status !== 'paid') {
     charge.status = 'paid';
     charge.paidAt = Date.now();
     charge.paidVia = 'provider';
     schedulePersist();
     scheduleRoomsBroadcast();
-    console.log(`[PIX] Pagamento Mercado Pago ${data.id} aprovado na sala ${room.id}.`);
+    console.log(`[PIX] Order Mercado Pago ${data.id} paga na sala ${room.id}.`);
   }
   return true;
 }
 
-// Consulta o pagamento na API (sem bloquear o socket: o cliente consulta de novo em 5 s).
-function checkMercadoPagoPayment(room) {
+// Consulta a order na API (sem bloquear o socket: o cliente consulta de novo em 5 s).
+function checkMercadoPagoOrder(room) {
   const charge = room.charge;
-  if (!charge?.mpPaymentId || charge.status === 'paid') return;
+  if (!charge?.mpOrderId || charge.status === 'paid') return;
   if (mpChecking.has(room.id)) return;
-  const task = mpRequest('GET', `/v1/payments/${encodeURIComponent(charge.mpPaymentId)}`)
-    .then((data) => applyMercadoPagoPayment(room, data))
+  const task = mpRequest('GET', `/v1/orders/${encodeURIComponent(charge.mpOrderId)}`)
+    .then((data) => applyMercadoPagoOrder(room, data))
     .catch((err) => console.error(`[PIX] Falha ao consultar o Mercado Pago na sala ${room.id}:`, err.message))
     .finally(() => mpChecking.delete(room.id));
   mpChecking.set(room.id, task);
 }
 
-// Cancela no Mercado Pago uma cobrança que foi descartada (ex.: troca de tempo da sala). Melhor esforço.
-function cancelMercadoPagoPayment(mpPaymentId) {
-  if (!mpPaymentId || !MP_ACCESS_TOKEN) return;
-  mpRequest('PUT', `/v1/payments/${encodeURIComponent(mpPaymentId)}`, { status: 'cancelled' })
-    .catch((err) => console.error(`[PIX] Não foi possível cancelar o pagamento ${mpPaymentId}:`, err.message));
+// Cancela no Mercado Pago uma order descartada (ex.: troca de tempo da sala). Melhor esforço; a API só aceita se ainda não foi paga.
+function cancelMercadoPagoOrder(mpOrderId) {
+  if (!mpOrderId || !MP_ACCESS_TOKEN) return;
+  mpRequest('POST', `/v1/orders/${encodeURIComponent(mpOrderId)}/cancel`, undefined, `cancel-${mpOrderId}`)
+    .catch((err) => console.error(`[PIX] Não foi possível cancelar a order ${mpOrderId}:`, err.message));
 }
+
 
 function refreshPixStatus(room) {
   const charge = room.charge;
@@ -704,7 +712,7 @@ function refreshPixStatus(room) {
   if (charge.lastCheckedAt && now - charge.lastCheckedAt < PIX_STATUS_MIN_INTERVAL_MS) return;
   charge.lastCheckedAt = now;
   if (PIX_PROVIDER === 'mercadopago') {
-    checkMercadoPagoPayment(room);
+    checkMercadoPagoOrder(room);
     return;
   }
   try {
@@ -1236,6 +1244,7 @@ app.post('/admin/rooms/:id/reject', requireAdmin, express.json({ limit: '4kb' })
 });
 
 // Assinatura do webhook do Mercado Pago (cabeçalho x-signature: ts=...,v1=...).
+// O manifesto usa o id em minúsculas quando é alfanumérico (regra do Mercado Pago).
 function verifyMercadoPagoSignature(req, dataId) {
   const fields = {};
   for (const part of String(req.get('x-signature') || '').split(',')) {
@@ -1243,34 +1252,38 @@ function verifyMercadoPagoSignature(req, dataId) {
     if (k && v) fields[k] = v;
   }
   if (!fields.ts || !fields.v1) return false;
-  const manifest = `id:${dataId};request-id:${req.get('x-request-id') || ''};ts:${fields.ts};`;
+  const id = /^[a-z0-9]+$/i.test(dataId) ? dataId.toLowerCase() : dataId;
+  const manifest = `id:${id};request-id:${req.get('x-request-id') || ''};ts:${fields.ts};`;
   const expected = Buffer.from(crypto.createHmac('sha256', MP_WEBHOOK_SECRET).update(manifest).digest('hex'));
   const given = Buffer.from(fields.v1);
   return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
-// Webhook do Mercado Pago. O corpo só diz qual pagamento mudou: o status é buscado na API.
-// 200 = recebido (inclusive aviso de pagamento que não é de salas); 502 = falha ao consultar (o Mercado Pago reenvia).
+// Webhook do Mercado Pago (tópico Order). O corpo só diz qual recurso mudou: o status é buscado na API.
+// 200 = recebido (inclusive aviso que não é de salas); 502 = falha ao consultar (o Mercado Pago reenvia).
 app.post('/webhooks/mercadopago', express.json({ limit: '32kb' }), async (req, res) => {
   const dataId = String(req.body?.data?.id ?? req.query?.['data.id'] ?? '');
-  if (!/^\d{1,20}$/.test(dataId)) return res.sendStatus(400);
+  if (!/^[A-Za-z0-9]{1,64}$/.test(dataId)) return res.sendStatus(400);
   if (MP_WEBHOOK_SECRET) {
     if (!verifyMercadoPagoSignature(req, dataId)) return res.sendStatus(401);
   } else {
     console.warn('[PIX] MP_WEBHOOK_SECRET não definido: o webhook só consulta a API, sem validar assinatura.');
   }
   if (PIX_PROVIDER !== 'mercadopago') return res.sendStatus(200);
-  const room = Array.from(rooms.values()).find((r) => r.charge?.mpPaymentId === dataId);
+  const wanted = dataId.toLowerCase();
+  const room = Array.from(rooms.values()).find((r) => r.charge?.mpOrderId
+    && (r.charge.mpOrderId.toLowerCase() === wanted || (r.charge.mpPaymentId && r.charge.mpPaymentId.toLowerCase() === wanted)));
   if (!room) return res.sendStatus(200);
   try {
-    const data = await mpRequest('GET', `/v1/payments/${dataId}`);
-    applyMercadoPagoPayment(room, data);
+    const data = await mpRequest('GET', `/v1/orders/${encodeURIComponent(room.charge.mpOrderId)}`);
+    applyMercadoPagoOrder(room, data);
     return res.sendStatus(200);
   } catch (err) {
-    console.error(`[PIX] Webhook: falha ao consultar o pagamento ${dataId}:`, err.message);
+    console.error(`[PIX] Webhook: falha ao consultar a order da sala ${room.id}:`, err.message);
     return res.sendStatus(502);
   }
 });
+
 
 app.get('/health', (_req, res) => {
   res.json({
@@ -1395,7 +1408,7 @@ io.on('connection', (socket) => {
       const limitCode = roomLimitError(room.createdById, roomBucket({ type: 'fixed', durationKey: tier.key }), room.id);
       if (limitCode) return reply({ ok: false, error: limitCode });
       room.durationKey = tier.key;
-      cancelMercadoPagoPayment(room.charge?.mpPaymentId);
+      cancelMercadoPagoOrder(room.charge?.mpOrderId);
       room.charge = undefined;
       schedulePersist();
       scheduleRoomsBroadcast();
@@ -1430,7 +1443,7 @@ io.on('connection', (socket) => {
     if (PIX_PROVIDER === 'mercadopago') {
       const charge = room.charge;
       try {
-        await ensureMercadoPagoPayment(room);
+        await ensureMercadoPagoOrder(room);
       } catch (err) {
         console.error(`[PIX] Falha ao criar a cobrança no Mercado Pago da sala ${room.id}:`, err.message);
         return reply({ ok: false, error: 'pix_provider_unavailable' });
@@ -1699,7 +1712,6 @@ server.listen(PORT, '0.0.0.0', () => {
   if (PIX_PROVIDER === 'mercadopago') {
     if (!MP_ACCESS_TOKEN) console.warn('[PIX] MP_ACCESS_TOKEN não definido: a cobrança Pix ficará indisponível.');
     if (!MP_PAYER_EMAIL) console.warn('[PIX] MP_PAYER_EMAIL não definido: a cobrança Pix ficará indisponível.');
-    if (!MP_NOTIFICATION_URL) console.warn('[PIX] MP_NOTIFICATION_URL não definido: a confirmação depende da consulta ao status.');
   }
 });
 
