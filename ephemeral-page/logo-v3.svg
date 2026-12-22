@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="ePhemeral">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9B7DD4"/>
+      <stop offset="0.5" stop-color="#7C5CBF"/>
+      <stop offset="1" stop-color="#5A3FA0"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Base do app -->
+  <rect x="2" y="2" width="116" height="116" rx="34" fill="url(#bg)"/>
+  <rect x="2" y="2" width="116" height="58" rx="34" fill="url(#sheen)"/>
+  <!-- Balão de conversa que é também um pin de localização -->
+  <path d="M42 77.5 L60 96 L78 77.5 A29 29 0 1 0 42 77.5 Z" fill="#FFFFFF"/>
+  <!-- Três pontos de conversa: o último desvanece (efemeridade) -->
+  <circle cx="48" cy="56" r="5" fill="#7C5CBF"/>
+  <circle cx="60" cy="56" r="5" fill="#7C5CBF"/>
+  <circle cx="72" cy="56" r="5" fill="#7C5CBF" opacity="0.35"/>
+</svg>
