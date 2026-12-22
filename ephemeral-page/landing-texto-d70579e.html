@@ -63,54 +63,61 @@
   .view{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;transform:translateX(18px);transition:opacity .5s ease, transform .5s ease;pointer-events:none}
   .view.on{opacity:1;transform:none;pointer-events:auto}
 
-  /* Descoberta (espelha Discovery: pv-header / pv-tile) */
-  .disc-head{background:linear-gradient(135deg,#7C5CBF 0%,#9B7DD4 50%,#B89BE5 100%);color:#fff;padding:50px 20px 20px;border-radius:0 0 26px 26px;box-shadow:0 10px 24px -14px rgba(60,30,110,.6)}
-  .disc-head .where{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
-  .disc-head h4{font-size:22px;font-weight:700;margin:4px 0 2px}
-  .disc-head .gps{font-size:12px;opacity:.85;font-weight:600}
-  .sec{display:flex;justify-content:space-between;align-items:center;padding:18px 18px 10px;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
-  .sec span{color:var(--accent);background:#fff;padding:3px 9px;border-radius:999px;font-size:11px;letter-spacing:0}
-  .rooms{display:grid;grid-template-columns:1fr 1fr;gap:11px;padding:0 14px}
-  .tile{position:relative;display:flex;flex-direction:column;align-items:center;opacity:0;transform:translateY(14px) scale(.96);transition:opacity .5s ease, transform .55s cubic-bezier(.2,.9,.3,1.2)}
+  /* Descoberta (espelha o app: cabeçalho roxo com curva, salas fixas e efêmeras) */
+  .disc-head{position:relative;z-index:2;flex:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:linear-gradient(135deg,#7C5CBF 0%,#9B7DD4 50%,#B89BE5 100%);color:#fff;padding:46px 18px 30px;border-radius:0 0 28px 28px;box-shadow:0 10px 24px -14px rgba(60,30,110,.6)}
+  .disc-head h4{font-family:Quicksand,sans-serif;font-size:22px;font-weight:700;line-height:1.1}
+  .disc-head .gps{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:11px;font-weight:600;opacity:.92;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .disc-head .gps svg{width:12px;height:12px;flex-shrink:0;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .disc-head .avatar{flex:0 0 46px;width:46px;height:46px;border-radius:50%;border:2px solid #fff;background:linear-gradient(135deg,#E2D7F5,#B89BE5);display:grid;place-items:center;overflow:hidden}
+  .disc-head .avatar svg{width:40px;height:40px;margin-top:3px}
+  .gear{position:absolute;right:16px;bottom:-22px;width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 8px 18px -8px rgba(45,27,78,.5);z-index:3}
+  .gear svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .sec{display:flex;justify-content:space-between;align-items:center;padding:22px 16px 10px;flex:0 0 auto}
+  .sec .lbl{display:flex;align-items:center;gap:8px;font-family:Quicksand,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text)}
+  .sec .lbl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  .sec .btns{display:flex;gap:8px}
+  .sec .btns i{width:26px;height:26px;border-radius:50%;border:2px solid var(--accent);display:grid;place-items:center}
+  .sec .btns i.plus{background:var(--accent)}
+  .sec .btns svg{width:13px;height:13px;stroke:var(--accent);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .sec .btns i.plus svg{stroke:#fff}
+  .rooms{display:grid;gap:14px 6px;padding:0 12px;justify-items:center;align-content:start;flex:0 0 auto}
+  .rooms.three{grid-template-columns:repeat(3,1fr)}
+  .rooms.two{grid-template-columns:repeat(2,1fr)}
+  .tile{position:relative;display:flex;flex-direction:column;align-items:center;align-self:start;opacity:0;transform:translateY(14px) scale(.96);transition:opacity .5s ease, transform .55s cubic-bezier(.2,.9,.3,1.2)}
   .tile.in{opacity:1;transform:none}
   .tile.press{transform:scale(.95)}
-  .scene{width:100px;height:100px;border-radius:24px;background:rgba(255,255,255,.92);border:2px dashed rgba(124,92,191,.4);box-shadow:0 4px 20px rgba(124,92,191,.12);display:flex;align-items:center;justify-content:center;position:relative}
-  .scene.fixed{border:2px solid #c4b0e8;border-style:solid}
-  .scene svg{width:64px;height:64px;overflow:visible}
-  .scene .rs-glow{animation:rsGlow 2.4s ease-in-out infinite}
-  .scene .rs-glow.d2{animation-delay:.8s}
-  .scene .rs-sway{transform-origin:32px 40px;animation:rsSway 3.2s ease-in-out infinite}
-  .scene .rs-sway.d2{animation-delay:.6s}
-  .scene .rs-bounce{animation:rsBounce 1.2s ease-in-out infinite}
-  .scene .rs-bounce.d2{animation-delay:.4s}
-  .scene .rs-bounce.d3{animation-delay:.8s}
-  @keyframes rsGlow{0%,100%{opacity:.45}50%{opacity:1}}
-  @keyframes rsSway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
-  @keyframes rsBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-  .tile h5{font-family:Quicksand,sans-serif;font-size:12px;font-weight:700;margin:10px 0 0;max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-  .tile p{font-size:10px;color:var(--sub);margin:1px 0 0;max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-  .tile .count{position:absolute;top:-4px;right:-4px;z-index:2;background:#7C5CBF;color:#fff;font:800 10px Nunito,sans-serif;padding:2px 7px;border-radius:10px;font-variant-numeric:tabular-nums}
-  .tile.hot .count{background:#ff6b4a}
+  .scene{position:relative;width:82px;height:82px;border-radius:22px;background:#fff;border:2px solid #C4B0E8;display:grid;place-items:center;box-shadow:0 4px 14px rgba(124,92,191,.10)}
+  .scene.ephem{border-style:dashed}
+  .scene svg{width:42px;height:42px;overflow:visible}
+  .scene .count{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--accent);color:#fff;font:800 10.5px Nunito,sans-serif;display:grid;place-items:center;box-shadow:0 0 0 2px #fff;font-variant-numeric:tabular-nums}
+  .scene .tag{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 7px;border-radius:999px;font:800 7.5px Nunito,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#fff;box-shadow:0 0 0 2px #fff}
+  .scene .tag.ok{background:var(--ok)}
+  .scene .tag.warm{background:var(--warm)}
+  .tile h5{font-family:Quicksand,sans-serif;font-size:12px;font-weight:700;margin:12px 0 0;max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .tile p{font-size:10.5px;color:var(--sub);margin:0;max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
   .tabbar{margin-top:auto;display:flex;justify-content:space-around;padding:12px 26px 22px;background:#fff;border-radius:26px 26px 0 0;box-shadow:0 -8px 20px -12px rgba(45,27,78,.25)}
   .tabbar i{width:24px;height:24px;border-radius:8px;background:var(--accent-light)}
   .tabbar i:nth-child(2){background:var(--accent)}
 
-  /* Chat da sala (espelha chat-header ph-theme) */
-  .chat-head{display:flex;align-items:center;gap:9px;padding:48px 14px 13px;background:linear-gradient(135deg,#7C5CBF 0%,#9B7DD4 50%,#B89BE5 100%);color:#fff;border-radius:0 0 22px 22px}
-  .chat-head .back{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;flex-shrink:0}
-  .chat-head .back svg{width:18px;height:18px}
-  .chat-head .meta{display:flex;align-items:center;gap:6px;min-width:0}
-  .chat-head .pill{font-family:Quicksand,sans-serif;font-size:8.5px;font-weight:700;text-transform:uppercase;background:rgba(255,255,255,.25);padding:1px 7px;border-radius:8px;white-space:nowrap}
+  /* Chat da sala (espelha o cabeçalho do chat no app) */
+  .chat-head{position:relative;z-index:2;padding:46px 16px 20px;background:linear-gradient(135deg,#7C5CBF 0%,#9B7DD4 50%,#B89BE5 100%);color:#fff;border-radius:0 0 28px 28px;box-shadow:0 10px 24px -14px rgba(60,30,110,.6)}
+  .chat-head .top{display:flex;align-items:center;gap:10px}
+  .chat-head .back{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;flex-shrink:0}
+  .chat-head .back svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .chat-head .info{flex:1;min-width:0}
-  .chat-head h6{font-family:Quicksand,sans-serif;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .chat-head small{font-size:10.5px;opacity:.88;display:block;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .faces{display:flex;padding-left:4px}
-  .faces i{width:22px;height:22px;border-radius:50%;margin-left:-7px;border:2px solid #fff;display:grid;place-items:center;font:800 9px Nunito,sans-serif;color:#fff;font-style:normal;animation:pop .4s ease both}
-  .faces i:first-child{margin-left:0}
-  .timer{font:800 10.5px Nunito,sans-serif;color:var(--accent);background:#fff;padding:4px 8px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .note{align-self:center;margin:12px 0 2px;font-size:10.5px;font-weight:700;color:var(--sub);background:var(--accent-light);padding:5px 12px;border-radius:999px;opacity:.9}
+  .chat-head h6{font-family:Quicksand,sans-serif;font-size:22px;font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-head .meta{display:flex;align-items:center;gap:7px;margin-top:3px;white-space:nowrap}
+  .chat-head .pill{font-family:Quicksand,sans-serif;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:9px}
+  .chat-head .meta small{font-size:12px;font-weight:600;opacity:.85;font-variant-numeric:tabular-nums}
+  .chat-head .group{width:24px;height:24px;flex-shrink:0;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .faces{display:flex;gap:12px;margin-top:16px}
+  .person{width:52px;display:flex;flex-direction:column;align-items:center;animation:pop .4s ease both}
+  .person i{width:52px;height:52px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font:800 18px Quicksand,sans-serif;font-style:normal;color:#fff;box-shadow:0 4px 10px -4px rgba(45,27,78,.4)}
+  .person span{margin-top:4px;font-size:10px;font-weight:700;white-space:nowrap}
+  .warn{align-self:center;display:flex;align-items:center;gap:6px;margin:12px 0 2px;font-size:10.5px;font-weight:700;color:var(--sub);background:#fff;padding:6px 12px;border-radius:999px;box-shadow:0 2px 6px rgba(45,27,78,.06);white-space:nowrap}
+  .warn svg{width:13px;height:13px;flex-shrink:0;stroke:var(--accent);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .msgs{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;padding:8px 12px 10px;overflow:hidden}
-  .sys{align-self:center;font-size:10.5px;font-weight:700;color:var(--sub);background:rgba(124,92,191,.14);padding:5px 11px;border-radius:999px;animation:pop .4s ease both}
+  .sys{align-self:center;font-size:10.5px;font-weight:700;color:var(--sub);background:#DCD3EC;padding:5px 11px;border-radius:999px;animation:pop .4s ease both}
   .msg{max-width:80%;display:flex;flex-direction:column;animation:rise .4s ease both;transition:opacity 1s ease, filter 1s ease, transform 1s ease}
   .msg.me{align-self:flex-end;align-items:flex-end}
   .msg .who{font-family:Quicksand,sans-serif;font-size:10.5px;font-weight:700;color:var(--accent-soft);margin:0 0 2px 10px}
@@ -123,11 +130,13 @@
   .typing .dots b:nth-child(2){animation-delay:.15s}
   .typing .dots b:nth-child(3){animation-delay:.3s}
   .composer{margin:4px 12px 20px;display:flex;align-items:center;gap:8px}
-  .field{flex:1;height:42px;border-radius:999px;background:#fff;display:flex;align-items:center;padding:0 16px;font-size:13px;color:var(--text);box-shadow:0 2px 6px rgba(45,27,78,.08);overflow:hidden;white-space:nowrap;font-weight:600}
+  .attach{width:40px;height:40px;border-radius:50%;border:2px solid var(--accent-light);background:#fff;display:grid;place-items:center;flex-shrink:0}
+  .attach svg{width:18px;height:18px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .field{flex:1;height:42px;border-radius:999px;background:#fff;border:2px solid var(--accent-light);display:flex;align-items:center;padding:0 16px;font-size:13px;color:var(--text);overflow:hidden;white-space:nowrap;font-weight:600}
   .field .ph{color:#A398BD;font-weight:600}
   .caret{display:inline-block;width:1.5px;height:16px;background:var(--accent);margin-left:1px;vertical-align:middle;animation:blink 1s steps(1) infinite}
-  .send{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#9B7DD4,#7C5CBF);color:#fff;display:grid;place-items:center;transition:transform .2s}
-  .send svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+  .send{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#9B7DD4,#7C5CBF);color:#fff;display:grid;place-items:center;flex-shrink:0;transition:transform .2s}
+  .send svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-left:-2px}
   .send.tap{transform:scale(.86)}
 
   /* Ring de toque */
@@ -262,34 +271,48 @@
 
         <div class="phone"><div class="screen" id="screen">
 
-          <!-- Descoberta: salas que surgem onde você está -->
+          <!-- Descoberta: cabeçalho, salas fixas e salas efêmeras, como no app -->
           <div class="view on" id="v-disc">
             <div class="disc-head">
-              <div class="where">Você está aqui</div>
-              <h4>Vila Madalena</h4>
-              <div class="gps">Localização ativa · raio de 500 m</div>
+              <div>
+                <h4>ePhemeral</h4>
+                <div class="gps"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>-23.5505, -46.6333 ±5 m</div>
+              </div>
+              <div class="avatar"><svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="#fff"/><path d="M7 38c1.5-7 6.5-10 13-10s11.5 3 13 10z" fill="#fff"/></svg></div>
+              <div class="gear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
             </div>
-            <div class="sec">Salas por perto <span id="count">0 salas</span></div>
-            <div class="rooms" id="rooms"></div>
+            <div class="sec">
+              <span class="lbl">Salas fixas</span>
+              <span class="btns"><i><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></i><i class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i></span>
+            </div>
+            <div class="rooms three" id="rooms-fixed"></div>
+            <div class="sec">
+              <span class="lbl">Salas efêmeras</span>
+              <span class="btns"><i><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></i><i class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i></span>
+            </div>
+            <div class="rooms two" id="rooms-eph"></div>
             <div class="tabbar"><i></i><i></i><i></i></div>
           </div>
 
           <!-- Chat da sala -->
           <div class="view" id="v-chat">
             <div class="chat-head">
-              <span class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
-              <div class="info">
-                <h6>Arena Pub</h6>
-                <div class="meta"><span class="pill">Efêmera</span><small>by Anônimo · <span id="room-count">14</span> pessoas</small></div>
+              <div class="top">
+                <span class="back"><svg viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+                <div class="info">
+                  <h6>Arena Pub</h6>
+                  <div class="meta"><span class="pill">Premium</span><small>by Sistema · <span id="room-count">2</span> pessoas</small></div>
+                </div>
+                <svg class="group" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M19 14.5c1.4.9 2.3 2.4 2.5 5.5"/></svg>
               </div>
               <div class="faces" id="faces"></div>
-              <span class="timer" id="timer">10:00</span>
             </div>
-            <div class="note">As mensagens somem com o tempo.</div>
+            <div class="warn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>As mensagens desaparecem após 10 minutos.</div>
             <div class="msgs" id="msgs"></div>
             <div class="composer">
+              <span class="attach"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg></span>
               <div class="field" id="field"><span class="ph">Digite uma mensagem...</span></div>
-              <div class="send" id="send" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+              <div class="send" id="send" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></div>
             </div>
           </div>
 
@@ -388,27 +411,28 @@
   // Links para o app
   document.querySelectorAll('[data-app-link]').forEach(a => { a.href = APP_URL; a.rel = 'noopener'; });
 
-  // ---- Demonstração fiel ao app: salas surgem, você entra no bar lotado,
-  // pessoas entram, digitam, conversam e as mensagens somem com o tempo.
+  // ---- Demonstração fiel ao app: salas fixas e efêmeras, você entra no Arena Pub,
+  // pessoas entram, conversam e as mensagens somem com o tempo.
   const $ = id => document.getElementById(id);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
 
-const ICONS = {
-    bar:  '<svg viewBox="0 0 64 64" fill="none"><rect x="12" y="40" width="40" height="5" rx="2" fill="#7c5cbf"/><path d="M22 26 h12 l-1.5 12 h-9z" fill="#fff" stroke="#7c5cbf" stroke-width="1.5"/><rect class="rs-glow" x="22" y="31" width="12" height="5" fill="#ffb84d"/><path class="rs-glow d2" d="M42 24 h8 l-4 8z" fill="#c4b0e8"/><line x1="46" y1="32" x2="46" y2="40" stroke="#c4b0e8" stroke-width="1.5"/></svg>',
-    show: '<svg viewBox="0 0 64 64" fill="none"><circle class="rs-glow" cx="32" cy="18" r="6" fill="#c4b0e8" stroke="#9b7dd4" stroke-width="1"/><line class="rs-glow" x1="32" y1="24" x2="18" y2="44" stroke="#ffeaa7" stroke-width="1"/><line class="rs-glow d2" x1="32" y1="24" x2="46" y2="44" stroke="#ffeaa7" stroke-width="1"/><g class="rs-bounce"><circle cx="24" cy="38" r="2.5" fill="#fff"/><rect x="22.5" y="40" width="3" height="6" fill="#fff"/></g><g class="rs-bounce d2"><circle cx="34" cy="37" r="2.5" fill="#fff"/><rect x="32.5" y="39" width="3" height="6" fill="#fff"/></g><g class="rs-bounce d3"><circle cx="42" cy="38" r="2.5" fill="#fff"/><rect x="40.5" y="40" width="3" height="6" fill="#fff"/></g></svg>',
-    praca:'<svg viewBox="0 0 64 64" fill="none"><rect x="30" y="34" width="4" height="16" fill="#8B6C42"/><circle class="rs-sway" cx="32" cy="26" r="11" fill="#7c5cbf"/><circle class="rs-sway d2" cx="26" cy="24" r="6" fill="#9b7dd4"/><circle class="rs-sway d2" cx="38" cy="24" r="6" fill="#9b7dd4"/><rect x="10" y="48" width="14" height="3" rx="1" fill="#8B6C42"/><rect x="40" y="48" width="14" height="3" rx="1" fill="#8B6C42"/></svg>',
-    cafe: '<svg viewBox="0 0 64 64" fill="none"><rect x="16" y="18" width="32" height="36" rx="3" fill="#9b7dd4"/><rect x="14" y="14" width="36" height="6" rx="2" fill="#7c5cbf"/><rect x="20" y="24" width="5" height="4" fill="#c4b0e8"/><rect x="29" y="24" width="5" height="4" fill="#ffeaa7" class="rs-glow"/><rect x="38" y="24" width="5" height="4" fill="#c4b0e8"/><rect x="20" y="32" width="5" height="4" fill="#ffeaa7" class="rs-glow"/><rect x="29" y="32" width="5" height="4" fill="#c4b0e8"/><rect x="38" y="32" width="5" height="4" fill="#ffeaa7" class="rs-glow"/><rect x="20" y="40" width="5" height="4" fill="#c4b0e8"/><rect x="29" y="40" width="5" height="4" fill="#ffeaa7" class="rs-glow"/><rect x="38" y="40" width="5" height="4" fill="#c4b0e8"/></svg>'
+  const ICONS = {
+    cafe:   '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18h22v12a10 10 0 0 1-10 10h-2a10 10 0 0 1-10-10z"/><path d="M32 22h3a5 5 0 0 1 0 10h-3"/><path d="M16 6c-2 3 2 4 0 8M24 6c-2 3 2 4 0 8"/></svg>',
+    burger: '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22a15 12 0 0 1 30 0z"/><path d="M8 27h32"/><path d="M10 32h28"/><path d="M9 36a2 2 0 0 0 2 2h26a2 2 0 0 0 2-2z"/></svg>',
+    bar:    '<svg viewBox="0 0 48 48" fill="none" stroke="#7C5CBF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 24h36"/><path d="M9 24v16M39 24v16"/><path d="M12 14h6l-1 8h-4z"/><path d="M28 12h6l-1 10h-4z"/></svg>',
+    casa:   '<svg viewBox="0 0 48 48"><path d="M24 8l16 13v19H8V21z" fill="#7C5CBF"/><rect x="20" y="28" width="8" height="12" fill="#fff"/></svg>',
+    predio: '<svg viewBox="0 0 48 48"><rect x="11" y="8" width="26" height="34" rx="2" fill="#7C5CBF"/><rect x="16" y="13" width="5" height="5" fill="#FFD36B"/><rect x="27" y="13" width="5" height="5" fill="#FFD36B"/><rect x="16" y="22" width="5" height="5" fill="#FFD36B"/><rect x="27" y="22" width="5" height="5" fill="#FFD36B"/><rect x="21" y="34" width="6" height="8" fill="#C4B0E8"/></svg>'
   };
 
   const ROOMS = [
-    { id:'bar',  name:'Arena Pub',        kind:'Efêmera',   people:14, owner:'Anônimo',  grad:'linear-gradient(135deg,#B89BE5,#7C5CBF)', icon:'bar',  hot:true },
-    { id:'show', name:'Show na Rua',      kind:'Efêmera',   people:5,  owner:'Anônimo',  grad:'linear-gradient(135deg,#9B7DD4,#6A4BB0)', icon:'show' },
-    { id:'praca',name:'Praça da Vila',    kind:'Efêmera',   people:6,  owner:'Anônimo',  grad:'linear-gradient(135deg,#C4B0E8,#9B7DD4)', icon:'praca' },
-    { id:'cafe', name:'Cafeteria Central',kind:'Verificada',people:3,  owner:'Sistema',  grad:'linear-gradient(135deg,#7FCBB3,#3FAE8F)', icon:'cafe', fixed:true }
+    { id:'cafe', name:'Starbucks Central', owner:'Sistema',  people:1, icon:'cafe',   fixed:true, tag:{ text:'Verificada', cls:'ok' } },
+    { id:'mc',   name:'McDonalds CG',      owner:'Anônimo',  people:0, icon:'burger', fixed:true, tag:{ text:'Não verif.', cls:'warm' } },
+    { id:'bar',  name:'Arena Pub',         owner:'Anônimo',  people:0, icon:'bar',    fixed:true, tag:{ text:'Não verif.', cls:'warm' } },
+    { id:'casa', name:'Casa',              owner:'Anônimo',  people:0, icon:'casa' },
+    { id:'pred', name:'Condomínio Clar…',  owner:'Anônimo',  people:0, icon:'predio' }
   ];
 
-  const AVATARS = { Ana:'#9B7DD4', Rafa:'#E0875A', Lu:'#3FAE8F', Pedro:'#4A8FD4', Bia:'#D4638A', Lívia:'#E0875A' };
   const MSGS = [
     { who:'Ana',  text:'Alguém sabe se o chope tá gelado hoje? 🍺' },
     { me:true,    text:'Tá sim, o da torneira 2 é ótimo' },
@@ -432,15 +456,14 @@ const ICONS = {
   }
 
   function reset(){
-    $('rooms').innerHTML = '';
+    $('rooms-fixed').innerHTML = '';
+    $('rooms-eph').innerHTML = '';
     $('msgs').innerHTML = '';
     $('faces').innerHTML = '';
-    $('count').textContent = ROOMS.length + ' salas';
     $('field').innerHTML = '<span class="ph">Digite uma mensagem...</span>';
     $('send').classList.remove('tap');
-    $('timer').textContent = '10:00';
     $('touch').classList.remove('on');
-    setCount(14);
+    setCount(2);
   }
 
   function show(view){
@@ -450,30 +473,39 @@ const ICONS = {
 
   function addRoom(r){
     const el = document.createElement('div');
-    el.className = 'tile' + (r.hot ? ' hot' : '');
+    el.className = 'tile';
     el.dataset.id = r.id;
     const scene = document.createElement('div');
-    scene.className = 'scene' + (r.fixed ? ' fixed' : '');
+    scene.className = 'scene' + (r.fixed ? '' : ' ephem');
     scene.innerHTML = ICONS[r.icon];
+    const c = document.createElement('span'); c.className = 'count'; c.textContent = r.people;
+    scene.append(c);
+    if (r.tag){
+      const t = document.createElement('span'); t.className = 'tag ' + r.tag.cls; t.textContent = r.tag.text;
+      scene.append(t);
+    }
     const h = document.createElement('h5'); h.textContent = r.name;
     const p = document.createElement('p'); p.textContent = r.owner;
-    if (r.hot){ const c = document.createElement('span'); c.className = 'count'; c.textContent = r.people + ' 🔥'; scene.append(c); }
     el.append(scene, h, p);
-    $('rooms').append(el);
+    $(r.fixed ? 'rooms-fixed' : 'rooms-eph').append(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
     return el;
   }
 
   function setCount(n){
     $('room-count').textContent = n;
-    const el = document.querySelector('.tile.hot .count');
-    if (el) el.textContent = n + ' 🔥';
+    const el = document.querySelector('.tile[data-id="bar"] .count');
+    if (el) el.textContent = n;
   }
 
-  function addFace(color, letter){
+  function addFace(color, letter, name){
+    const w = document.createElement('div'); w.className = 'person';
     const i = document.createElement('i');
     i.style.background = color; i.textContent = letter;
-    $('faces').append(i);
+    const s = document.createElement('span'); s.textContent = name;
+    w.append(i, s);
+    $('faces').append(w);
+    return w;
   }
 
   function sys(text){
@@ -483,7 +515,7 @@ const ICONS = {
     return d;
   }
 
-  function addMsg(m, at){
+  function addMsg(m){
     const wrap = document.createElement('div');
     wrap.className = 'msg' + (m.me ? ' me' : '');
     if (!m.me){
@@ -536,19 +568,19 @@ const ICONS = {
     show('disc');
     await wait(500);
 
-    // 1) as salas aparecem onde você está
+    // 1) as salas fixas e efêmeras aparecem onde você está
     for (const r of ROOMS){ addRoom(r); await wait(300); }
     await wait(1100);
 
-    // 2) você entra no bar, que já está cheio
+    // 2) você entra no Arena Pub, que já tem gente
     setCap(1);
     await tapTile('bar');
     show('chat');
-    for (const c of [['A','#9B7DD4'],['R','#E0875A'],['L','#3FAE8F'],['P','#4A8FD4']]) addFace(c[1], c[0]);
-    await wait(600);
-    sys('Você entrou na sala'); await wait(500);
-    setCount(15); sys('Lívia entrou na sala'); await wait(500);
-    setCount(16); sys('Pedro entrou na sala'); await wait(900);
+    addFace('#E0875A', 'R', 'Rafa');
+    addFace('#3FAE8F', 'L', 'Lu');
+    await wait(900);
+    setCount(3); addFace('#D4638A', 'M', 'Miminho'); sys('Miminho entrou na sala'); await wait(800);
+    setCount(4); const anaFace = addFace('#9B7DD4', 'A', 'Ana'); sys('Ana entrou na sala'); await wait(900);
 
     // 3) a conversa: gente digitando, mensagens chegando
     setCap(2);
@@ -567,21 +599,18 @@ const ICONS = {
     addMsg({ me:true, text:MINE });
     await wait(1600);
 
-    // 4) o tempo passa: a contagem avança e as mensagens somem
+    // 4) o tempo passa: as mensagens somem
     setCap(3);
-    for (const s of ['09:42','09:18','08:51','08:20','07:49']){
-      $('timer').textContent = s;
-      await wait(260);
-    }
     for (const b of [...$('msgs').querySelectorAll('.msg')]){
       b.classList.add('gone'); await wait(380);
     }
     await wait(500);
+    anaFace.remove(); setCount(3);
     const out = sys('Ana saiu da sala');
     out.style.opacity = '.7';
     await wait(1500);
 
-    // volta às salas, a do bar segue lá
+    // volta às salas, o Arena Pub segue lá
     show('disc');
     await wait(3200);
     scene();
