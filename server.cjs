@@ -85,6 +85,8 @@ const PIX_PROVIDERS = ['none', 'simulate', 'mercadopago'];
 const MP_ACCESS_TOKEN = (process.env.MP_ACCESS_TOKEN || '').trim();          // token da API (APP_USR- produção, TEST- teste)
 const MP_API_BASE = (process.env.MP_API_BASE || 'https://api.mercadopago.com').trim().replace(/\/+$/, '');
 const MP_PAYER_EMAIL = (process.env.MP_PAYER_EMAIL || '').trim();            // e-mail do pagador exigido pela API de Orders
+// Só para teste (sandbox do Mercado Pago): nome "APRO" faz a cobrança Pix ser aprovada sozinha. Vazio em produção.
+const MP_SANDBOX_PAYER_NAME = (process.env.MP_SANDBOX_PAYER_NAME || '').trim();
 const MP_WEBHOOK_SECRET = (process.env.MP_WEBHOOK_SECRET || '').trim();      // chave secreta do webhook (assinatura x-signature)
 const MP_REQUEST_TIMEOUT_MS = 10 * 1000;
 // Fase de testes: reuso de comprovante liberado por padrão. Defina ALLOW_RECEIPT_REUSE=false para desligar.
@@ -651,7 +653,7 @@ async function ensureMercadoPagoOrder(room, payerEmail) {
           payment_method: { id: 'pix', type: 'bank_transfer' },
         }],
       },
-      payer: { email: payer },
+      payer: { email: payer, ...(MP_SANDBOX_PAYER_NAME ? { first_name: MP_SANDBOX_PAYER_NAME } : {}) },
     };
     const data = await mpRequest('POST', '/v1/orders', body, charge.txid);
     const pay = data.transactions?.payments?.[0];
@@ -722,6 +724,8 @@ async function fetchMercadoPagoPayer(charge) {
   try {
     const data = await mpRequest('GET', `/v1/payments/${encodeURIComponent(charge.mpPaymentId)}`);
     const p = data.payer || {};
+    // Nome de teste (sandbox) não é o nome de um pagador real.
+    if (MP_SANDBOX_PAYER_NAME && p.first_name === MP_SANDBOX_PAYER_NAME) return { name: null };
     const name = [p.first_name, p.last_name].filter(Boolean).join(' ').trim();
     return { name: name || null };
   } catch (err) {
