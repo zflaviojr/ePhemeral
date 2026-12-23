@@ -1,32 +1,39 @@
 'use strict';
-// Simulação de uso pesado do ePhemeral.
-// Sobe um server.cjs isolado (porta e rooms.json temporários), conecta N usuários,
-// cria salas, troca mensagens de sala e DMs, força reconexões e valida as recusas do servidor.
-// Uso: node tools/load-test.cjs   (variáveis: USERS, ROOMS, DURATION_S, PORT)
-
-const { spawn } = require('child_process');
+// Simulação de uso pesado do ePhemeral, igual nas duas versões (BACKEND=v1 ou v2; ver tools/lib/harness.cjs).
+// Sobe um server.cjs isolado, conecta N usuários (cada um com avatar de ~30 KB), cria salas, troca mensagens de sala
+// e DMs, força reconexões e valida as recusas do servidor. Mede latência, entrega, bytes recebidos,
+// CPU do processo do servidor e memória (RSS pico, heap).
+// Uso: BACKEND=v2 node tools/load-test.cjs   (variáveis: USERS, ROOMS, DURATION_S, PORT, AVATAR_BYTES)
+const { spawn, execSync } = require('child_process');
 const path = require('path');
-const os = require('os');
 const fs = require('fs');
+const crypto = require('crypto');
 const { io } = require('socket.io-client');
+const H = require('./lib/harness.cjs');
 
 const USERS = Number(process.env.USERS) || 300;
 const ROOMS = Number(process.env.ROOMS) || 30;
 const DURATION_S = Number(process.env.DURATION_S) || 20;
 const PORT = Number(process.env.PORT) || 3199;
+const AVATAR_BYTES = Number(process.env.AVATAR_BYTES) || 30000;
 const URL = `http://localhost:${PORT}`;
 const ROOT = path.join(__dirname, '..');
-const tmpRooms = path.join(os.tmpdir(), `ephemeral-load-${Date.now()}.json`);
+const ctx = H.createContext('load', H.tmpDir('load'));
+const CLK_TCK = Number(execSync('getconf CLK_TCK 2>/dev/null || echo 100').toString().trim()) || 100;
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = H.sleep;
 const pct = (arr, p) => {
   if (!arr.length) return NaN;
   const s = [...arr].sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))];
 };
 
+// Avatar de tamanho fixo: cabeçalho PNG válido seguido de bytes aleatórios (o servidor confere só o cabeçalho).
+const PNG_HEAD = Buffer.from(H.PNG_1PX.split(',')[1], 'base64');
+const AVATAR = 'data:image/png;base64,' + Buffer.concat([PNG_HEAD, crypto.randomBytes(Math.max(0, AVATAR_BYTES - PNG_HEAD.length))]).toString('base64');
+
 const stats = {
-  sent: 0, received: 0, expectedApprox: 0,
+  sent: 0, received: 0, expectedApprox: 0, bytesReceived: 0,
   latencies: [], dmSent: 0, dmReceived: 0, dmLatencies: [],
   serverErrors: {}, connectErrors: 0,
 };
@@ -36,18 +43,32 @@ function countError(e) {
   stats.serverErrors[key] = (stats.serverErrors[key] || 0) + 1;
 }
 
+// CPU (segundos) e RSS (MB) do processo do servidor, lidos de /proc (Linux).
+function procCpuSeconds(pid) {
+  const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+  const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+  return (Number(f[11]) + Number(f[12])) / CLK_TCK; // utime + stime
+}
+function procRssMB(pid) {
+  const line = fs.readFileSync(`/proc/${pid}/status`, 'utf8').split('\n').find((l) => l.startsWith('VmRSS:'));
+  return line ? Number(line.split(/\s+/)[1]) / 1024 : NaN;
+}
+
 async function main() {
   const server = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
-    env: { ...process.env, PORT: String(PORT), ROOMS_FILE: tmpRooms },
+    env: { ...process.env, PORT: String(PORT), ...ctx.env() },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverLog = '';
   server.stdout.on('data', (d) => (serverLog += d));
   server.stderr.on('data', (d) => (serverLog += d));
-  for (let k = 0; k < 100; k++) {
+  for (let k = 0; k < 300; k++) {
     if (await fetch(`${URL}/health`).then((r) => r.ok).catch(() => false)) break;
     await sleep(100);
   }
+  const cpu0 = procCpuSeconds(server.pid);
+  let rssPeak = procRssMB(server.pid);
+  const sampler = setInterval(() => { rssPeak = Math.max(rssPeak, procRssMB(server.pid)); }, 1000);
 
   const users = [];
   const t0 = Date.now();
@@ -59,6 +80,7 @@ async function main() {
     socket.on('server-error', countError);
     socket.on('new-message', (msg) => {
       stats.received++;
+      stats.bytesReceived += JSON.stringify(msg).length;
       if (typeof msg.text === 'string' && msg.text.startsWith('t:')) {
         stats.latencies.push(Date.now() - Number(msg.text.slice(2)));
       }
@@ -66,35 +88,42 @@ async function main() {
     socket.on('new-direct-message', (msg) => {
       if (msg.recipientId === user.id) {
         stats.dmReceived++;
+        stats.bytesReceived += JSON.stringify(msg).length;
         if (typeof msg.text === 'string' && msg.text.startsWith('t:')) {
           stats.dmLatencies.push(Date.now() - Number(msg.text.slice(2)));
         }
       }
     });
     socket.on('connect', () => {
-      socket.emit('identify', { user });
+      // Versão anterior: avatar vai junto na identificação. v2: avatar sobe por update-images (a URL é que circula).
+      if (ctx.backend === 'v1') socket.emit('identify', { user: { ...user, avatar: AVATAR } });
+      else {
+        socket.emit('identify', { user });
+        socket.emit('update-images', { avatar: AVATAR });
+      }
       if (rec.joined) socket.emit('join-room', { roomId: rec.roomId, user });
     });
     users.push(rec);
   }
 
   // Aguarda conexões.
-  while (users.filter((u) => u.socket.connected).length < USERS && Date.now() - t0 < 30000) await sleep(100);
+  while (users.filter((u) => u.socket.connected).length < USERS && Date.now() - t0 < 60000) await sleep(100);
   const connected = users.filter((u) => u.socket.connected).length;
   console.log(`conectados: ${connected}/${USERS} em ${Date.now() - t0} ms`);
+  await sleep(1000); // identificação e avatares
 
   // Criação de salas pelos donos.
   for (const u of users.filter((x) => x.owner)) {
     u.socket.emit('create-room', { id: u.roomId, name: `Sala ${u.roomId}`, type: 'adhoc', distance: 0, radius: 50, expiresAt: Date.now() + 3600000, createdBy: u.user.name });
   }
-  await sleep(500);
+  await sleep(1000);
 
   // Entrada: cada usuário entra na sala do seu índice.
   for (const u of users) {
     u.joined = true;
     u.socket.emit('join-room', { roomId: u.roomId, user: u.user });
   }
-  await sleep(1000);
+  await sleep(1500);
   for (const u of users) {
     u.members = users.filter((x) => x.roomId === u.roomId).length;
   }
@@ -140,11 +169,15 @@ async function main() {
   await sleep(800);
   const after2 = Object.values(stats.serverErrors).reduce((a, b) => a + b, 0);
 
+  clearInterval(sampler);
+  const cpuS = procCpuSeconds(server.pid) - cpu0;
   const health = await fetch(`${URL}/health`).then((r) => r.json()).catch((e) => ({ error: e.message }));
 
   const report = {
+    versao: ctx.backend,
     usuarios: USERS,
     salas: ROOMS,
+    avatarBytes: AVATAR_BYTES,
     conectados: connected,
     duracaoTrafegoS: DURATION_S,
     mensagensEnviadas: stats.sent,
@@ -157,6 +190,10 @@ async function main() {
     dmEnviadas: stats.dmSent,
     dmRecebidas: stats.dmReceived,
     dmLatenciaMsP95: pct(stats.dmLatencies, 95),
+    bytesRecebidosMB: +(stats.bytesReceived / 1048576).toFixed(1),
+    bytesPorMensagemRecebida: Math.round(stats.bytesReceived / Math.max(1, stats.received + stats.dmReceived)),
+    cpuServidorS: +cpuS.toFixed(1),
+    rssPicoMB: +rssPeak.toFixed(1),
     reconexoesOk: `${reconnectedOk}/${reconnecting.length}`,
     recebidasDuranteReconexao: stats.received - before,
     errosDeValidacaoNaSonda: after2 - before2,
@@ -168,10 +205,10 @@ async function main() {
 
   users.forEach((u) => u.socket.close());
   server.kill('SIGTERM');
-  await sleep(300);
-  if (serverLog.includes('Error') || serverLog.includes('TypeError')) console.log('LOG DO SERVIDOR COM ERROS:\n' + serverLog);
-  try { fs.unlinkSync(tmpRooms); } catch (_) { /* ignora */ }
+  await sleep(500);
+  if (/Error|TypeError/.test(serverLog)) console.log('LOG DO SERVIDOR COM ERROS:\n' + serverLog.slice(0, 4000));
+  await ctx.cleanup();
   process.exit(0);
 }
 
-main().catch((err) => { console.error(err); process.exit(1); });
+main().catch(async (err) => { console.error(err); await ctx.cleanup().catch(() => {}); process.exit(1); });
