@@ -70,7 +70,7 @@ async function main() {
 
     // Sala fixa sem tempo de vida nasce como rascunho (o tempo é escolhido depois): não tem cobrança.
     sa.emit('create-room', { id: 'semplano', name: 'Sem plano', type: 'fixed', createdBy: 'Alice' });
-    await sleep(900);
+    await H.until(() => roomOf('semplano'), 4000, 150); // espera a gravação da sala
     const draft = await roomOf('semplano');
     check('fixa sem tempo nasce como rascunho (sem tempo escolhido)', !!draft && !draft.durationKey, `(${draft ? draft.durationKey ?? 'null' : 'sala não criada'})`);
     const noPix = await ack(sa, 'get-pix-payment', { roomId: 'semplano' });

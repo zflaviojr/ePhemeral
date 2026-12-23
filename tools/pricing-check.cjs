@@ -54,7 +54,8 @@ async function main() {
     // 2) Sala fixa sem tempo válido nasce como rascunho (sem tempo e sem cobrança); tempo inválido é recusado ao escolhê-lo.
     so.emit('create-room', { id: 'semtempo', name: 'Sem tempo', type: 'fixed', createdBy: 'Dona' });
     so.emit('create-room', { id: 'tempoerrado', name: 'Errado', type: 'fixed', durationKey: '2h', createdBy: 'Dona' });
-    await sleep(900);
+    // Espera a gravação das salas (a versão anterior grava em arquivo, com atraso).
+    await H.until(async () => { const d = await ctx.readRooms(); return ['semtempo', 'tempoerrado'].every((id) => d.some((x) => x.id === id)); }, 4000, 150);
     const drafts = await ctx.readRooms();
     check('sala fixa sem tempo válido nasce como rascunho', ['semtempo', 'tempoerrado'].every((id) => {
       const r = drafts.find((x) => x.id === id);
