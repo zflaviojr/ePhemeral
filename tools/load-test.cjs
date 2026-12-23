@@ -17,6 +17,8 @@ const DURATION_S = Number(process.env.DURATION_S) || 20;
 const PORT = Number(process.env.PORT) || 3199;
 const SERVERS = Number(process.env.SERVERS) || 1;
 const AVATAR_BYTES = Number(process.env.AVATAR_BYTES) || 30000;
+// Bytes são medidos em uma amostra de clientes (serializar tudo custa CPU do próprio gerador); o total é estimado por USERS/SAMPLE.
+const SAMPLE = Math.min(USERS, Number(process.env.SAMPLE) || 100);
 const PORTS = Array.from({ length: SERVERS }, (_, k) => PORT + k);
 const urlOf = (port) => `http://localhost:${port}`;
 const URL = urlOf(PORTS[0]);
@@ -36,7 +38,7 @@ const PNG_HEAD = Buffer.from(H.PNG_1PX.split(',')[1], 'base64');
 const AVATAR = 'data:image/png;base64,' + Buffer.concat([PNG_HEAD, crypto.randomBytes(Math.max(0, AVATAR_BYTES - PNG_HEAD.length))]).toString('base64');
 
 const stats = {
-  sent: 0, received: 0, expectedApprox: 0, bytesReceived: 0, bytesAll: 0, bytesByEvent: {}, avatarOk: 0,
+  sent: 0, received: 0, expectedApprox: 0, bytesReceived: 0, sampledMsgs: 0, bytesAll: 0, bytesByEvent: {}, avatarOk: 0,
   latencies: [], dmSent: 0, dmReceived: 0, dmLatencies: [],
   serverErrors: {}, connectErrors: 0,
 };
@@ -92,14 +94,17 @@ async function main() {
     socket.on('connect_error', () => stats.connectErrors++);
     socket.on('server-error', countError);
     socket.on('room-history', () => { rec.joinedOk = true; }); // confirmação de entrada
-    socket.onAny((ev, ...args) => { // bytes de todos os eventos recebidos (aprox., JSON)
-      const n = ev.length + JSON.stringify(args).length;
-      stats.bytesAll += n;
-      stats.bytesByEvent[ev] = (stats.bytesByEvent[ev] || 0) + n;
-    });
+    const sampled = i < SAMPLE;
+    if (sampled) {
+      socket.onAny((ev, ...args) => { // bytes de todos os eventos recebidos (aprox., JSON), só na amostra
+        const n = ev.length + JSON.stringify(args).length;
+        stats.bytesAll += n;
+        stats.bytesByEvent[ev] = (stats.bytesByEvent[ev] || 0) + n;
+      });
+    }
     socket.on('new-message', (msg) => {
       stats.received++;
-      stats.bytesReceived += JSON.stringify(msg).length;
+      if (sampled) { stats.bytesReceived += JSON.stringify(msg).length; stats.sampledMsgs++; }
       if (typeof msg.text === 'string' && msg.text.startsWith('t:')) {
         stats.latencies.push(Date.now() - Number(msg.text.slice(2)));
       }
@@ -107,7 +112,7 @@ async function main() {
     socket.on('new-direct-message', (msg) => {
       if (msg.recipientId === user.id) {
         stats.dmReceived++;
-        stats.bytesReceived += JSON.stringify(msg).length;
+        if (sampled) { stats.bytesReceived += JSON.stringify(msg).length; stats.sampledMsgs++; }
         if (typeof msg.text === 'string' && msg.text.startsWith('t:')) {
           stats.dmLatencies.push(Date.now() - Number(msg.text.slice(2)));
         }
@@ -232,10 +237,11 @@ async function main() {
     prontoParaTrafegoMs: prontoEmMs,
     entradasConfirmadas: `${entradasConfirmadas}/${USERS}`,
     avataresConfirmados: ctx.backend === 'v1' ? 'enviado no identify' : `${stats.avatarOk}/${USERS}`,
-    bytesMensagensMB: +(stats.bytesReceived / 1048576).toFixed(1),
-    bytesPorMensagemRecebida: Math.round(stats.bytesReceived / Math.max(1, stats.received + stats.dmReceived)),
-    bytesRecebidosTotalMB: +(stats.bytesAll / 1048576).toFixed(1),
-    bytesTopEventosMB: Object.fromEntries(Object.entries(stats.bytesByEvent).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k, +(v / 1048576).toFixed(2)])),
+    amostraClientes: SAMPLE,
+    bytesPorMensagemRecebida: Math.round(stats.bytesReceived / Math.max(1, stats.sampledMsgs)),
+    bytesMensagensMBEst: +((stats.bytesReceived * USERS / SAMPLE) / 1048576).toFixed(1),
+    bytesRecebidosTotalMBEst: +((stats.bytesAll * USERS / SAMPLE) / 1048576).toFixed(1),
+    bytesTopEventosMBEst: Object.fromEntries(Object.entries(stats.bytesByEvent).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k, +((v * USERS / SAMPLE) / 1048576).toFixed(2)])),
     cpuServidorS: +cpuS.toFixed(1),
     rssPicoMB: +rssPeak.toFixed(1),
     reconexoesOk: `${reconnectedOk}/${reconnecting.length}`,
