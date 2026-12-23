@@ -30,7 +30,7 @@ const PNG = (txt) => 'data:image/png;base64,' + Buffer.concat([PNG_BYTES, Buffer
 
 async function main() {
   const server = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
-    env: { ...process.env, PORT: String(PORT), ...ctx.env({ ADMIN_TOKEN: 'teste-admin', INACTIVITY_MS: '3000' }) },
+    env: { ...process.env, PORT: String(PORT), ...ctx.env({ ADMIN_TOKEN: 'teste-admin', INACTIVITY_MS: '3000', ALLOW_RECEIPT_REUSE: 'false' }) },
     stdio: 'ignore',
   });
   try {
@@ -51,13 +51,17 @@ async function main() {
     check('preços promocionais em centavos', pricing.ok && pricing.tiers.map((t) => t.promoCents).join() === '49,99,199,999,5999');
     check('promoção informa a data final (10/03/2027)', pricing.ok && pricing.promoUntil === '2027-03-10' && pricing.promoActive === true);
 
-    // 2) Sala fixa exige tempo de vida válido.
-    const errs = [];
-    so.on('server-error', (e) => errs.push(e));
+    // 2) Sala fixa sem tempo válido nasce como rascunho (sem tempo e sem cobrança); tempo inválido é recusado ao escolhê-lo.
     so.emit('create-room', { id: 'semtempo', name: 'Sem tempo', type: 'fixed', createdBy: 'Dona' });
     so.emit('create-room', { id: 'tempoerrado', name: 'Errado', type: 'fixed', durationKey: '2h', createdBy: 'Dona' });
-    await sleep(300);
-    check('sala fixa sem tempo válido é recusada', errs.filter((e) => e.code === 'invalid_duration').length === 2);
+    await sleep(900);
+    const drafts = await ctx.readRooms();
+    check('sala fixa sem tempo válido nasce como rascunho', ['semtempo', 'tempoerrado'].every((id) => {
+      const r = drafts.find((x) => x.id === id);
+      return !!r && !r.durationKey;
+    }));
+    const badSet = await ack(so, 'set-room-duration', { roomId: 'semtempo', durationKey: '2h' });
+    check('tempo inválido ao escolher a sala é recusado (invalid_duration)', !badSet.ok && badSet.error === 'invalid_duration', `(${badSet.error ?? 'ok'})`);
 
     // 3) Cobrança Pix de cada tempo: valor promocional e código Pix com o valor.
     const tiers = ['1h', '12h', '24h', '30d', '1y'];

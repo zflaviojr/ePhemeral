@@ -167,6 +167,7 @@ const orderIdOf = (pix) => 'ORD' + pix.brCode.replace('00020126MOCKQR', '');
 
 async function withServer(env, fn) {
   const ctx = H.createContext('mp', H.tmpDir('mp'));
+  activeCtx = ctx;
   const child = startServer(env, ctx);
   try {
     await waitHealth();
@@ -183,8 +184,9 @@ async function withServer(env, fn) {
   }
 }
 
-// Status da cobrança lido sem consultar o provedor (get-pix-payment só lê o que está gravado).
-const storedStatus = async (socket, roomId) => (await emit(socket, 'get-pix-payment', { roomId })).status;
+// Status da cobrança gravado no servidor, lido direto do armazenamento (get-pix-payment também consulta o provedor).
+let activeCtx = null;
+const storedStatus = async (roomId) => (await activeCtx.readRooms()).find((r) => r.id === roomId)?.charge?.status;
 
 async function phaseA() {
   console.log('--- A) Criação da order Pix no Mercado Pago');
@@ -206,7 +208,8 @@ async function phaseA() {
     check('processing_mode automatic, sem expiration_time', body.processing_mode === 'automatic' && pay.expiration_time === undefined);
     check('external_reference é a sala', body.external_reference === id);
     check('payer.email vem de MP_PAYER_EMAIL', body.payer?.email === 'pagador@ephemeral.test');
-    check('X-Idempotency-Key é o txid da cobrança', /^EPH[0-9A-F]{22}$/.test(posts[0]?.headers['x-idempotency-key'] || ''));
+    // Chave derivada de sala + data de criação + valor (sha256, 40 hex). A versão anterior usava o txid (EPH + 22 hex).
+    check('X-Idempotency-Key derivada da cobrança (sha256, 40 hex)', /^[0-9a-f]{40}$/.test(posts[0]?.headers['x-idempotency-key'] || ''), `(${posts[0]?.headers['x-idempotency-key'] ?? '-'})`);
     const second = await emit(socket, 'get-pix-payment', { roomId: id });
     check('segunda chamada reaproveita a order (sem nova criação)', second.brCode === first.brCode && mock.calls.filter((c) => c.method === 'POST').length === 1);
 
@@ -251,8 +254,8 @@ async function phaseC() {
     const ok = await postWebhook(orderId);
     check('webhook com assinatura válida é aceito (200)', ok === 200, `(${ok})`);
     // A versão 2 processa o webhook em fila (espera até 8 s); a versão anterior processa na hora.
-    const paidStatus = await H.until(async () => (await storedStatus(socket, id)) === 'paid', 8000, 300);
-    check('webhook confirma o pagamento sem esperar o polling', !!paidStatus, `(${await storedStatus(socket, id)})`);
+    const paidStatus = await H.until(async () => (await storedStatus(id)) === 'paid', 8000, 300);
+    check('webhook confirma o pagamento sem esperar o polling', !!paidStatus, `(${await storedStatus(id)})`);
     const unknown = await postWebhook('ORD999999');
     check('webhook de recurso que não é de sala é ignorado (200)', unknown === 200, `(${unknown})`);
   });

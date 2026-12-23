@@ -24,7 +24,7 @@ const DOC = H.JPEG_1PX;
 
 function startServer() {
   return spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
-    env: { ...process.env, PORT: String(PORT), ...ctx.env({ PIX_KEY: 'teste@ephemeral.test' }) },
+    env: { ...process.env, PORT: String(PORT), ...ctx.env({ PIX_KEY: 'teste@ephemeral.test', ALLOW_RECEIPT_REUSE: 'false' }) },
     stdio: 'ignore',
   });
 }

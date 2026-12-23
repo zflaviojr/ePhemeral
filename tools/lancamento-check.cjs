@@ -68,10 +68,13 @@ async function main() {
     check('promoção ativa com data de validade', pricing.promoActive === true && pricing.promoUntil === '2027-03-10', `${pricing.promoUntil}`);
     check('cobrança atual usa o promocional (24 h = 199)', byKey['24h']?.activePriceCents === 199 || byKey['24h']?.promoCents === 199 && pricing.promoActive === true);
 
-    // Sala fixa sem tempo de vida: não deve ser criada.
+    // Sala fixa sem tempo de vida nasce como rascunho (o tempo é escolhido depois): não tem cobrança.
     sa.emit('create-room', { id: 'semplano', name: 'Sem plano', type: 'fixed', createdBy: 'Alice' });
     await sleep(900);
-    check('fixa sem tempo de vida é recusada', !(await roomOf('semplano')));
+    const draft = await roomOf('semplano');
+    check('fixa sem tempo nasce como rascunho (sem tempo escolhido)', !!draft && !draft.durationKey, `(${draft ? draft.durationKey ?? 'null' : 'sala não criada'})`);
+    const noPix = await ack(sa, 'get-pix-payment', { roomId: 'semplano' });
+    check('rascunho sem tempo não gera cobrança Pix', !noPix.ok, `(${noPix.error ?? 'ok'})`);
 
     sa.emit('create-room', { id: 'fx1', name: 'Fixa 24h', type: 'fixed', durationKey: '24h', createdBy: 'Alice' });
     sa.emit('create-room', { id: 'fx2', name: 'Fixa 1 ano', type: 'fixed', durationKey: '1y', createdBy: 'Alice' });

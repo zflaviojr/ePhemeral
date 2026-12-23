@@ -97,7 +97,7 @@ function createContext(label, dir) {
     return (await pool.query(sql, params)).rows;
   };
   ctx.readRooms = async () => {
-    const rows = await q(`SELECT r.*, p.amount_cents, p.paid_cents, p.promo FROM rooms r
+    const rows = await q(`SELECT r.*, p.amount_cents, p.paid_cents, p.promo, p.status AS charge_status FROM rooms r
       LEFT JOIN payments p ON p.room_id = r.id ORDER BY r.created_ms`);
     return rows.map((r) => ({
       id: r.id,
@@ -112,7 +112,7 @@ function createContext(label, dir) {
       createdById: r.created_by_id,
       expiresAt: r.expires_at == null ? null : Number(r.expires_at),
       verification: r.verification,
-      charge: r.amount_cents == null ? undefined : { amountCents: r.amount_cents, paidCents: r.paid_cents, promo: r.promo },
+      charge: r.amount_cents == null ? undefined : { amountCents: r.amount_cents, paidCents: r.paid_cents, promo: r.promo, status: r.charge_status },
     }));
   };
   ctx.readRecords = async () => {
