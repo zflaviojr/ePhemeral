@@ -33,7 +33,7 @@ const PNG_HEAD = Buffer.from(H.PNG_1PX.split(',')[1], 'base64');
 const AVATAR = 'data:image/png;base64,' + Buffer.concat([PNG_HEAD, crypto.randomBytes(Math.max(0, AVATAR_BYTES - PNG_HEAD.length))]).toString('base64');
 
 const stats = {
-  sent: 0, received: 0, expectedApprox: 0, bytesReceived: 0,
+  sent: 0, received: 0, expectedApprox: 0, bytesReceived: 0, bytesAll: 0, bytesByEvent: {}, avatarOk: 0,
   latencies: [], dmSent: 0, dmReceived: 0, dmLatencies: [],
   serverErrors: {}, connectErrors: 0,
 };
@@ -78,6 +78,12 @@ async function main() {
     const rec = { i, user, socket, roomId: `r${i % ROOMS}`, owner: i < ROOMS, members: 0 };
     socket.on('connect_error', () => stats.connectErrors++);
     socket.on('server-error', countError);
+    socket.on('room-history', () => { rec.joinedOk = true; }); // confirmação de entrada
+    socket.onAny((ev, ...args) => { // bytes de todos os eventos recebidos (aprox., JSON)
+      const n = ev.length + JSON.stringify(args).length;
+      stats.bytesAll += n;
+      stats.bytesByEvent[ev] = (stats.bytesByEvent[ev] || 0) + n;
+    });
     socket.on('new-message', (msg) => {
       stats.received++;
       stats.bytesReceived += JSON.stringify(msg).length;
@@ -98,8 +104,10 @@ async function main() {
       // Versão anterior: avatar vai junto na identificação. v2: avatar sobe por update-images (a URL é que circula).
       if (ctx.backend === 'v1') socket.emit('identify', { user: { ...user, avatar: AVATAR } });
       else {
-        socket.emit('identify', { user });
-        socket.emit('update-images', { avatar: AVATAR });
+        // Avatar só depois da identificação confirmada (o servidor responde ao identify).
+        socket.emit('identify', { user }, () => {
+          socket.emit('update-images', { avatar: AVATAR }, (res) => { if (res?.ok) stats.avatarOk++; });
+        });
       }
       if (rec.joined) socket.emit('join-room', { roomId: rec.roomId, user });
     });
@@ -112,20 +120,34 @@ async function main() {
   console.log(`conectados: ${connected}/${USERS} em ${Date.now() - t0} ms`);
   await sleep(1000); // identificação e avatares
 
-  // Criação de salas pelos donos.
+  // Criação de salas pelos donos; espera o servidor ter todas (a gravação na v2 é assíncrona).
+  const roomsBefore = (await fetch(`${URL}/health`).then((r) => r.json())).rooms;
+  const tRooms = Date.now();
   for (const u of users.filter((x) => x.owner)) {
     u.socket.emit('create-room', { id: u.roomId, name: `Sala ${u.roomId}`, type: 'adhoc', distance: 0, radius: 50, expiresAt: Date.now() + 3600000, createdBy: u.user.name });
   }
-  await sleep(1000);
+  for (let k = 0; k < 300; k++) {
+    if ((await fetch(`${URL}/health`).then((r) => r.json()).catch(() => ({}))).rooms >= roomsBefore + ROOMS) break;
+    await sleep(100);
+  }
+  const salasCriadasMs = Date.now() - tRooms;
 
-  // Entrada: cada usuário entra na sala do seu índice.
+  // Entrada: cada usuário entra na sala do seu índice; o tráfego só começa com a entrada confirmada (room-history).
   for (const u of users) {
     u.joined = true;
     u.socket.emit('join-room', { roomId: u.roomId, user: u.user });
   }
-  await sleep(1500);
+  for (let k = 0; k < 300; k++) {
+    const entrou = users.filter((u) => u.joinedOk).length >= USERS * 0.99;
+    const avatares = ctx.backend === 'v1' || stats.avatarOk >= USERS * 0.99;
+    if (entrou && avatares) break;
+    await sleep(100);
+  }
+  const entradasConfirmadas = users.filter((u) => u.joinedOk).length;
+  const prontoEmMs = Date.now() - t0;
+  await sleep(500);
   for (const u of users) {
-    u.members = users.filter((x) => x.roomId === u.roomId).length;
+    u.members = users.filter((x) => x.roomId === u.roomId && x.joinedOk).length;
   }
 
   // Tráfego: cada usuário envia uma mensagem por segundo na sala e um DM a cada 3 s.
@@ -190,8 +212,14 @@ async function main() {
     dmEnviadas: stats.dmSent,
     dmRecebidas: stats.dmReceived,
     dmLatenciaMsP95: pct(stats.dmLatencies, 95),
-    bytesRecebidosMB: +(stats.bytesReceived / 1048576).toFixed(1),
+    salasCriadasMs,
+    prontoParaTrafegoMs: prontoEmMs,
+    entradasConfirmadas: `${entradasConfirmadas}/${USERS}`,
+    avataresConfirmados: ctx.backend === 'v1' ? 'enviado no identify' : `${stats.avatarOk}/${USERS}`,
+    bytesMensagensMB: +(stats.bytesReceived / 1048576).toFixed(1),
     bytesPorMensagemRecebida: Math.round(stats.bytesReceived / Math.max(1, stats.received + stats.dmReceived)),
+    bytesRecebidosTotalMB: +(stats.bytesAll / 1048576).toFixed(1),
+    bytesTopEventosMB: Object.fromEntries(Object.entries(stats.bytesByEvent).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k, +(v / 1048576).toFixed(2)])),
     cpuServidorS: +cpuS.toFixed(1),
     rssPicoMB: +rssPeak.toFixed(1),
     reconexoesOk: `${reconnectedOk}/${reconnecting.length}`,
