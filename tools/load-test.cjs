@@ -109,6 +109,8 @@ async function main() {
           socket.emit('update-images', { avatar: AVATAR }, (res) => { if (res?.ok) stats.avatarOk++; });
         });
       }
+      // A v2 envia salas só às áreas inscritas; {all:true} dá a todos a lista completa, como a versão anterior faz.
+      if (ctx.backend === 'v2') socket.emit('subscribe-area', { all: true });
       if (rec.joined) socket.emit('join-room', { roomId: rec.roomId, user });
     });
     users.push(rec);
