@@ -126,8 +126,12 @@ async function main() {
     // 7) Assinatura por posição: só as salas da área.
     bruno.socket.emit('create-room', { id: 'x-fortaleza', name: 'Fortaleza', type: 'fixed', durationKey: '1h', createdBy: 'Bruno', lat: -3.7319, lng: -38.5267 });
     await H.sleep(300);
+    // A resposta traz só as células; as salas chegam no evento rooms-snapshot.
+    let snapshot = null;
+    carla.socket.once('rooms-snapshot', (s) => { snapshot = s; });
     const area = await ack(carla.socket, 'subscribe-area', { lat: -3.7319, lng: -38.5267 });
-    const inArea = Object.values(area.cells || {}).flat().map((r) => r.id);
+    await H.until(async () => snapshot, 3000, 100);
+    const inArea = Object.values(snapshot?.cells || {}).flat().map((r) => r.id);
     check('área de Fortaleza traz a sala de Fortaleza e não a de São Paulo', area.ok === true && inArea.includes('x-fortaleza') && !inArea.includes('x-cross-1'), `(${inArea.join(',')})`);
 
     for (const c of [alice, bruno, carla]) c.socket.close();
