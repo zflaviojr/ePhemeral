@@ -117,7 +117,15 @@ function createContext(label, dir) {
   };
   ctx.readRecords = async () => {
     const rows = await q(`SELECT v.*, r.name AS room_name FROM verifications v LEFT JOIN rooms r ON r.id = v.room_id ORDER BY v.id`);
-    return rows.map((v) => ({ id: Number(v.id), roomId: v.room_id, status: v.status, reason: v.reason, attempt: v.attempt, ...v.meta }));
+    return rows.map((v) => ({
+      id: Number(v.id),
+      roomId: v.room_id,
+      status: v.status,
+      reason: v.reason,
+      attempt: v.attempt,
+      reportedAt: v.reported_ms == null ? null : new Date(Number(v.reported_ms)).toISOString(), // formato da versão anterior
+      ...v.meta,
+    }));
   };
   ctx.readMeta = async (roomId) => {
     const rows = await q(`SELECT meta FROM verifications WHERE room_id = $1 ORDER BY id DESC LIMIT 1`, [roomId]);

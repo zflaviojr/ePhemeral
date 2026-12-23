@@ -89,7 +89,8 @@ async function main() {
   sb.on('new-message', (m) => got.push(m));
   sa.emit('send-message', { roomId: 'f1', message: { id: 'x1', senderId: 'bob', senderName: 'Alice', text: 'oi', type: 'text' } });
   await sleep(300);
-  check('senderId é forçado para o socket do remetente', got[0]?.senderId === 'alice', JSON.stringify(got[0]?.senderId));
+  // Procura a mensagem de texto (mensagens do sistema, como "entrou na sala", também chegam aqui).
+  check('senderId é forçado para o socket do remetente', got.find((m) => m.text === 'oi')?.senderId === 'alice', JSON.stringify(got.map((m) => m.senderId)));
 
   // Envio para sala não associada recusado.
   errs.length = 0;

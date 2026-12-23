@@ -1,35 +1,38 @@
 'use strict';
 // Verificações de preço, cobrança Pix, comprovante e inatividade (ver ephemeral.md).
+// Roda contra a versão anterior (BACKEND=v1) ou contra a v2 (BACKEND=v2). Ver tools/lib/harness.cjs.
 const { spawn } = require('child_process');
 const path = require('path');
-const os = require('os');
-const fs = require('fs');
 const { io } = require('socket.io-client');
+const H = require('./lib/harness.cjs');
 
 const PORT = 3197;
 const URL = `http://localhost:${PORT}`;
 const ROOT = path.join(__dirname, '..');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ephemeral-pricing-'));
-const roomsFile = path.join(dir, 'rooms.json');
-const env = { ...process.env, PORT: String(PORT), ROOMS_FILE: roomsFile, VERIFICATIONS_DIR: path.join(dir, 'verifications'), ADMIN_TOKEN: 'teste-admin', INACTIVITY_MS: '3000' };
+const ctx = H.createContext('pricing', H.tmpDir('pricing'));
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = H.sleep;
 const results = [];
-const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
+const check = (name, ok, extra = '') => { results.push(!!ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
 const ack = (sock, ev, payload) => new Promise((r) => sock.timeout(5000).emit(ev, payload, (err, res) => r(err ? { ok: false, error: 'timeout' } : res)));
 
 async function waitHealth() {
-  for (let k = 0; k < 100; k++) {
+  for (let k = 0; k < 300; k++) {
     if (await fetch(`${URL}/health`).then((r) => r.ok).catch(() => false)) return;
     await sleep(100);
   }
   throw new Error('servidor não subiu');
 }
 
-const PNG = (txt) => 'data:image/png;base64,' + Buffer.from(txt).toString('base64');
+// Comprovante PNG: cabeçalho de PNG válido (a v2 confere os bytes) seguido de um texto que torna cada comprovante único.
+const PNG_BYTES = Buffer.from(H.PNG_1PX.split(',')[1], 'base64');
+const PNG = (txt) => 'data:image/png;base64,' + Buffer.concat([PNG_BYTES, Buffer.from(txt)]).toString('base64');
 
 async function main() {
-  const server = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], { env, stdio: 'ignore' });
+  const server = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
+    env: { ...process.env, PORT: String(PORT), ...ctx.env({ ADMIN_TOKEN: 'teste-admin', INACTIVITY_MS: '3000' }) },
+    stdio: 'ignore',
+  });
   try {
     await waitHealth();
     const owner = { id: 'owner1', name: 'Dona', phone: '11987654321' };
@@ -73,35 +76,33 @@ async function main() {
 
     // 4) Comprovante: valor igual ao da sala, sem reutilizar em outra sala.
     const proofA = PNG('comprovante-A');
-    const r1 = await ack(so, 'submit-verification', { roomId: 'f-1h', paymentProof: proofA, paidAmount: '0,49' });
-    check('comprovante de 1 h com valor certo é aceito', r1.ok === true);
-    const r2 = await ack(so, 'submit-verification', { roomId: 'f-12h', paymentProof: proofA, paidAmount: '0,99' });
-    check('mesmo comprovante em outra sala é recusado', !r2.ok && r2.error === 'receipt_already_used');
-    const r3 = await ack(so, 'submit-verification', { roomId: 'f-30d', paymentProof: PNG('x'), paidAmount: 'abc' });
+    const r1 = await ack(so, 'submit-verification', { roomId: 'f-1h', paymentProof: proofA, paidAmount: '0,49', idDoc: PNG('doc') });
+    check('comprovante de 1 h com valor certo é aceito', r1.ok === true, `(${r1.error ?? r1.status})`);
+    const r2 = await ack(so, 'submit-verification', { roomId: 'f-12h', paymentProof: proofA, paidAmount: '0,99', idDoc: PNG('doc') });
+    check('mesmo comprovante em outra sala é recusado', !r2.ok && r2.error === 'receipt_already_used', `(${r2.error ?? 'ok'})`);
+    const r3 = await ack(so, 'submit-verification', { roomId: 'f-30d', paymentProof: PNG('x'), paidAmount: 'abc', idDoc: PNG('doc') });
     check('valor digitado inválido é recusado', !r3.ok && r3.error === 'paid_amount_invalid');
-    const r4 = await ack(so, 'submit-verification', { roomId: 'f-30d', paymentProof: PNG('y'), paidAmount: '29,99' });
+    const r4 = await ack(so, 'submit-verification', { roomId: 'f-30d', paymentProof: PNG('y'), paidAmount: '29,99', idDoc: PNG('doc') });
     check('valor diferente da cobrança (30 dias = R$ 9,99) é recusado', !r4.ok && r4.error === 'amount_mismatch' && r4.expectedCents === 999 && r4.paidCents === 2999);
     so.emit('create-room', { id: 'f-semcobranca', name: 'Sem cobrança', type: 'fixed', durationKey: '1y', createdBy: 'Dona' });
     await sleep(200);
-    const r5 = await ack(so, 'submit-verification', { roomId: 'f-semcobranca', paymentProof: PNG('z'), paidAmount: '599,00' });
+    const r5 = await ack(so, 'submit-verification', { roomId: 'f-semcobranca', paymentProof: PNG('z'), paidAmount: '599,00', idDoc: PNG('doc') });
     check('sala sem cobrança gerada é recusada', !r5.ok && r5.error === 'charge_not_found');
 
     // 5) Liberação pelo admin começa a contar o tempo de vida.
     const rel = await fetch(`${URL}/admin/rooms/f-1h/release`, { method: 'POST', headers: { authorization: 'Bearer teste-admin' } }).then((r) => r.json());
     check('admin libera a sala', rel.ok === true);
     await sleep(1300);
-    const saved = JSON.parse(fs.readFileSync(roomsFile, 'utf8'));
+    const saved = await ctx.readRooms();
     const released = saved.find((r) => r.id === 'f-1h');
-    check('tempo de vida de 1 h começa na liberação', released && Math.abs(released.expiresAt - (Date.now() + 3600000)) < 60000, released && new Date(released.expiresAt).toISOString());
-    const stamps = fs.readdirSync(path.join(dir, 'verifications', 'f-1h'));
-    const meta = stamps.length === 1 ? JSON.parse(fs.readFileSync(path.join(dir, 'verifications', 'f-1h', stamps[0], 'meta.json'), 'utf8')) : {};
+    check('tempo de vida de 1 h começa na liberação', released && released.expiresAt && Math.abs(released.expiresAt - (Date.now() + 3600000)) < 60000, released && released.expiresAt && new Date(released.expiresAt).toISOString());
+    const meta = await ctx.readMeta('f-1h');
     check('comprovante gravado com vínculo (sala, dono, tempo, valores)', meta.roomId === 'f-1h' && meta.createdBy === 'Dona' && meta.durationKey === '1h' && meta.expectedCents === 49 && meta.paidCents === 49 && meta.amountMatches === true);
 
     // 6) Inatividade: quem fica parado é removido; quem se mexe continua.
     so.emit('create-room', { id: 'ef1', name: 'Efêmera', type: 'adhoc', createdBy: 'Dona' });
     await sleep(200);
     const removed = [];
-    other.id = 'other2';
     const parado = { id: 'parado', name: 'Parado', phone: '' };
     const sp = io(URL, { transports: ['websocket'], forceNew: true });
     await new Promise((r) => sp.on('connect', r));
@@ -119,6 +120,8 @@ async function main() {
     sp.close(); so.close(); sx.close();
   } finally {
     server.kill('SIGTERM');
+    await sleep(300);
+    await ctx.cleanup();
   }
   const failed = results.filter((r) => !r).length;
   console.log(failed ? `\n${failed} falha(s)` : `\nTodas as ${results.length} verificações passaram`);

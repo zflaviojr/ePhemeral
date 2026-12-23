@@ -2,35 +2,36 @@
 // Verificações de limites de criação por usuário e persistência de salas efêmeras:
 // 2 efêmeras, 10 fixas curtas (< 1 ano), limite de 1 ano, troca de tempo respeitando o limite,
 // salas efêmeras sobrevivendo a reinício e salas efêmeras vencidas descartadas no carregamento.
+// Roda contra a versão anterior (BACKEND=v1) ou contra a v2 (BACKEND=v2). Ver tools/lib/harness.cjs.
 const { spawn } = require('child_process');
 const path = require('path');
-const os = require('os');
 const fs = require('fs');
 const { io } = require('socket.io-client');
+const H = require('./lib/harness.cjs');
 
 const PORT = 3196;
 const URL = `http://localhost:${PORT}`;
 const ROOT = path.join(__dirname, '..');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ephemeral-limits-'));
-const file = path.join(dir, 'rooms.json');
-const env = { ...process.env, PORT: String(PORT), ROOMS_FILE: file, VERIFICATIONS_DIR: path.join(dir, 'verifications') };
+const ctx = H.createContext('limits', H.tmpDir('limits'));
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = H.sleep;
 const results = [];
-const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
-const DAY = 24 * 60 * 60 * 1000;
+const check = (name, ok, extra = '') => { results.push(!!ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
+const EXPIRED = { id: 'velha', name: 'Vencida', type: 'adhoc', createdById: 'dona', expiresAt: Date.now() - 1000, isOpen: true, isVerified: false, isPending: false };
+
+// A versão anterior carrega a sala vencida do arquivo; a v2 a grava no banco depois de subir (ver main).
+if (ctx.backend === 'v1') fs.writeFileSync(ctx.roomsFile, JSON.stringify([EXPIRED]));
+
+function startServer() {
+  return spawn(process.execPath, [path.join(ROOT, 'server.cjs')], { env: { ...process.env, PORT: String(PORT), ...ctx.env() }, stdio: 'ignore' });
+}
 
 async function waitHealth() {
-  for (let k = 0; k < 100; k++) {
+  for (let k = 0; k < 300; k++) {
     if (await fetch(`${URL}/health`).then((r) => r.ok).catch(() => false)) return;
     await sleep(100);
   }
   throw new Error('servidor não subiu');
-}
-
-function startServer() {
-  const p = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], { env, stdio: 'ignore' });
-  return p;
 }
 
 // Envia create-room e devolve o primeiro server-error que chegar (ou null).
@@ -53,23 +54,23 @@ async function connect(user) {
   return s;
 }
 
-async function roomsFromServer(sock) {
+// Primeira lista de salas que o servidor enviar para este socket (ou null após 1,5 s).
+function firstRoomList(sock) {
   return new Promise((resolve) => {
-    sock.once('update-rooms', (list) => resolve(list));
-    sock.emit('activity');
-    setTimeout(() => resolve(null), 1500);
+    const timer = setTimeout(() => resolve(null), 1500);
+    H.roomsFeed(sock, (list) => { if (list.length) { clearTimeout(timer); resolve(list); } });
   });
 }
 
 async function main() {
-  // Sala efêmera vencida já gravada: não deve voltar após o carregamento.
-  fs.writeFileSync(file, JSON.stringify([
-    { id: 'velha', name: 'Vencida', type: 'adhoc', createdById: 'dona', expiresAt: Date.now() - 1000, isOpen: true, isVerified: false, isPending: false },
-  ]));
-
   let server = startServer();
   try {
     await waitHealth();
+    if (ctx.backend === 'v2') await ctx.query(
+      `INSERT INTO rooms (id, name, type, distance, is_open, is_verified, is_pending, created_by_id, created_ms, expires_at)
+       VALUES ($1, $2, 'adhoc', 0, TRUE, FALSE, FALSE, 'dona', $3, $4)`,
+      [EXPIRED.id, EXPIRED.name, Date.now() - 2000, EXPIRED.expiresAt],
+    );
     const owner = { id: 'dona', name: 'Dona', phone: '' };
     const so = await connect(owner);
 
@@ -99,35 +100,24 @@ async function main() {
     // Agora há 9 curtas: uma 11ª curta passa a caber.
     check('com 1 sala movida para 1 ano, cabe nova curta', (await createRoom(so, { id: 'f11', name: 'F11', type: 'fixed', durationKey: '1h' })) === null);
 
-    // Sem limite estourado: 11ª (rascunho) fica bloqueada; troca de f11 não existe.
+    // Limite é por usuário: outro usuário cria a própria efêmera.
     const other = await connect({ id: 'outra', name: 'Outra', phone: '' });
     check('outro usuário cria efêmera (limite é por usuário)', (await createRoom(other, { id: 'o1', name: 'O1', type: 'adhoc', expiresAt: exp })) === null);
 
-    // Limite de 1 ano: testa a troca para 1y quando o limite já foi atingido, reduzindo o teto.
-    // (1000 salas não cabem no teste; a lógica de faixa é a mesma usada no limite de 10.)
-
-    const beforeRestart = await roomsFromServer(so);
+    // Reinício: efêmeras e contagem de limite continuam.
     so.disconnect();
     other.disconnect();
-
-    // Reinício: efêmeras e contagem de limite continuam.
     server.kill('SIGTERM');
     await sleep(800);
     server = startServer();
     await waitHealth();
 
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const saved = await ctx.readRooms();
     check('efêmeras e fixas gravadas em rooms.json', !!saved.find((r) => r.id === 'e1') && !!saved.find((r) => r.id === 'f3'));
     check('efêmera vencida descartada ao carregar', !saved.find((r) => r.id === 'velha'));
 
-    // update-rooms chega logo na conexão: o ouvinte precisa existir antes do connect.
-    let resolveList;
-    const listP = new Promise((r) => { resolveList = r; });
-    const so2 = io(URL, { transports: ['websocket'], forceNew: true });
-    so2.once('update-rooms', (rs) => resolveList(rs));
-    await new Promise((r) => so2.on('connect', r));
-    so2.emit('identify', { user: owner });
-    const list = await Promise.race([listP, sleep(1500).then(() => null)]);
+    const so2 = await connect(owner);
+    const list = await firstRoomList(so2);
     check('efêmeras aparecem após reinício', !!list && list.some((r) => r.id === 'e1') && list.some((r) => r.id === 'e2'),
       `(${list ? list.length : 0} salas)`);
     check('limite de efêmeras vale após reinício', (await createRoom(so2, { id: 'e4', name: 'E4', type: 'adhoc', expiresAt: exp })) === 'limit_ephemeral');
@@ -135,7 +125,7 @@ async function main() {
     so2.disconnect();
   } finally {
     server.kill('SIGTERM');
-    fs.rmSync(dir, { recursive: true, force: true });
+    await ctx.cleanup();
   }
 
   const failed = results.filter((ok) => !ok).length;
@@ -143,4 +133,4 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-main().catch((err) => { console.error(err); process.exit(1); });
+main().catch(async (err) => { console.error(err); await ctx.cleanup().catch(() => {}); process.exit(1); });

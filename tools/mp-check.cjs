@@ -9,11 +9,10 @@
 //  E) sem token, a cobrança fica indisponível (nada é gravado como paga)
 const { spawn } = require('child_process');
 const path = require('path');
-const os = require('os');
-const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
 const { io } = require('socket.io-client');
+const H = require('./lib/harness.cjs');
 
 const PORT = 3196;
 const MOCK_PORT = 3297;
@@ -106,27 +105,24 @@ const mockServer = http.createServer(async (req, res) => {
 });
 
 // ---- servidor do ePhemeral -------------------------------------------------------
-function startServer(env) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ephemeral-mp-'));
-  fs.writeFileSync(path.join(tmp, 'rooms.json'), '[]');
+function startServer(env, ctx) {
   const child = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
     env: {
       ...process.env,
       PORT: String(PORT),
-      ROOMS_FILE: path.join(tmp, 'rooms.json'),
-      VERIFICATIONS_DIR: path.join(tmp, 'verifications'),
-      VERIFY_RECORDS_FILE: path.join(tmp, 'verification-records.json'),
-      PIX_KEY: 'teste@ephemeral.test',
-      PIX_PROVIDER: 'mercadopago',
-      MP_API_BASE: MOCK,
-      MP_ACCESS_TOKEN: 'TEST-token-mp',
-      MP_PAYER_EMAIL: 'pagador@ephemeral.test',
-      MP_WEBHOOK_SECRET: SECRET,
-      ...env,
+      ...ctx.env({
+        PIX_KEY: 'teste@ephemeral.test',
+        PIX_PROVIDER: 'mercadopago',
+        MP_API_BASE: MOCK,
+        MP_ACCESS_TOKEN: 'TEST-token-mp',
+        MP_PAYER_EMAIL: 'pagador@ephemeral.test',
+        MP_WEBHOOK_SECRET: SECRET,
+        ...env,
+      }),
     },
     stdio: 'ignore',
   });
-  return { child, tmp };
+  return child;
 }
 
 async function waitHealth() {
@@ -170,7 +166,8 @@ function postWebhook(dataId, { signature, requestId = 'req-1' } = {}) {
 const orderIdOf = (pix) => 'ORD' + pix.brCode.replace('00020126MOCKQR', '');
 
 async function withServer(env, fn) {
-  const { child, tmp } = startServer(env);
+  const ctx = H.createContext('mp', H.tmpDir('mp'));
+  const child = startServer(env, ctx);
   try {
     await waitHealth();
     const owner = { id: `u-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`, name: 'Teste' };
@@ -182,8 +179,12 @@ async function withServer(env, fn) {
   } finally {
     child.kill();
     await sleep(300);
+    await ctx.cleanup();
   }
 }
+
+// Status da cobrança lido sem consultar o provedor (get-pix-payment só lê o que está gravado).
+const storedStatus = async (socket, roomId) => (await emit(socket, 'get-pix-payment', { roomId })).status;
 
 async function phaseA() {
   console.log('--- A) Criação da order Pix no Mercado Pago');
@@ -249,8 +250,9 @@ async function phaseC() {
     await fetch(`${MOCK}/__approve?id=${orderId}&amount=${pix.amount}`, { method: 'POST' });
     const ok = await postWebhook(orderId);
     check('webhook com assinatura válida é aceito (200)', ok === 200, `(${ok})`);
-    const status = await emit(socket, 'get-pix-status', { roomId: id });
-    check('webhook confirma o pagamento sem esperar o polling', status.ok && status.status === 'paid', `(${status.status})`);
+    // A versão 2 processa o webhook em fila (espera até 8 s); a versão anterior processa na hora.
+    const paidStatus = await H.until(async () => (await storedStatus(socket, id)) === 'paid', 8000, 300);
+    check('webhook confirma o pagamento sem esperar o polling', !!paidStatus, `(${await storedStatus(socket, id)})`);
     const unknown = await postWebhook('ORD999999');
     check('webhook de recurso que não é de sala é ignorado (200)', unknown === 200, `(${unknown})`);
   });
@@ -266,7 +268,8 @@ async function phaseD() {
     const orderId = orderIdOf(pix);
     const set = await emit(socket, 'set-room-duration', { roomId: id, durationKey: '12h' });
     check('troca de tempo aceita', set.ok === true, `(${set.error ?? 'ok'})`);
-    await sleep(200);
+    // O cancelamento na API roda em segundo plano: espera até 3 s.
+    await H.until(async () => mock.orders.get(orderId)?.status === 'canceled', 3000, 100);
     check('order antiga cancelada na API', mock.orders.get(orderId)?.status === 'canceled', `(${mock.orders.get(orderId)?.status})`);
     const next = await emit(socket, 'get-pix-payment', { roomId: id });
     check('nova order é criada para o novo tempo', next.ok && next.brCode !== pix.brCode && next.amountCents !== pix.amountCents, `(${next.error ?? next.brCode})`);

@@ -24,6 +24,13 @@ async function seedDefaults() {
   await db.setMeta('seeded', '1');
 }
 
+// Ao iniciar, descarta salas vencidas e mensagens vencidas (como o carregamento da versão anterior fazia).
+async function purgeExpired() {
+  const now = Date.now();
+  for (const row of await db.expireRooms(now)) await db.deleteRoomMessages(row.id);
+  await db.deleteExpiredMessages(now);
+}
+
 // Verificações que ficaram na fila quando o servidor parou voltam para a fila; relatórios pendentes também.
 async function resumeJobs() {
   for (const id of await db.listQueuedVerifications()) await queues.addVerify(id);
@@ -33,6 +40,7 @@ async function resumeJobs() {
 async function main() {
   await db.init();
   await seedDefaults();
+  await purgeExpired();
   const redisClient = await redis.createAdapterClient();
   const app = createApp({ redisClient });
   const server = http.createServer(app);

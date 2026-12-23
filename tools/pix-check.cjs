@@ -5,43 +5,41 @@
 //  B) PIX_PROVIDER=none, ALLOW_RECEIPT_REUSE=false (produção): sem pagamento confirmado, comprovante é obrigatório
 //     e o mesmo comprovante não serve para duas salas.
 //  C) ALLOW_RECEIPT_REUSE=true (modo teste): o mesmo comprovante pode ser usado em mais de uma sala.
+// Roda contra a versão anterior (BACKEND=v1) ou contra a v2 (BACKEND=v2). Ver tools/lib/harness.cjs.
+const fs = require('fs');
 const { spawn } = require('child_process');
 const path = require('path');
-const os = require('os');
-const fs = require('fs');
 const { io } = require('socket.io-client');
+const H = require('./lib/harness.cjs');
 
 const PORT = 3198;
 const URL = `http://localhost:${PORT}`;
 const ROOT = path.join(__dirname, '..');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = H.sleep;
 const results = [];
-const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
+const check = (name, ok, extra = '') => { results.push(!!ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
 
 // PNG 1x1: o OCR não lê texto nele. Serve para testar a fila e o reuso, não a leitura do comprovante.
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
-function startServer(env) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ephemeral-pix-'));
-  fs.writeFileSync(path.join(tmp, 'rooms.json'), '[]');
+function startServer(env, ctx) {
+  if (ctx.backend === 'v1') fs.writeFileSync(ctx.roomsFile, '[]');
   const child = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
     env: {
       ...process.env,
       PORT: String(PORT),
-      ROOMS_FILE: path.join(tmp, 'rooms.json'),
-      VERIFICATIONS_DIR: path.join(tmp, 'verifications'),
-      VERIFY_RECORDS_FILE: path.join(tmp, 'verification-records.json'),
+      ...ctx.env(),
       PIX_KEY: 'teste@ephemeral.test',
       PIX_SIMULATE_PAID_AFTER_MS: '1000',
       ...env,
     },
     stdio: 'ignore',
   });
-  return { child, tmp };
+  return child;
 }
 
 async function waitHealth() {
-  for (let k = 0; k < 100; k++) {
+  for (let k = 0; k < 300; k++) {
     if (await fetch(`${URL}/health`).then((r) => r.ok).catch(() => false)) return;
     await sleep(100);
   }
@@ -52,16 +50,14 @@ const emit = (socket, event, payload) => new Promise((resolve) => {
   socket.timeout(20000).emit(event, payload, (err, res) => resolve(err ? { error: 'timeout' } : res));
 });
 
-// Espera a sala chegar ao estado desejado (update-rooms periódico).
+// Espera a sala chegar ao estado desejado (lista de salas enviada pelo servidor).
 function waitRoom(socket, roomId, predicate, timeoutMs = 20000) {
   return new Promise((resolve) => {
-    const deadline = Date.now() + timeoutMs;
-    const handler = (rooms) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    H.roomsFeed(socket, (rooms) => {
       const room = rooms.find((r) => r.id === roomId);
-      if (room && predicate(room)) { socket.off('update-rooms', handler); resolve(room); }
-    };
-    socket.on('update-rooms', handler);
-    setTimeout(() => { socket.off('update-rooms', handler); resolve(null); }, Math.max(0, deadline - Date.now()));
+      if (room && predicate(room)) { clearTimeout(timer); resolve(room); }
+    });
   });
 }
 
@@ -73,18 +69,20 @@ async function newFixedRoom(socket, id, owner) {
 }
 
 async function withServer(env, fn) {
-  const { child, tmp } = startServer(env);
+  const ctx = H.createContext('pix', H.tmpDir('pix'));
+  const child = startServer(env, ctx);
   try {
     await waitHealth();
     const owner = { id: `u-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`, name: 'Teste' };
     const socket = io(URL, { transports: ['websocket'] });
     await new Promise((r) => socket.on('connect', r));
     await emit(socket, 'identify', { user: owner });
-    await fn(socket, owner, tmp);
+    await fn(socket, owner);
     socket.close();
   } finally {
     child.kill();
     await sleep(300);
+    await ctx.cleanup();
   }
 }
 
@@ -126,7 +124,7 @@ async function phaseB() {
     check('sem provedor, nunca confirma sozinho', status.ok && status.status === 'pending');
     const noProof = await emit(socket, 'submit-verification', { roomId: id1, paymentProof: null, paidAmount: null, idDoc: PNG });
     check('sem pagamento confirmado, comprovante é obrigatório', noProof.error === 'payment_proof_required', `(${noProof.error ?? 'ok'})`);
-    const price = (pix.amountCents / 100).toFixed(2).replace('.', ',');
+    const price = ((pix.amountCents ?? Math.round(Number(pix.amount) * 100)) / 100).toFixed(2).replace('.', ',');
     const first = await emit(socket, 'submit-verification', { roomId: id1, paymentProof: PNG, paidAmount: price, idDoc: PNG });
     check('comprovante entra na fila', first.ok === true, `(${first.error ?? first.status})`);
     await emit(socket, 'get-pix-payment', { roomId: id2 });
@@ -143,7 +141,7 @@ async function phaseC() {
     await newFixedRoom(socket, id1, owner);
     await newFixedRoom(socket, id2, owner);
     const pix = await emit(socket, 'get-pix-payment', { roomId: id1 });
-    const price = (pix.amountCents / 100).toFixed(2).replace('.', ',');
+    const price = ((pix.amountCents ?? Math.round(Number(pix.amount) * 100)) / 100).toFixed(2).replace('.', ',');
     const first = await emit(socket, 'submit-verification', { roomId: id1, paymentProof: PNG, paidAmount: price, idDoc: PNG });
     check('comprovante aceito na sala 1', first.ok === true, `(${first.error ?? first.status})`);
     await emit(socket, 'get-pix-payment', { roomId: id2 });

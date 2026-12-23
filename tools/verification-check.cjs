@@ -1,40 +1,36 @@
 'use strict';
 // Verificações da fila de verificação e dos limites por usuário:
-// limite de salas efêmeras (2), de fixas curtas (10) e de salas de 1 ano (1000, aqui reduzido por env),
-// fila de verificação com duas tentativas, status "não validada" e registro no banco (verification-records.json).
+// limite de salas efêmeras (2), de fixas curtas (10) e de salas de 1 ano (1000),
+// fila de verificação com duas tentativas, status "não validada" e registro (verification-records.json ou banco).
+// Roda contra a versão anterior (BACKEND=v1) ou contra a v2 (BACKEND=v2). Ver tools/lib/harness.cjs.
 const { spawn } = require('child_process');
 const path = require('path');
-const os = require('os');
-const fs = require('fs');
 const { io } = require('socket.io-client');
+const H = require('./lib/harness.cjs');
 
 const PORT = 3197;
 const URL = `http://localhost:${PORT}`;
 const ROOT = path.join(__dirname, '..');
 const stamp = Date.now();
-const tmp = path.join(os.tmpdir(), `ephemeral-verif-${stamp}`);
-fs.mkdirSync(tmp, { recursive: true });
-const roomsFile = path.join(tmp, 'rooms.json');
-const recordsFile = path.join(tmp, 'verification-records.json');
-const verifDir = path.join(tmp, 'verifications');
-fs.writeFileSync(roomsFile, '[]');
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ctx = H.createContext('verif', H.tmpDir('verif'));
+const sleep = H.sleep;
 const results = [];
-const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
+const check = (name, ok, extra = '') => { results.push(!!ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
 
 // PNG 1x1 válido: o OCR não lê texto nele, então a verificação não valida (caminho de falha).
-const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const PNG = H.PNG_1PX;
+// Documento de identidade (exigido pelas duas versões). Não é conferido pelo OCR neste teste.
+const DOC = H.JPEG_1PX;
 
 function startServer() {
   return spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
-    env: { ...process.env, PORT: String(PORT), ROOMS_FILE: roomsFile, VERIFICATIONS_DIR: verifDir, VERIFY_RECORDS_FILE: recordsFile, PIX_KEY: 'teste@ephemeral.test' },
+    env: { ...process.env, PORT: String(PORT), ...ctx.env({ PIX_KEY: 'teste@ephemeral.test' }) },
     stdio: 'ignore',
   });
 }
 
 async function waitHealth() {
-  for (let k = 0; k < 100; k++) {
+  for (let k = 0; k < 300; k++) {
     if (await fetch(`${URL}/health`).then((r) => r.ok).catch(() => false)) return;
     await sleep(100);
   }
@@ -45,22 +41,6 @@ const emit = (socket, event, payload) => new Promise((resolve) => {
   socket.timeout(20000).emit(event, payload, (err, res) => resolve(err ? { error: 'timeout' } : res));
 });
 
-// Espera o servidor enviar update-rooms com a sala no estado desejado.
-function waitRoomStatus(socket, roomId, predicate, timeoutMs = 150000) {
-  return new Promise((resolve) => {
-    const deadline = Date.now() + timeoutMs;
-    const tick = () => {
-      const handler = (rooms) => {
-        const room = rooms.find((r) => r.id === roomId);
-        if (room && predicate(room)) { socket.off('update-rooms', handler); resolve(room); }
-      };
-      socket.on('update-rooms', handler);
-      setTimeout(() => { socket.off('update-rooms', handler); if (Date.now() < deadline) tick(); else resolve(null); }, 1500);
-    };
-    tick();
-  });
-}
-
 async function main() {
   const server = startServer();
   try {
@@ -69,6 +49,15 @@ async function main() {
     const socket = io(URL, { transports: ['websocket'] });
     await new Promise((r) => socket.on('connect', r));
     await emit(socket, 'identify', { user });
+
+    // Lista de salas que o servidor envia (update-rooms ou rooms-snapshot/rooms-cell).
+    let latest = [];
+    H.roomsFeed(socket, (list) => { latest = list; });
+    // Espera a sala chegar ao estado desejado na lista recebida.
+    const waitRoomStatus = (roomId, predicate, timeoutMs = 150000) => H.until(async () => {
+      const room = latest.find((r) => r.id === roomId);
+      return room && predicate(room) ? room : null;
+    }, timeoutMs, 300);
 
     // 1) Limite de salas efêmeras: 2 permitidas, a 3ª recusada.
     const adhocs = [];
@@ -104,32 +93,33 @@ async function main() {
     // 3) Verificação: primeira tentativa não valida (status not_validated, com motivo), segunda vira unvalidated.
     const roomId = fixedIds[1];
     const pix = await emit(socket, 'get-pix-payment', { roomId });
-    const paid = (pix.amountCents / 100).toFixed(2).replace('.', ',');
-    const first = await emit(socket, 'submit-verification', { roomId, paymentProof: PNG, paidAmount: paid, idDoc: null });
+    const paidCents = pix.amountCents ?? Math.round(Number(pix.amount) * 100);
+    const paid = (paidCents / 100).toFixed(2).replace('.', ',');
+    const first = await emit(socket, 'submit-verification', { roomId, paymentProof: PNG, paidAmount: paid, idDoc: DOC });
     check('1ª tentativa entra na fila', first.ok === true && first.status === 'queued', `(${first.error ?? first.status})`);
 
-    const afterFirst = await waitRoomStatus(socket, roomId, (r) => r.verification?.status === 'not_validated');
+    const afterFirst = await waitRoomStatus(roomId, (r) => r.verification?.status === 'not_validated');
     check('1ª tentativa: sala "não validada" com motivo', !!afterFirst && !!afterFirst.verification.reason, afterFirst ? `(${afterFirst.verification.reason})` : '(sem resposta)');
     check('sala não validada continua visível (sem expiresAt)', !!afterFirst && !afterFirst.expiresAt);
 
-    const second = await emit(socket, 'submit-verification', { roomId, paymentProof: PNG, paidAmount: paid, idDoc: null });
+    const second = await emit(socket, 'submit-verification', { roomId, paymentProof: PNG, paidAmount: paid, idDoc: DOC });
     check('mesmo comprovante não serve de novo (same_receipt)', second.error === 'same_receipt', `(${second.error})`);
 
     // Outro comprovante (outro hash): o mesmo PNG com bytes extras no fim, que os leitores de PNG ignoram.
     const PNG2 = 'data:image/png;base64,' + Buffer.concat([Buffer.from(PNG.split(',')[1], 'base64'), Buffer.from('tail')]).toString('base64');
-    const retry = await emit(socket, 'submit-verification', { roomId, paymentProof: PNG2, paidAmount: paid, idDoc: null });
+    const retry = await emit(socket, 'submit-verification', { roomId, paymentProof: PNG2, paidAmount: paid, idDoc: DOC });
     check('2ª tentativa entra na fila', retry.ok === true, `(${retry.error ?? retry.status})`);
 
-    const afterSecond = await waitRoomStatus(socket, roomId, (r) => r.verification?.status === 'unvalidated');
+    const afterSecond = await waitRoomStatus(roomId, (r) => r.verification?.status === 'unvalidated');
     check('2ª tentativa: sala "não validada" definitiva', !!afterSecond, afterSecond ? `(attempts ${afterSecond.verification.attempts})` : '(sem resposta)');
     check('sala definitiva some em ~10 min', !!afterSecond && afterSecond.expiresAt - Date.now() > 9 * 60 * 1000 && afterSecond.expiresAt - Date.now() <= 10 * 60 * 1000);
 
-    const third = await emit(socket, 'submit-verification', { roomId, paymentProof: PNG2, paidAmount: paid, idDoc: null });
+    const third = await emit(socket, 'submit-verification', { roomId, paymentProof: PNG2, paidAmount: paid, idDoc: DOC });
     check('após não validar de vez, nova verificação é recusada', third.ok === false, `(${third.error})`);
 
-    // 4) Registro no banco: pendência não validada fica gravada.
+    // 4) Registro: pendência não validada fica gravada.
     await sleep(300);
-    const records = fs.existsSync(recordsFile) ? JSON.parse(fs.readFileSync(recordsFile, 'utf8')) : [];
+    const records = await ctx.readRecords();
     const rec = records.find((r) => r.roomId === roomId && r.status === 'unvalidated');
     check('pendência não validada gravada em verification-records.json', !!rec);
     check('e-mail pendente sem SMTP fica marcado para reenvio', !!rec && rec.reportedAt === null);
@@ -137,6 +127,8 @@ async function main() {
     socket.close();
   } finally {
     server.kill();
+    await sleep(300);
+    await ctx.cleanup();
   }
   const passed = results.filter(Boolean).length;
   console.log(`\n${passed}/${results.length} verificações passaram.`);
