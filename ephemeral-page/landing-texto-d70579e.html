@@ -184,6 +184,8 @@
   .chip{position:absolute;display:flex;align-items:center;gap:10px;background:#fff;border-radius:18px;padding:9px 13px 9px 9px;box-shadow:0 14px 30px -14px rgba(45,27,78,.4);font-size:12.5px;font-weight:700;color:var(--text);z-index:3;animation:drift 6s ease-in-out infinite;max-width:230px}
   .chip i{flex:0 0 30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;font:800 12px Nunito,sans-serif;font-style:normal}
   .chip small{display:block;font-size:10.5px;color:var(--sub);font-weight:600;line-height:1.3}
+  .chip{transition:opacity .8s ease}
+  .chip.gone{opacity:0;pointer-events:none}
   .c1{top:-12px;left:-58px}
   .c2{top:236px;right:-30px;animation-delay:-2s}
   .c3{top:430px;left:-70px;animation-delay:-4s}
@@ -247,7 +249,7 @@
   @keyframes drift{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
   @keyframes ping{0%{box-shadow:0 0 0 0 rgba(63,174,143,.6)}70%,100%{box-shadow:0 0 0 9px rgba(63,174,143,0)}}
 
-  /* Parallax suave: o celular, os cards e formas de fundo deslocam-se em velocidades diferentes */
+  /* Parallax por rolagem: elementos com data-amp, blocos com data-zoom e títulos com data-title (ver script) */
   .feat{position:relative;isolation:isolate;overflow:hidden}
   .plx-bg{position:absolute;border-radius:50%;pointer-events:none;z-index:-1;will-change:transform}
   .plx-a{width:480px;height:480px;top:-140px;right:-160px;background:radial-gradient(circle,rgba(155,125,212,.26),rgba(155,125,212,0) 68%)}
@@ -319,7 +321,7 @@
         <div class="chip c2"><i style="background:#E0875A">L</i><div>Lívia entrou<small>na sala do barzinho</small></div></div>
         <div class="chip c3"><i style="background:#3FAE8F">P</i><div>Pedro pediu<small>para continuar no privado</small></div></div>
 
-        <div class="phone" data-plx="0.12" data-max="40"><div class="screen" id="screen">
+        <div class="phone" data-amp="90"><div class="screen" id="screen">
 
           <!-- Tela principal: cabeçalho, contatos recentes, salas fixas e efêmeras -->
           <div class="view on" id="v-disc">
@@ -421,43 +423,43 @@
   <div class="wrap">
     <div class="head">
       <p class="kicker">Como funciona</p>
-      <h2>Do lugar onde você está à primeira conversa</h2>
+      <h2 data-title>Do lugar onde você está à primeira conversa</h2>
       <p class="sub">Você não precisa conhecer ninguém antes. O app mostra quem está no mesmo ambiente e deixa a conversa começar.</p>
     </div>
-    <div class="steps">
-      <div class="card"><div class="n">1</div><h3>Veja as salas do lugar</h3><p>Sua localização faz aparecer as salas do barzinho, da praça, da fila ou do evento onde você está. Umas são temporárias, outras são fixas.</p></div>
-      <div class="card"><div class="n">2</div><h3>Entre e veja quem está ali</h3><p>Avatar, banner e bio ajudam cada pessoa a se apresentar. Você vê quem está na sala e decide quanto quer mostrar de si.</p></div>
-      <div class="card"><div class="n">3</div><h3>Converse e siga em privado</h3><p>Responda no grupo ou abra um chat privado com quem chamou sua atenção. Se os dois quiserem, troquem WhatsApp e Instagram.</p></div>
+    <div class="steps" data-zoom>
+      <div class="card" data-amp="30"><div class="n">1</div><h3>Veja as salas do lugar</h3><p>Sua localização faz aparecer as salas do barzinho, da praça, da fila ou do evento onde você está. Umas são temporárias, outras são fixas.</p></div>
+      <div class="card" data-amp="-30"><div class="n">2</div><h3>Entre e veja quem está ali</h3><p>Avatar, banner e bio ajudam cada pessoa a se apresentar. Você vê quem está na sala e decide quanto quer mostrar de si.</p></div>
+      <div class="card" data-amp="30"><div class="n">3</div><h3>Converse e siga em privado</h3><p>Responda no grupo ou abra um chat privado com quem chamou sua atenção. Se os dois quiserem, troquem WhatsApp e Instagram.</p></div>
     </div>
   </div>
 </section>
 
 <section class="feat" id="recursos">
-    <div class="plx-bg plx-a" data-plx="0.22" data-max="70" aria-hidden="true"></div>
-    <div class="plx-bg plx-b" data-plx="-0.14" data-max="70" aria-hidden="true"></div>
+    <div class="plx-bg plx-a" data-amp="-120" aria-hidden="true"></div>
+    <div class="plx-bg plx-b" data-amp="100" aria-hidden="true"></div>
   <div class="wrap">
     <div class="head">
       <p class="kicker">Para os lugares que você frequenta</p>
-      <h2>Conexão em lugares comuns</h2>
+      <h2 data-title>Conexão em lugares comuns</h2>
       <p class="sub">Onde há gente que você não conhece, pode haver uma boa conversa esperando por você.</p>
       <div class="places">
         <span>Barzinho</span><span>Show</span><span>Praça</span><span>Aeroporto</span><span>Feira</span><span>Fila</span><span>Evento</span>
       </div>
     </div>
     <div class="feats">
-      <div class="feat-card" data-plx="0.08" data-max="22">
+      <div class="feat-card" data-amp="60">
         <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div>
         <div><h3>Conheça gente próxima de você</h3><p>O app encontra as salas perto da sua localização. Quem chega ao lugar já vê a conversa acontecendo. Não existe uma sala no colégio? Você mesmo pode criar e todos ali podem entrar e conversar!</p></div>
       </div>
-      <div class="feat-card" data-plx="0.08" data-max="22">
+      <div class="feat-card" data-amp="-60">
         <div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M19 14.5c1.4.9 2.3 2.4 2.5 5.5"/></svg></div>
         <div><h3>Contato entre desconhecidos</h3><p>Quem não se conhece começa a conversar com naturalidade, porque está no mesmo lugar e no mesmo assunto.</p></div>
       </div>
-      <div class="feat-card" data-plx="0.08" data-max="22">
+      <div class="feat-card" data-amp="60">
         <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M3 8l9 6 9-6"/></svg></div>
         <div><h3>Chat privado direto</h3><p>Gostou de alguém da sala? Abra uma conversa particular e fale só com essa pessoa.</p></div>
       </div>
-      <div class="feat-card" data-plx="0.08" data-max="22">
+      <div class="feat-card" data-amp="-60">
         <div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17.2" cy="6.8" r=".6"/></svg></div>
         <div><h3>WhatsApp e Instagram, se você quiser</h3><p>Compartilhe seus contatos no perfil e escolha o que aparece. Nada é publicado sem a sua permissão.</p></div>
       </div>
@@ -469,10 +471,10 @@
   <div class="wrap">
     <div class="head" style="margin-bottom:0">
       <p class="kicker">Um detalhe a mais</p>
-      <h2>Nessa vida, quase tudo é efêmero</h2>
+      <h2 data-title>Nessa vida, quase tudo é efêmero</h2>
       <p class="sub">As conversas nas salas somem com o tempo. Fica o momento, não um histórico que ninguém pediu.</p>
     </div>
-    <div class="trail">
+    <div class="trail" data-zoom>
       <div><b>Passo 1</b><span>Mensagem enviada</span></div>
       <div><b>Passo 2</b><span>Lida na hora</span></div>
       <div><b>Passo 3</b><span>Desvanece</span></div>
@@ -483,7 +485,7 @@
 
 <section class="cta">
   <div class="wrap">
-    <h2>O lugar está cheio de gente. Falta alguém puxar a conversa.</h2>
+    <h2 data-title>O lugar está cheio de gente. Falta alguém puxar a conversa.</h2>
     <p>Entre no ePhemeral, veja as salas perto de você e comece.</p>
     <a class="btn" href="javascript:void 0" data-app-link>Entrar no ePhemeral
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -507,6 +509,8 @@
   const $ = id => document.getElementById(id);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+  // Chips flutuantes: aparecem e somem depois de 3 s para não cobrir a barra superior do app
+  setTimeout(() => document.querySelectorAll(".chip").forEach(c => c.classList.add("gone")), 3000);
   const PH = '<span class="ph">Digite uma mensagem...</span>';
 
   const ICONS = {
@@ -788,28 +792,46 @@
     scene();
   }
 
-  // ---- Parallax (desligado com prefers-reduced-motion; no celular a intensidade cai para 60%)
+  // ---- Parallax por rolagem, no estilo das páginas de produto da Apple: cada elemento se move
+  // em velocidade própria enquanto atravessa a tela (data-amp, em px no desktop); blocos com
+  // data-zoom crescem e ganham opacidade ao chegar ao centro; títulos (data-title) entram com fade.
+  // Só transform e opacity, com requestAnimationFrame e listeners passivos. No celular o
+  // deslocamento cai para 50%. Tudo desligado com prefers-reduced-motion.
   if (!reduce){
-    const plx = [...document.querySelectorAll('[data-plx]')];
-    const small = matchMedia('(max-width:768px)');
+    const small = matchMedia("(max-width:768px)");
+    const amp = [...document.querySelectorAll("[data-amp]")];
+    const zoom = [...document.querySelectorAll("[data-zoom]")];
+    const titles = [...document.querySelectorAll("[data-title]")];
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    // posição de topo sem o deslocamento de parallax já aplicado
+    const base = el => el.getBoundingClientRect().top - (el._y || 0);
     let queued = false;
     const frame = () => {
       queued = false;
-      const vh = innerHeight, k = small.matches ? 0.6 : 1;
-      plx.forEach(el => {
-        const r = el.getBoundingClientRect();
-        const prev = el._y || 0;
-        if (r.bottom < -300 || r.top > vh + 300) return;
-        const cy = r.top - prev + r.height / 2;
-        const max = parseFloat(el.dataset.max || 40) * k;
-        const y = Math.max(-max, Math.min(max, (vh / 2 - cy) * parseFloat(el.dataset.plx) * k));
+      const vh = innerHeight, k = small.matches ? 0.5 : 1;
+      amp.forEach(el => {
+        const h = el.offsetHeight || 1, t = base(el);
+        if (t > vh + 200 || t + h < -200) return;
+        const p = clamp((vh - t) / (vh + h));          // 0 ao entrar, 1 ao sair
+        const y = (0.5 - p) * 2 * parseFloat(el.dataset.amp) * k;
         el._y = y;
-        el.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
+        el.style.transform = "translate3d(0," + y.toFixed(1) + "px,0)";
+      });
+      zoom.forEach(el => {
+        const h = el.offsetHeight || 1, t = base(el);
+        const c = clamp(1 - Math.abs(vh / 2 - (t + h / 2)) / (vh * 0.6)); // 1 no centro da tela
+        el.style.transform = "scale(" + (0.92 + 0.08 * c).toFixed(3) + ")";
+        el.style.opacity = (0.45 + 0.55 * c).toFixed(3);
+      });
+      titles.forEach(el => {
+        const f = clamp((vh * 0.92 - base(el)) / (vh * 0.45));  // 0 abaixo da tela, 1 já entrou
+        el.style.opacity = (0.2 + 0.8 * f).toFixed(3);
+        el.style.transform = "translate3d(0," + ((1 - f) * 24).toFixed(1) + "px,0)";
       });
     };
     const ask = () => { if (!queued){ queued = true; requestAnimationFrame(frame); } };
-    addEventListener('scroll', ask, { passive: true });
-    addEventListener('resize', ask);
+    addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask);
     frame();
   }
 
