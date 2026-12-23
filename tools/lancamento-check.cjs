@@ -117,8 +117,8 @@ async function main() {
     sb.emit('identify', { user: B });
     sc.emit('identify', { user: C });
     await sleep(100);
-    sb.emit('join-room', { roomId: 'fx1' });
-    sc.emit('join-room', { roomId: 'fx1' });
+    sb.emit('join-room', { roomId: 'fx1', user: B });
+    sc.emit('join-room', { roomId: 'fx1', user: C });
     await sleep(200);
 
     let removedB = null;

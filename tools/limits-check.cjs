@@ -54,14 +54,6 @@ async function connect(user) {
   return s;
 }
 
-// Primeira lista de salas que o servidor enviar para este socket (ou null após 1,5 s).
-function firstRoomList(sock) {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), 1500);
-    H.roomsFeed(sock, (list) => { if (list.length) { clearTimeout(timer); resolve(list); } });
-  });
-}
-
 async function main() {
   let server = startServer();
   try {
@@ -116,8 +108,13 @@ async function main() {
     check('efêmeras e fixas gravadas em rooms.json', !!saved.find((r) => r.id === 'e1') && !!saved.find((r) => r.id === 'f3'));
     check('efêmera vencida descartada ao carregar', !saved.find((r) => r.id === 'velha'));
 
-    const so2 = await connect(owner);
-    const list = await firstRoomList(so2);
+    // O primeiro envio de salas chega logo na conexão: o ouvinte precisa existir antes do connect.
+    const so2 = io(URL, { transports: ['websocket'], forceNew: true });
+    let feedList = null;
+    H.roomsFeed(so2, (rs) => { if (rs.length && !feedList) feedList = rs; });
+    await new Promise((r) => so2.on('connect', r));
+    so2.emit('identify', { user: owner });
+    const list = await H.until(async () => feedList, 3000, 100);
     check('efêmeras aparecem após reinício', !!list && list.some((r) => r.id === 'e1') && list.some((r) => r.id === 'e2'),
       `(${list ? list.length : 0} salas)`);
     check('limite de efêmeras vale após reinício', (await createRoom(so2, { id: 'e4', name: 'E4', type: 'adhoc', expiresAt: exp })) === 'limit_ephemeral');
