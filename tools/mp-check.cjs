@@ -210,7 +210,7 @@ async function phaseA() {
     check('payer.email vem de MP_PAYER_EMAIL', body.payer?.email === 'pagador@ephemeral.test');
     // Versão anterior: a chave é o txid (EPH + 22 hex). Versão 2: sha256 de sala + data de criação + valor (40 hex).
     const idemKey = posts[0]?.headers['x-idempotency-key'] || '';
-    const idemOk = ctx.backend === 'v1' ? /^EPH[0-9A-F]{22}$/.test(idemKey) : /^[0-9a-f]{40}$/.test(idemKey);
+    const idemOk = activeCtx.backend === 'v1' ? /^EPH[0-9A-F]{22}$/.test(idemKey) : /^[0-9a-f]{40}$/.test(idemKey);
     check('X-Idempotency-Key no formato da versão (txid na anterior, sha256 na v2)', idemOk, `(${idemKey || '-'})`);
     const second = await emit(socket, 'get-pix-payment', { roomId: id });
     check('segunda chamada reaproveita a order (sem nova criação)', second.brCode === first.brCode && mock.calls.filter((c) => c.method === 'POST').length === 1);
