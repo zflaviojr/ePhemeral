@@ -714,8 +714,13 @@
   const $ = id => document.getElementById(id);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
-  // Chips flutuantes: aparecem e somem depois de 3 s para não cobrir a barra superior do app
-  setTimeout(() => document.querySelectorAll(".chip").forEach(c => c.classList.add("gone")), 3000);
+  // Chips flutuantes: aparecem e somem depois de 3 s para não cobrir a barra superior do app.
+  // A cada ciclo do replay (scene) elas voltam; no modo de movimento reduzido somem só uma vez.
+  function chipsIn(){
+    document.querySelectorAll(".chip").forEach(c => c.classList.remove("gone"));
+    setTimeout(() => document.querySelectorAll(".chip").forEach(c => c.classList.add("gone")), 3000);
+  }
+  if (reduce) setTimeout(() => document.querySelectorAll(".chip").forEach(c => c.classList.add("gone")), 3000);
   const PH = '<span class="ph">Digite uma mensagem...</span>';
 
   const ICONS = {
@@ -921,6 +926,7 @@
   async function scene(){
     const base = ROOMS.find(r => r.id === 'bar').people;
     reset();
+    chipsIn();
     setCap(0);
     show('disc');
     await wait(500);
