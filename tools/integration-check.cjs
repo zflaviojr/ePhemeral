@@ -1,34 +1,36 @@
 'use strict';
-// Verificações funcionais: persistência de salas fixas e efêmeras,
-// posse de sala (verificação e exclusão), DM para destinatário offline e recarga após reinício.
+// Verificações funcionais: persistência de salas fixas e efêmeras, posse de sala (verificação e exclusão),
+// DM para destinatário offline e recarga após reinício.
+// Roda contra a versão anterior (BACKEND=v1) ou contra a v2 (BACKEND=v2, PostgreSQL + Redis). Ver tools/lib/harness.cjs.
+const fs = require('fs');
 const { spawn } = require('child_process');
 const path = require('path');
-const os = require('os');
-const fs = require('fs');
 const { io } = require('socket.io-client');
+const H = require('./lib/harness.cjs');
 
 const PORT = 3198;
 const URL = `http://localhost:${PORT}`;
 const ROOT = path.join(__dirname, '..');
-const file = path.join(os.tmpdir(), `ephemeral-int-${Date.now()}.json`);
-fs.writeFileSync(file, JSON.stringify([{ id: 'fixed-1', name: 'Starbucks Central', type: 'fixed', distance: 150, isVerified: true, isOpen: true, createdBy: 'Sistema' }]));
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ctx = H.createContext('integration', H.tmpDir('integration'));
+const sleep = H.sleep;
 const results = [];
-const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
+const check = (name, ok, extra = '') => { results.push(!!ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); };
+
+// A versão anterior precisa do arquivo de salas com a sala fixa de exemplo; a v2 cria essa sala sozinha.
+if (ctx.backend === 'v1') {
+  fs.writeFileSync(ctx.roomsFile, JSON.stringify([{ id: 'fixed-1', name: 'Starbucks Central', type: 'fixed', distance: 150, isVerified: true, isOpen: true, createdBy: 'Sistema' }]));
+}
 
 function startServer() {
-  const p = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], { env: { ...process.env, PORT: String(PORT), ROOMS_FILE: file }, stdio: 'ignore' });
-  return p;
+  return spawn(process.execPath, [path.join(ROOT, 'server.cjs')], { env: { ...process.env, PORT: String(PORT), ...ctx.env() }, stdio: 'ignore' });
 }
 async function waitHealth() {
-  for (let k = 0; k < 100; k++) {
+  for (let k = 0; k < 300; k++) {
     if (await fetch(`${URL}/health`).then((r) => r.ok).catch(() => false)) return;
     await sleep(100);
   }
   throw new Error('servidor não subiu');
 }
-const readFile = () => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 async function main() {
   let server = startServer();
@@ -46,11 +48,11 @@ async function main() {
   sb.emit('identify', { user: B });
   await sleep(100);
 
-  // Sala fixa (persistida) e efêmera (só em memória).
+  // Sala fixa (persistida) e efêmera (também persistida, sobrevive a reinício).
   sa.emit('create-room', { id: 'f1', name: 'Fixa', type: 'fixed', isVerified: true, durationKey: '24h', createdBy: 'Alice' });
   sa.emit('create-room', { id: 'a1', name: 'Efêmera', type: 'adhoc', expiresAt: Date.now() + 3600000, createdBy: 'Alice' });
   await sleep(1200);
-  let saved = readFile();
+  let saved = await ctx.readRooms();
   const f1 = saved.find((r) => r.id === 'f1');
   check('sala fixa gravada em rooms.json', !!f1);
   check('sala efêmera gravada em rooms.json (sobrevive a reinício)', !!saved.find((r) => r.id === 'a1'));
@@ -68,14 +70,15 @@ async function main() {
   // Dono gera a cobrança Pix (24 h, promocional R$ 1,99) e envia o comprovante com esse valor.
   const pix = await new Promise((r) => sa.emit('get-pix-payment', { roomId: 'f1' }, r));
   check('cobrança Pix usa o valor do tempo escolhido (24 h = R$ 1,99 promocional)', pix.ok && pix.amount === '1.99' && pix.durationKey === '24h', JSON.stringify(pix.amount));
-  const proof = 'data:image/png;base64,' + Buffer.from('comprovante-teste-1').toString('base64');
-  const badAmount = await new Promise((r) => sa.emit('submit-verification', { roomId: 'f1', paymentProof: proof, paidAmount: '5,99' }, r));
+  const badAmount = await new Promise((r) => sa.emit('submit-verification', { roomId: 'f1', paymentProof: H.PNG_1PX, idDoc: H.JPEG_1PX, paidAmount: '5,99' }, r));
   check('comprovante com valor diferente da sala é recusado', !badAmount.ok && badAmount.error === 'amount_mismatch');
-  const okSend = await new Promise((r) => sa.emit('submit-verification', { roomId: 'f1', paymentProof: proof, paidAmount: '1,99' }, r));
+  const okSend = await new Promise((r) => sa.emit('submit-verification', { roomId: 'f1', paymentProof: H.PNG_1PX, idDoc: H.JPEG_1PX, paidAmount: '1,99' }, r));
   check('comprovante com valor correto é aceito para análise', okSend.ok === true);
-  await sleep(1200);
-  saved = readFile();
+  // Pendente logo após o envio, antes da conferência terminar (a conferência pode ser rápida com imagem inválida).
+  saved = await ctx.readRooms();
   check('verificação pendente persistida', saved.find((r) => r.id === 'f1')?.isPending === true);
+  await sleep(1200);
+  saved = await ctx.readRooms();
   check('cobrança vinculada à sala fica gravada', saved.find((r) => r.id === 'f1')?.charge?.amountCents === 199);
 
   // Entrada e envio com identidade do servidor.
@@ -107,34 +110,34 @@ async function main() {
   await sleep(300);
   check('DM para offline é entregue ao reconectar', dmGot.some((m) => m.id === 'dm1' && m.text === 'pendente'));
 
-  // Exclusão pelo dono remove a sala e some do arquivo.
+  // Exclusão pelo dono remove a sala e some do armazenamento.
   sa.emit('delete-room', 'f1');
   await sleep(1200);
-  saved = readFile();
+  saved = await ctx.readRooms();
   check('exclusão pelo dono remove sala fixa do arquivo', !saved.find((r) => r.id === 'f1'));
 
-  // Recarga após reinício: salas fixas e efêmeras restauradas do arquivo.
-  // Recria uma fixa para validar a recarga.
+  // Recarga após reinício: salas fixas e efêmeras restauradas do armazenamento.
   sa.emit('create-room', { id: 'f2', name: 'Fixa 2', type: 'fixed', durationKey: '1h', createdBy: 'Alice' });
   await sleep(1200);
   const beforeRestart = await fetch(`${URL}/health`).then((r) => r.json());
   sa.close(); sb2.close();
   server.kill('SIGTERM');
-  await sleep(500);
+  await sleep(800);
   server = startServer();
   await waitHealth();
   const health = await fetch(`${URL}/health`).then((r) => r.json());
   check('após reinício, todas as salas são recarregadas', health.rooms === beforeRestart.rooms, `antes=${beforeRestart.rooms} depois=${health.rooms}`);
   const afterRooms = await new Promise((resolve) => {
     const c = io(URL, { transports: ['websocket'], forceNew: true });
-    c.on('update-rooms', (rs) => { c.close(); resolve(rs); });
+    const timer = setTimeout(() => { c.close(); resolve([]); }, 5000);
+    H.roomsFeed(c, (list) => { if (list.length) { clearTimeout(timer); c.close(); resolve(list); } });
   });
   check('após reinício, sala efêmera continua existindo', !!afterRooms.find((r) => r.id === 'a1'));
 
   server.kill('SIGTERM');
-  try { fs.unlinkSync(file); } catch (_) { /* ignora */ }
+  await ctx.cleanup();
   const failed = results.filter((x) => !x).length;
   console.log(failed ? `\n${failed} falha(s)` : `\nTodas as ${results.length} verificações passaram`);
   process.exit(failed ? 1 : 0);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch(async (e) => { console.error(e); await ctx.cleanup().catch(() => {}); process.exit(1); });
