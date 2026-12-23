@@ -163,10 +163,14 @@ async function migrate(rooms, records, folders, now) {
       const m = folder.meta;
       const submitted = folder.ms ?? now;
       if (await alreadyThere(folder.roomId, submitted, Number(m.attempt) || 1)) { counts.verificacoesExistentes++; continue; }
+      // "pending" sem registro é envio que a versão anterior não concluiu: vira "interrupted" (o meta guarda o status original).
+      const interrupted = m.status === 'pending';
+      const status = interrupted ? 'interrupted' : (m.status || 'unknown');
+      const reason = m.reason ?? (interrupted ? 'interrompida na versão anterior (sem decisão)' : null);
       const { rows } = await db.query(
         `INSERT INTO verifications (room_id, attempt, status, reason, meta, submitted_ms, decided_ms, reported_ms)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-        [folder.roomId, Number(m.attempt) || 1, m.status || 'unknown', m.reason ?? null, JSON.stringify({ ...m, roomId: folder.roomId }),
+        [folder.roomId, Number(m.attempt) || 1, status, reason, JSON.stringify({ ...m, roomId: folder.roomId }),
           submitted, toMs(m.reviewedAt), null],
       );
       counts.verificacoes++;
