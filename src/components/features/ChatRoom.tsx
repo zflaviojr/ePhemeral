@@ -15,26 +15,30 @@ interface ChatRoomProps {
 
 const SYSTEM_MSG_VISIBLE_MS = 10 * 1000;
 
+// Aviso de mensagem privada recebida: fica na tela mais tempo que as outras mensagens de sistema.
+const PRIVATE_MSG_NOTICE_VISIBLE_MS = 15 * 1000;
+const PRIVATE_MSG_NOTICE_PREFIX = 'Você recebeu uma nova mensagem privada';
+
 // Mensagem de sistema ("entrou na sala", "saiu da sala"): some 10 s depois de chegar.
 const SYSTEM_MSG_FADE_MS = 800;
 
 // Mensagem de sistema: esmaece e recolhe nos últimos 0,8 s, depois sai da lista.
-const SystemMessage: React.FC<{ text: string; timestamp: number }> = ({ text, timestamp }) => {
+const SystemMessage: React.FC<{ text: string; timestamp: number; visibleMs?: number }> = ({ text, timestamp, visibleMs = SYSTEM_MSG_VISIBLE_MS }) => {
   const [phase, setPhase] = useState<'in' | 'out' | 'gone'>(() => {
     const age = Date.now() - timestamp;
-    if (age >= SYSTEM_MSG_VISIBLE_MS) return 'gone';
-    return age >= SYSTEM_MSG_VISIBLE_MS - SYSTEM_MSG_FADE_MS ? 'out' : 'in';
+    if (age >= visibleMs) return 'gone';
+    return age >= visibleMs - SYSTEM_MSG_FADE_MS ? 'out' : 'in';
   });
   useEffect(() => {
     const age = Date.now() - timestamp;
-    if (age >= SYSTEM_MSG_VISIBLE_MS) return; // já passou do prazo: o estado inicial já está em 'gone'
+    if (age >= visibleMs) return; // já passou do prazo: o estado inicial já está em 'gone'
     const timers: number[] = [];
-    if (age < SYSTEM_MSG_VISIBLE_MS - SYSTEM_MSG_FADE_MS) {
-      timers.push(window.setTimeout(() => setPhase('out'), SYSTEM_MSG_VISIBLE_MS - SYSTEM_MSG_FADE_MS - age));
+    if (age < visibleMs - SYSTEM_MSG_FADE_MS) {
+      timers.push(window.setTimeout(() => setPhase('out'), visibleMs - SYSTEM_MSG_FADE_MS - age));
     }
-    timers.push(window.setTimeout(() => setPhase('gone'), SYSTEM_MSG_VISIBLE_MS - age));
+    timers.push(window.setTimeout(() => setPhase('gone'), visibleMs - age));
     return () => timers.forEach(t => window.clearTimeout(t));
-  }, [timestamp]);
+  }, [timestamp, visibleMs]);
   if (phase === 'gone') return null;
   return (
     <div className={`system-msg-center ${phase === 'out' ? 'leaving' : ''}`}>
@@ -258,7 +262,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
             </div>
             {messages.map((msg) => {
               if (msg.senderId === 'system') {
-                return <SystemMessage key={msg.id} text={msg.text} timestamp={msg.timestamp} />;
+                return <SystemMessage key={msg.id} text={msg.text} timestamp={msg.timestamp} visibleMs={msg.text.startsWith(PRIVATE_MSG_NOTICE_PREFIX) ? PRIVATE_MSG_NOTICE_VISIBLE_MS : SYSTEM_MSG_VISIBLE_MS} />;
               }
 
               const age = Date.now() - msg.timestamp;

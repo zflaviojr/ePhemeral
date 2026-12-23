@@ -98,7 +98,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
                 type="text"
                 placeholder="@seuusuario"
                 value={formData.instagram}
-                onChange={(e) => setFormData({...formData, instagram: e.target.value.replace(/^@+/, '').trim()})}
+                onChange={(e) => setFormData({...formData, instagram: e.target.value.replace(/^@+/, '').trim().toLowerCase()})}
               />
               <label className="social-field-row">
                 <input type="checkbox" checked={formData.showInstagram} onChange={(e) => setFormData({...formData, showInstagram: e.target.checked})} />

@@ -256,7 +256,6 @@ export const RoomVerification: React.FC<RoomVerificationProps> = ({ onBack, room
                     {copied ? 'Copiado' : 'Copiar'}
                   </button>
                 </div>
-                <p className="pix-key">Chave Pix: <strong>{pix.key}</strong> · {pix.merchantName}</p>
               </>
             )}
           </Card>
