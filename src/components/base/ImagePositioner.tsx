@@ -22,6 +22,7 @@ interface ImagePositionerProps {
   onChange: (value: PhotoPos) => void;
   shape: 'circle' | 'rect';
   zoom?: number;   // 1 = preenche o quadro; maior amplia a foto
+  onZoomChange?: (zoom: number) => void; // pinça com dois dedos (toque)
   size?: number;   // lado do círculo (shape circle), em px
   width?: number;  // largura do retângulo (shape rect), em px; padrão 100%
   height?: number; // altura do retângulo (shape rect), em px
@@ -31,13 +32,16 @@ interface ImagePositionerProps {
 // Mostra a foto recortada no formato final (círculo ou retângulo arredondado) e
 // permite arrastar para escolher a parte visível. No círculo, a área fora dele fica escurecida.
 export const ImagePositioner: React.FC<ImagePositionerProps> = ({
-  src, value, onChange, shape, zoom = 1, size = 200, width, height = 150, className = '',
+  src, value, onChange, shape, zoom = 1, onZoomChange, size = 200, width, height = 150, className = '',
 }) => {
   const frameRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [frameW, setFrameW] = useState(0);
   const [frameH, setFrameH] = useState(0);
   const drag = useRef<{ startX: number; startY: number; offX: number; offY: number } | null>(null);
+  // Toques ativos (para pinça): id do ponteiro -> posição atual.
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ dist: number; zoom: number } | null>(null);
 
   useEffect(() => {
     const img = new Image();
@@ -65,18 +69,37 @@ export const ImagePositioner: React.FC<ImagePositionerProps> = ({
 
   const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
+  const startDragAt = (x: number, y: number) => {
+    drag.current = { startX: x, startY: y, offX: value.x * rangeX, offY: value.y * rangeY };
+  };
+
+  const distanceOfTouches = () => {
+    const [a, b] = Array.from(touches.current.values());
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!natural) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      offX: value.x * rangeX,
-      offY: value.y * rangeY,
-    };
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size === 2) {
+      // Segundo dedo: passa a pinçar (zoom) e para de arrastar.
+      drag.current = null;
+      pinch.current = { dist: Math.max(1, distanceOfTouches()), zoom };
+    } else if (touches.current.size === 1) {
+      startDragAt(e.clientX, e.clientY);
+    }
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (touches.current.has(e.pointerId)) {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (pinch.current && touches.current.size >= 2 && onZoomChange) {
+      const ratio = distanceOfTouches() / pinch.current.dist;
+      onZoomChange(clamp(pinch.current.zoom * ratio, MIN_PHOTO_ZOOM, MAX_PHOTO_ZOOM));
+      return;
+    }
     if (!drag.current) return;
     const nextX = clamp(drag.current.offX + (e.clientX - drag.current.startX), rangeX, 0);
     const nextY = clamp(drag.current.offY + (e.clientY - drag.current.startY), rangeY, 0);
@@ -86,7 +109,17 @@ export const ImagePositioner: React.FC<ImagePositionerProps> = ({
     });
   };
 
-  const endDrag = () => { drag.current = null; };
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    touches.current.delete(e.pointerId);
+    if (touches.current.size < 2) pinch.current = null;
+    if (touches.current.size === 1) {
+      // Um dedo sobrou depois da pinça: continua arrastando a partir dele.
+      const [p] = Array.from(touches.current.values());
+      startDragAt(p.x, p.y);
+    } else {
+      drag.current = null;
+    }
+  };
 
   const isCircle = shape === 'circle';
 

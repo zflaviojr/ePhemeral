@@ -23,6 +23,10 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({ src, shape, title, out
   const [pos, setPos] = useState<PhotoPos>(DEFAULT_PHOTO_POS);
   const [zoom, setZoom] = useState(MIN_PHOTO_ZOOM);
   const [busy, setBusy] = useState(false);
+  // Celular e tablet: zoom por pinça com os dedos. Computador: controle deslizante.
+  const [touchScreen] = useState(() =>
+    typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches,
+  );
 
   const frameW = shape === 'circle' ? CIRCLE_SIZE : RECT_W;
   const frameH = shape === 'circle' ? CIRCLE_SIZE : RECT_H;
@@ -39,7 +43,11 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({ src, shape, title, out
     <div className="photo-editor-overlay" role="dialog" aria-modal="true" aria-label="Ajustar foto">
       <div className="photo-editor-card">
         <h3 className="photo-editor-title">{title}</h3>
-        <p className="photo-editor-hint">Arraste a foto e use o zoom para escolher a parte que aparece.</p>
+        <p className="photo-editor-hint">
+          {touchScreen
+            ? 'Arraste com um dedo e pince com dois dedos para ampliar ou reduzir.'
+            : 'Arraste a foto e use o zoom para escolher a parte que aparece.'}
+        </p>
         <div className="photo-editor-stage">
           <ImagePositioner
             shape={shape}
@@ -50,20 +58,23 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({ src, shape, title, out
             value={pos}
             zoom={zoom}
             onChange={setPos}
+            onZoomChange={setZoom}
           />
         </div>
-        <label className="photo-editor-zoom">
-          <span>Zoom</span>
-          <input
-            type="range"
-            min={MIN_PHOTO_ZOOM}
-            max={MAX_PHOTO_ZOOM}
-            step={0.01}
-            value={zoom}
-            aria-label="Zoom da foto"
-            onChange={(e) => setZoom(Number(e.target.value))}
-          />
-        </label>
+        {!touchScreen && (
+          <label className="photo-editor-zoom">
+            <span>Zoom</span>
+            <input
+              type="range"
+              min={MIN_PHOTO_ZOOM}
+              max={MAX_PHOTO_ZOOM}
+              step={0.01}
+              value={zoom}
+              aria-label="Zoom da foto"
+              onChange={(e) => setZoom(Number(e.target.value))}
+            />
+          </label>
+        )}
         <div className="photo-editor-actions">
           <button type="button" className="photo-editor-secondary" onClick={onReplace} disabled={busy}>
             Trocar imagem
