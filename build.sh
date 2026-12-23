@@ -71,12 +71,38 @@ server {
         client_max_body_size 64k;
     }
 
+    # Mídia (avatares, banners e fotos de salas): o backend responde com cache (ETag e versão na URL)
+    location /media/ {
+        proxy_pass http://127.0.0.1:3101;
+        proxy_set_header Host $host;
+    }
+
     location / {
         try_files $uri /index.html;
     }
 }
 NGX_EOF
 ln -sfn /etc/nginx/sites-available/${SITE} /etc/nginx/sites-enabled/${SITE}
+
+# 5b) Site HTTPS (arquivo do Certbot, fora deste script): inclui /media/ antes de /webhooks/, sem duplicar.
+# O backup fica fora de sites-enabled, porque o nginx carrega tudo que estiver lá.
+SSL_SITE=/etc/nginx/sites-enabled/ephemeral-ssl
+if [ -f "$SSL_SITE" ] && ! grep -q "location /media/" "$SSL_SITE"; then
+  mkdir -p /root/nginx-backup
+  cp -L "$SSL_SITE" "/root/nginx-backup/ephemeral-ssl.bak-$(date +%s)"
+  cat > /tmp/ephemeral-media.snip <<'SNIP'
+    # Mídia (avatares, banners e fotos de salas)
+    location /media/ {
+        proxy_pass http://127.0.0.1:3101;
+        proxy_set_header Host $host;
+    }
+
+SNIP
+  awk -v snip=/tmp/ephemeral-media.snip '
+    /^    location \/webhooks\/ \{/ && !done { while ((getline line < snip) > 0) print line; close(snip); done = 1 }
+    { print }' "$SSL_SITE" > /tmp/ephemeral-ssl.new && cat /tmp/ephemeral-ssl.new > "$SSL_SITE"
+  echo ">> /media/ incluído no site HTTPS"
+fi
 
 echo ">> nginx"
 nginx -t
@@ -95,3 +121,4 @@ systemctl is-active nginx || true
 code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEB_PORT}/" || true)
 echo "HTTP 127.0.0.1:${WEB_PORT} -> ${code}"
 echo "Socket.io -> $(curl -s "http://127.0.0.1:${WEB_PORT}/socket.io/?EIO=4&transport=polling" | head -c 60)"
+echo "Backend /health -> $(curl -s "http://127.0.0.1:${BACKEND_PORT}/health" | head -c 200)"
