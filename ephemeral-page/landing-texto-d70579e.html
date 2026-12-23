@@ -599,7 +599,7 @@
       </g>
     </svg>
     <p class="story-cap">
-      <span class="v-cap-a">Um barzinho cheio, e ninguém conversa com ninguém.</span>
+      <span class="v-cap-a">Um lugar cheio de gente, e ninguém conversa com ninguém.</span>
       <span class="v-cap-b">Com o ePhemeral, as salas do lugar aparecem no celular.</span>
       <span class="v-cap-c">Basta entrar na sala e começar a conversa.</span>
       <span class="v-cap-d">Quem estava sozinho, agora está conversando.</span>
@@ -996,7 +996,8 @@
   // Vivência do barzinho: começa quando a seção aparece (só com movimento permitido)
   const story = document.querySelector('.story');
   if (story && !reduce && 'IntersectionObserver' in window){
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)){ story.classList.add('play'); io.disconnect(); } }, { threshold: 0.35 });
+    // começa a cada vez que a seção entra na tela e para (volta ao estado final) ao sair
+    const io = new IntersectionObserver(es => es.forEach(e => story.classList.toggle('play', e.isIntersecting)), { threshold: 0.35 });
     io.observe(story);
   }
 
