@@ -47,7 +47,7 @@ async function main() {
   queues.startWorkers();
   await resumeJobs();
 
-  server.listen(cfg.PORT, '0.0.0.0', () => {
+  server.listen(cfg.PORT, cfg.HOST, () => {
     console.log(`Ephemeral Backend v2 running on port ${cfg.PORT}`);
     console.log(`[PIX] provedor=${cfg.PIX_PROVIDER}, ALLOW_RECEIPT_REUSE=${cfg.ALLOW_RECEIPT_REUSE}`);
     if (!cfg.PIX_EXPECTED_RECIPIENT_NAME) console.warn('[PIX] PIX_EXPECTED_RECIPIENT_NAME não definido: comprovantes serão recusados até configurar.');
