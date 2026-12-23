@@ -16,6 +16,9 @@ interface User {
   instagram?: string;
   showInstagram?: boolean;
   showWhatsapp?: boolean;
+  // Posição do recorte da foto (0 a 1 em cada eixo, igual a background-position em %).
+  avatarPos?: { x: number; y: number };
+  bannerPos?: { x: number; y: number };
 }
 
 interface Message {
@@ -27,6 +30,7 @@ interface Message {
   type: 'text' | 'media';
   mediaUrl?: string;
   senderAvatar?: string;
+  senderAvatarPos?: { x: number; y: number };
   likes?: string[];
 }
 

@@ -45,6 +45,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
         senderId: user.id,
         senderName: user.name,
         senderAvatar: user.avatar,
+        senderAvatarPos: user.avatarPos,
         recipientId: activeDirectChat.id,
         text: inputText,
         type: (pendingImage ? 'media' : 'text') as 'media' | 'text',
@@ -90,7 +91,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
               backgroundImage: activeDirectChat.avatar ? `url(${activeDirectChat.avatar})` : 'none',
               backgroundColor: activeDirectChat.avatar ? 'transparent' : 'white',
               backgroundSize: 'cover',
-              backgroundPosition: 'center'
+              backgroundPosition: `${(activeDirectChat.avatarPos?.x ?? 0.5) * 100}% ${(activeDirectChat.avatarPos?.y ?? 0.5) * 100}%`
             } as any}
           >
             {!activeDirectChat.avatar && activeDirectChat.name[0]}

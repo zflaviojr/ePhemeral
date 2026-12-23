@@ -37,9 +37,9 @@ export const Settings: React.FC<SettingsProps> = ({ onViewChange }) => {
       </header>
 
       <section className="profile-hero">
-        <div className="banner-mock shadow-sm" style={{ backgroundImage: `url(${user?.banner})`, backgroundSize: 'cover' }}></div>
+        <div className="banner-mock shadow-sm" style={{ backgroundImage: `url(${user?.banner})`, backgroundSize: 'cover', backgroundPosition: `${(user?.bannerPos?.x ?? 0.5) * 100}% ${(user?.bannerPos?.y ?? 0.5) * 100}%` }}></div>
         <div className="profile-info-row">
-          <div className="avatar-large" style={{ backgroundImage: `url(${user?.avatar})`, backgroundSize: 'cover' }}>
+          <div className="avatar-large" style={{ backgroundImage: `url(${user?.avatar})`, backgroundSize: 'cover', backgroundPosition: `${(user?.avatarPos?.x ?? 0.5) * 100}% ${(user?.avatarPos?.y ?? 0.5) * 100}%` }}>
             {!user?.avatar && user?.name?.[0]}
           </div>
           <div className="text-info">

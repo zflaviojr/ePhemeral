@@ -44,7 +44,8 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
         <div 
           className="profile-banner-stage"
           style={{ 
-            backgroundImage: user.banner ? `url(${user.banner})` : 'linear-gradient(135deg, #8A88FB 0%, #d079ee 100%)'
+            backgroundImage: user.banner ? `url(${user.banner})` : 'linear-gradient(135deg, #8A88FB 0%, #d079ee 100%)',
+            backgroundPosition: `${(user.bannerPos?.x ?? 0.5) * 100}% ${(user.bannerPos?.y ?? 0.5) * 100}%`
           } as any}
         />
         
@@ -56,7 +57,7 @@ export const ProfilePreview: React.FC<ProfilePreviewProps> = ({ user, onClose, o
                   backgroundImage: user.avatar ? `url(${user.avatar})` : 'none',
                   backgroundColor: user.avatar ? 'transparent' : 'white',
                   backgroundSize: 'cover',
-                  backgroundPosition: 'center'
+                  backgroundPosition: `${(user.avatarPos?.x ?? 0.5) * 100}% ${(user.avatarPos?.y ?? 0.5) * 100}%`
                 } as any}
               >
                 {!user.avatar && user.name[0]}

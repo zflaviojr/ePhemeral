@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { ArrowLeft, Camera, Trash2 } from 'lucide-react';
+import { ImagePositioner, DEFAULT_PHOTO_POS } from '../base/ImagePositioner';
 
 interface EditProfileProps {
   onViewChange: (view: 'settings') => void;
@@ -19,7 +20,9 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
     showInstagram: user?.showInstagram ?? false,
     showWhatsapp: user?.showWhatsapp ?? false,
     avatar: user?.avatar || '',
-    banner: user?.banner || ''
+    banner: user?.banner || '',
+    avatarPos: user?.avatarPos ?? DEFAULT_PHOTO_POS,
+    bannerPos: user?.bannerPos ?? DEFAULT_PHOTO_POS
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -56,7 +59,9 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
           ctx?.drawImage(img, 0, 0, width, height);
           
           const dataUrl = canvas.toDataURL('image/jpeg', 0.7); // Compressing to JPEG 70% quality
-          setFormData(prev => ({...prev, [field]: dataUrl}));
+          // Foto nova começa centralizada.
+          const posKey = field === 'avatar' ? 'avatarPos' : 'bannerPos';
+          setFormData(prev => ({...prev, [field]: dataUrl, [posKey]: DEFAULT_PHOTO_POS}));
         };
         img.src = event.target?.result as string;
       };
@@ -78,11 +83,32 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
 
       <form className="edit-content" onSubmit={handleSubmit}>
         <section className="image-edit">
-          <div className="banner-edit shadow-sm" style={{ backgroundImage: `url(${formData.banner})` }}>
+          <div className="banner-edit shadow-sm">
+            {formData.banner ? (
+              <ImagePositioner
+                shape="rect"
+                height={150}
+                src={formData.banner}
+                value={formData.bannerPos}
+                onChange={(bannerPos) => setFormData(prev => ({ ...prev, bannerPos }))}
+              />
+            ) : null}
             <input type="file" id="edit-banner" hidden accept="image/*" onChange={(e) => handleFileChange(e, 'banner')} />
-            <button type="button" className="edit-img-overlay" onClick={() => document.getElementById('edit-banner')?.click()}>
-              <Camera size={26} />
-            </button>
+            {formData.banner ? (
+              <button
+                type="button"
+                className="banner-change-btn"
+                aria-label="Trocar banner"
+                title="Trocar banner"
+                onClick={() => document.getElementById('edit-banner')?.click()}
+              >
+                <Camera size={18} />
+              </button>
+            ) : (
+              <button type="button" className="edit-img-overlay" onClick={() => document.getElementById('edit-banner')?.click()}>
+                <Camera size={26} />
+              </button>
+            )}
             {formData.banner && (
               <button
                 type="button"
@@ -95,12 +121,26 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
               </button>
             )}
           </div>
-          <div className="avatar-edit shadow-md" style={{ backgroundImage: `url(${formData.avatar})` }}>
-            <input type="file" id="edit-avatar" hidden accept="image/*" onChange={(e) => handleFileChange(e, 'avatar')} />
-            <button type="button" className="edit-img-overlay" onClick={() => document.getElementById('edit-avatar')?.click()}>
-              <Camera size={24} />
-            </button>
-          </div>
+        </section>
+
+        <section className="avatar-edit-block">
+          {formData.avatar ? (
+            <ImagePositioner
+              shape="circle"
+              size={200}
+              src={formData.avatar}
+              value={formData.avatarPos}
+              onChange={(avatarPos) => setFormData(prev => ({ ...prev, avatarPos }))}
+            />
+          ) : (
+            <div className="avatar-empty" aria-hidden="true">{user?.name?.[0] ?? '?'}</div>
+          )}
+          <input type="file" id="edit-avatar" hidden accept="image/*" onChange={(e) => handleFileChange(e, 'avatar')} />
+          <button type="button" className="avatar-change-btn" onClick={() => document.getElementById('edit-avatar')?.click()}>
+            <Camera size={18} />
+            {formData.avatar ? 'Trocar foto' : 'Adicionar foto'}
+          </button>
+          {formData.avatar && <p className="avatar-hint">Arraste a foto para escolher o centro do círculo.</p>}
         </section>
 
         <Card className="form-card">
@@ -165,7 +205,11 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
         .edit-profile-container.ph-theme .label-main-color { color: var(--pv-accent); opacity: 1; }
         .edit-profile-container.ph-theme .input-base { background: var(--pv-input-bg); color: var(--pv-text); border: 1.5px solid var(--pv-accent-light); border-radius: 16px; font-family: 'Nunito', sans-serif; }
         .edit-profile-container.ph-theme .input-base:focus { border-color: var(--pv-accent); }
-        .edit-profile-container.ph-theme .avatar-edit { border: 4px solid var(--pv-bg); }
+        .avatar-edit-block { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 24px 0 0; }
+        .avatar-empty { width: 200px; height: 200px; border-radius: 50%; background: white; display: flex; align-items: center; justify-content: center; font-size: 3rem; font-weight: 800; color: var(--pv-accent); box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+        .avatar-change-btn { display: inline-flex; align-items: center; gap: 8px; border: none; border-radius: 999px; padding: 8px 16px; background: var(--pv-accent); color: #fff; font-family: 'Nunito', sans-serif; font-weight: 700; cursor: pointer; }
+        .avatar-hint { margin: 0; font-size: 0.8rem; color: var(--pv-sub); text-align: center; }
+        .banner-change-btn { position: absolute; top: 10px; right: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .edit-profile-container.ph-theme .banner-edit { background: var(--pv-header); }
         .edit-profile-container.ph-theme .social-field-row { color: var(--pv-sub); }
         .edit-profile-container.ph-theme .social-field-row input { accent-color: var(--pv-accent); }
@@ -180,11 +224,10 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
         .label-main-color { font-size: 0.9rem; color: var(--primary-dark); font-weight: 700; margin-left: 5px; opacity: 0.8; }
         .header-title-wrapper { flex: 1; text-align: center; }
         .edit-content { flex: 1; overflow-y: auto; padding: 25px 20px 120px; -webkit-overflow-scrolling: touch; }
-        .image-edit { position: relative; margin-bottom: 60px; }
+        .image-edit { position: relative; margin-bottom: 0; }
         .banner-edit { height: 150px; background-color: var(--primary-light); background-size: cover; background-position: center; border-radius: 20px; position: relative; overflow: hidden; }
         .banner-remove-btn { position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .banner-remove-btn:active { transform: scale(.92); }
-        .avatar-edit { width: 100px; height: 100px; background-color: white; background-size: cover; background-position: center; border-radius: 50%; border: 4px solid var(--bg-grey); position: absolute; bottom: -50px; left: 20px; z-index: 5; }
         .edit-img-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.25); border: none; color: white; display: flex; align-items: center; justify-content: center; opacity: 1; cursor: pointer; border-radius: inherit; }
         .back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; padding: 8px; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
         .form-card { display: flex; flex-direction: column; gap: 20px; margin-top: 20px; border-radius: 30px; }

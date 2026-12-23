@@ -163,6 +163,13 @@ function sanitizeUser(raw) {
   for (const field of ['avatar', 'banner']) {
     if (typeof user[field] === 'string' && user[field].length > MAX_IMAGE_FIELD_LENGTH) delete user[field];
   }
+  // Posição do recorte da foto/banner: só aceita dois números entre 0 e 1.
+  for (const field of ['avatarPos', 'bannerPos']) {
+    const pos = user[field];
+    const unit = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+    if (pos && typeof pos === 'object' && unit(pos.x) && unit(pos.y)) user[field] = { x: pos.x, y: pos.y };
+    else delete user[field];
+  }
   return user;
 }
 
@@ -476,6 +483,9 @@ function buildMessage(socket, raw) {
   if (mediaUrl) msg.mediaUrl = mediaUrl;
   if (typeof raw.senderAvatar === 'string' && raw.senderAvatar.length <= MAX_IMAGE_FIELD_LENGTH) {
     msg.senderAvatar = raw.senderAvatar;
+    const pos = raw.senderAvatarPos;
+    const unit = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+    if (pos && typeof pos === 'object' && unit(pos.x) && unit(pos.y)) msg.senderAvatarPos = { x: pos.x, y: pos.y };
   }
   return msg;
 }

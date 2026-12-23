@@ -152,6 +152,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
         senderId: user.id,
         senderName: user.name,
         senderAvatar: user.avatar,
+        senderAvatarPos: user.avatarPos,
         text: inputText,
         type: (pendingImage ? 'media' : 'text') as 'media' | 'text',
         mediaUrl: pendingImage || undefined,
@@ -240,7 +241,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                     backgroundImage: p.avatar ? `url(${p.avatar})` : 'none',
                     backgroundColor: p.avatar ? 'transparent' : 'white',
                     backgroundSize: 'cover',
-                    backgroundPosition: 'center',
+                    backgroundPosition: `${(p.avatarPos?.x ?? 0.5) * 100}% ${(p.avatarPos?.y ?? 0.5) * 100}%`,
                     backgroundRepeat: 'no-repeat',
                     cursor: 'pointer'
                   } as any}
@@ -283,7 +284,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                         backgroundImage: msg.senderAvatar ? `url(${msg.senderAvatar})` : 'none',
                         backgroundColor: msg.senderAvatar ? 'transparent' : 'white',
                         backgroundSize: 'cover',
-                        backgroundPosition: 'center',
+                        backgroundPosition: `${(msg.senderAvatarPos?.x ?? 0.5) * 100}% ${(msg.senderAvatarPos?.y ?? 0.5) * 100}%`,
                         backgroundRepeat: 'no-repeat'
                       } as any}
                     >

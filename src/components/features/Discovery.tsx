@@ -267,7 +267,7 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
           </div>
           <div
             className="pv-avatar"
-            style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none' } as any}
+            style={{ backgroundImage: user?.avatar ? `url(${user.avatar})` : 'none', backgroundPosition: `${(user?.avatarPos?.x ?? 0.5) * 100}% ${(user?.avatarPos?.y ?? 0.5) * 100}%` } as any}
           >
             {!user?.avatar && (user?.name?.[0] ?? '?')}
           </div>
@@ -298,7 +298,8 @@ export const Discovery: React.FC<DiscoveryProps> = ({ onViewChange }) => {
                       className={`bolinha-avatar ${unreadDirectMessages[interaction.user.id] ? 'unread-pulse' : ''}`}
                       style={{
                         backgroundColor: getUserColor(interaction.user.id),
-                        backgroundImage: interaction.user.avatar ? `url(${interaction.user.avatar})` : 'none'
+                        backgroundImage: interaction.user.avatar ? `url(${interaction.user.avatar})` : 'none',
+                        backgroundPosition: `${(interaction.user.avatarPos?.x ?? 0.5) * 100}% ${(interaction.user.avatarPos?.y ?? 0.5) * 100}%`
                       } as any}
                     >
                       {!interaction.user.avatar && interaction.user.name[0]}
