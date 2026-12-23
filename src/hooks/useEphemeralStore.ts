@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { io, Socket } from 'socket.io-client';
 import { playDirectMessageBlip } from '../utils/notifySound';
+import { imageKey } from '../utils/imageKey';
 
 // Interfaces
 interface User {
@@ -184,6 +185,54 @@ const SERVER_ERROR_TEXT: Record<string, string> = {
   limit_fixed_yearly: 'Você já atingiu o limite de 1000 salas fixas de 1 ano.',
 };
 
+// Descoberta por célula: o servidor envia, para cada célula em volta do usuário, a lista das salas dela.
+let cellRooms = new Map<string, Room[]>();
+// Última área pedida ao servidor (todas as salas, ou o ponto de referência da busca).
+let lastArea: { all: boolean; lat?: number; lng?: number } | null = null;
+// Movimento abaixo disto (~550 m) não refaz a assinatura: as células em volta ainda cobrem o raio de busca (até 50 m).
+const AREA_MOVE_DEG = 0.005;
+
+const flattenRooms = (): Room[] => {
+  const out: Room[] = [];
+  for (const list of cellRooms.values()) out.push(...list);
+  return out;
+};
+
+const removeFromCells = (roomId: string) => {
+  for (const [cell, list] of cellRooms) {
+    const kept = list.filter((r) => r.id !== roomId);
+    if (kept.length === list.length) continue;
+    if (kept.length) cellRooms.set(cell, kept);
+    else cellRooms.delete(cell);
+  }
+};
+
+// Perfil sem imagens: avatar e banner vão à parte (update-images), e o e-mail não sai do aparelho.
+const profileOf = (user: User): Partial<User> => ({ ...user, avatar: undefined, banner: undefined, email: undefined });
+
+// Identifica o usuário e, se a foto local difere da guardada no servidor, envia só a foto.
+const identifyNow = (socket: Socket, user: User) => {
+  socket.timeout(10000).emit('identify', { user: profileOf(user) }, (err: Error | null, res: { ok?: boolean; avatarKey?: string | null; bannerKey?: string | null }) => {
+    if (err || !res?.ok) return;
+    const images: Record<string, string | null> = {};
+    if ((user.avatar ? imageKey(user.avatar) : null) !== (res.avatarKey ?? null)) images.avatar = user.avatar ?? null;
+    if ((user.banner ? imageKey(user.banner) : null) !== (res.bannerKey ?? null)) images.banner = user.banner ?? null;
+    if (Object.keys(images).length) socket.timeout(15000).emit('update-images', images, () => {});
+  });
+};
+
+// Pede ao servidor as salas perto da localização (ou todas, se a localização é aproximada ou não existe).
+const syncArea = (socket: Socket, location: { lat: number; lng: number; approx?: boolean } | null | undefined, force = false) => {
+  const area: { all: boolean; lat?: number; lng?: number } = location && !location.approx
+    ? { all: false, lat: location.lat, lng: location.lng }
+    : { all: true };
+  const last = lastArea;
+  const moved = !!last && (Math.abs((last.lat ?? 0) - (area.lat ?? 0)) >= AREA_MOVE_DEG || Math.abs((last.lng ?? 0) - (area.lng ?? 0)) >= AREA_MOVE_DEG);
+  if (!force && last && last.all === area.all && (area.all || !moved)) return;
+  lastArea = area;
+  socket.emit('subscribe-area', area);
+};
+
 export const useEphemeralStore = create<EphemeralState>()(
   persist(
     (set, get) => ({
@@ -220,13 +269,13 @@ export const useEphemeralStore = create<EphemeralState>()(
         if (get().socket) return;
         const socket = io(SERVER_URL);
 
-        // Reconexão: o servidor não guarda mais o vínculo do socket antigo,
-        // então reanuncia a identidade e volta para a sala ativa.
+        // Primeira conexão e reconexão: reanuncia a identidade, a área de descoberta e a sala ativa.
+        // Se a sessão anterior não foi restaurada, o servidor não conhece mais este socket.
         socket.on('connect', () => {
-          const { user, activeRoom } = get();
-          if (!user) return;
-          socket.emit('identify', { user });
-          if (activeRoom) socket.emit('join-room', { roomId: activeRoom.id, user });
+          const { user, activeRoom, location } = get();
+          if (user) identifyNow(socket, user);
+          syncArea(socket, location, true);
+          if (user && activeRoom) socket.emit('join-room', { roomId: activeRoom.id });
         });
 
         socket.on('server-error', (err) => {
@@ -263,25 +312,36 @@ export const useEphemeralStore = create<EphemeralState>()(
           });
         });
 
+        // A sala ativa recebe atualizações da descoberta, mas só sai dela por evento do servidor (room-closed, removed-from-room).
+        const publishRooms = () => {
+          const rooms = flattenRooms();
+          const current = get().activeRoom;
+          const updated = current ? rooms.find((r) => r.id === current.id) : undefined;
+          if (current && updated) set({ rooms, activeRoom: { ...updated, participants: current.participants } });
+          else set({ rooms });
+        };
+
         socket.on('room-closed', ({ roomId }) => {
           const current = get().activeRoom;
-          set(state => ({ rooms: state.rooms.filter(r => r.id !== roomId) }));
+          removeFromCells(roomId);
+          set({ rooms: flattenRooms() });
           if (current?.id === roomId) set({ activeRoom: null, messages: [] });
         });
         
-        socket.on('update-rooms', (rooms) => {
-          set({ rooms });
-          const currentActive = get().activeRoom;
-          if (currentActive) {
-            const updated = rooms.find((r: Room) => r.id === currentActive.id);
-            if (updated) {
-              // A lista de descoberta não traz participantes: preserva os recebidos por 'room-participants'.
-              set({ activeRoom: { ...updated, participants: currentActive.participants } });
-            } else if (currentActive.type === 'adhoc') {
-              // Ad-hoc room was closed/deleted, return to discovery
-              set({ activeRoom: null });
-            }
-          }
+        // Lista completa das células assinadas (ao assinar ou trocar de área) e lista de uma célula alterada.
+        socket.on('rooms-snapshot', ({ cells }: { cells: Record<string, Room[]> }) => {
+          cellRooms = new Map(Object.entries(cells || {}));
+          publishRooms();
+        });
+        socket.on('rooms-cell', ({ cell, rooms }: { cell: string; rooms: Room[] }) => {
+          if (rooms.length) cellRooms.set(cell, rooms);
+          else cellRooms.delete(cell);
+          publishRooms();
+        });
+        // Dados da sala ativa que mudaram (verificação, validade, foto). Participantes vêm por room-participants.
+        socket.on('room-updated', (room: Room) => {
+          const current = get().activeRoom;
+          if (current?.id === room.id) set({ activeRoom: { ...current, ...room, participants: current.participants } });
         });
         socket.on('new-message', (msg) => {
           set(state => {
@@ -371,9 +431,13 @@ export const useEphemeralStore = create<EphemeralState>()(
       setUser: (user) => {
         set({ user });
         const socket = get().socket;
-        if (socket?.connected && user) socket.emit('identify', { user });
+        if (socket?.connected && user) identifyNow(socket, user);
       },
-      setLocation: (location) => set({ location }),
+      setLocation: (location) => {
+        set({ location });
+        const socket = get().socket;
+        if (socket?.connected) syncArea(socket, location);
+      },
       
       setActiveRoom: (room) => {
         const { socket, user, activeRoom: previous } = get();
@@ -389,7 +453,7 @@ export const useEphemeralStore = create<EphemeralState>()(
         // Trocar de sala não é sair dela: a sala anterior continua existindo
         // (o usuário só voltou para a tela principal). Mensagens dela são filtradas no cliente.
         if (socket && room && user) {
-          socket.emit('join-room', { roomId: room.id, user });
+          socket.emit('join-room', { roomId: room.id });
         }
         set({ activeRoom: room, messages: [] });
       },
@@ -409,7 +473,7 @@ export const useEphemeralStore = create<EphemeralState>()(
       addMessage: (msg) => {
         const { socket, activeRoom } = get();
         if (socket && activeRoom) {
-          socket.emit('send-message', { roomId: activeRoom.id, message: msg });
+          socket.emit('send-message', { roomId: activeRoom.id, message: { ...msg, senderAvatar: undefined } });
         }
       },
 
@@ -430,7 +494,7 @@ export const useEphemeralStore = create<EphemeralState>()(
         });
 
         if (socket) {
-          socket.emit('send-direct-message', fullMsg);
+          socket.emit('send-direct-message', { ...fullMsg, senderAvatar: undefined });
         }
       },
 
@@ -488,7 +552,7 @@ export const useEphemeralStore = create<EphemeralState>()(
           user: state.user ? { ...state.user, ...data } : null
         }));
         const { socket, user } = get();
-        if (socket?.connected && user) socket.emit('identify', { user });
+        if (socket?.connected && user) identifyNow(socket, user);
       },
       
       addContact: (user) => set((state) => {
@@ -515,9 +579,9 @@ export const useEphemeralStore = create<EphemeralState>()(
         });
       },
 
-      joinRoom: (roomId, user) => {
+      joinRoom: (roomId) => {
         const { socket } = get();
-        if (socket) socket.emit('join-room', { roomId, user });
+        if (socket) socket.emit('join-room', { roomId });
       },
 
       leaveRoom: (roomId: string, userId: string) => {
@@ -581,9 +645,8 @@ export const useEphemeralStore = create<EphemeralState>()(
       deleteRoom: (roomId) => {
         const { socket } = get();
         if (socket) socket.emit('delete-room', roomId);
-        set(state => ({
-          rooms: state.rooms.filter(r => r.id !== roomId)
-        }));
+        removeFromCells(roomId);
+        set({ rooms: flattenRooms() });
       },
 
       setVerifyingRoomId: (roomId) => set({ verifyingRoomId: roomId })

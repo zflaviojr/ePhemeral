@@ -12,6 +12,9 @@ export default defineConfig({
       '/socket.io': {
         target: process.env.VITE_BACKEND_URL || 'http://localhost:3101',
         ws: true,
+      },
+      '/media': {
+        target: process.env.VITE_BACKEND_URL || 'http://localhost:3101',
       }
     }
   }
