@@ -20,6 +20,11 @@ const AVATAR_BYTES = Number(process.env.AVATAR_BYTES) || 30000;
 // Bytes são medidos em uma amostra de clientes (serializar tudo custa CPU do próprio gerador); o total é estimado por USERS/SAMPLE.
 const SAMPLE = Math.min(USERS, Number(process.env.SAMPLE) || 100);
 const PORTS = Array.from({ length: SERVERS }, (_, k) => PORT + k);
+// Áreas: as salas ficam em áreas de 10 salas; cada cliente se inscreve só na sua área (como o app faz).
+const ROOMS_PER_AREA = 10;
+const areaOf = (room) => Math.floor(room / ROOMS_PER_AREA);
+const AREA_LAT = (area) => -3.7319 + area * 0.1;
+const AREA_LNG = -38.5267;
 const urlOf = (port) => `http://localhost:${port}`;
 const URL = urlOf(PORTS[0]);
 const ROOT = path.join(__dirname, '..');
@@ -127,8 +132,8 @@ async function main() {
           socket.emit('update-images', { avatar: AVATAR }, (res) => { if (res?.ok) stats.avatarOk++; });
         });
       }
-      // A v2 envia salas só às áreas inscritas; {all:true} dá a todos a lista completa, como a versão anterior faz.
-      if (ctx.backend === 'v2') socket.emit('subscribe-area', { all: true });
+      // A v2 envia salas só às áreas inscritas. A versão anterior não tem área e manda a lista inteira a todos.
+      if (ctx.backend === 'v2') socket.emit('subscribe-area', { lat: AREA_LAT(areaOf(i % ROOMS)), lng: AREA_LNG });
       if (rec.joined) socket.emit('join-room', { roomId: rec.roomId, user });
     });
     users.push(rec);
@@ -144,7 +149,7 @@ async function main() {
   const roomsBefore = (await fetch(`${URL}/health`).then((r) => r.json())).rooms;
   const tRooms = Date.now();
   for (const u of users.filter((x) => x.owner)) {
-    u.socket.emit('create-room', { id: u.roomId, name: `Sala ${u.roomId}`, type: 'adhoc', distance: 0, radius: 50, expiresAt: Date.now() + 3600000, createdBy: u.user.name });
+    u.socket.emit('create-room', { id: u.roomId, name: `Sala ${u.roomId}`, type: 'adhoc', distance: 0, radius: 50, expiresAt: Date.now() + 3600000, createdBy: u.user.name, lat: AREA_LAT(areaOf(u.i)), lng: AREA_LNG });
   }
   for (let k = 0; k < 300; k++) {
     if ((await fetch(`${URL}/health`).then((r) => r.json()).catch(() => ({}))).rooms >= roomsBefore + ROOMS) break;
