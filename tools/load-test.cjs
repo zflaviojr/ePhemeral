@@ -1,9 +1,9 @@
 'use strict';
 // Simulação de uso pesado do ePhemeral, igual nas duas versões (BACKEND=v1 ou v2; ver tools/lib/harness.cjs).
-// Sobe um server.cjs isolado, conecta N usuários (cada um com avatar de ~30 KB), cria salas, troca mensagens de sala
-// e DMs, força reconexões e valida as recusas do servidor. Mede latência, entrega, bytes recebidos,
-// CPU do processo do servidor e memória (RSS pico, heap).
-// Uso: BACKEND=v2 node tools/load-test.cjs   (variáveis: USERS, ROOMS, DURATION_S, PORT, AVATAR_BYTES)
+// Sobe um ou mais server.cjs isolados (SERVERS processos, portas PORT..PORT+N-1; a v1 só aceita 1), conecta N usuários
+// (cada um com avatar de AVATAR_BYTES), cria salas, troca mensagens de sala e DMs, força reconexões e valida as recusas.
+// Mede latência, entrega, bytes recebidos, CPU e memória (RSS) somados de todos os processos do servidor.
+// Uso: BACKEND=v2 SERVERS=2 node tools/load-test.cjs   (variáveis: USERS, ROOMS, DURATION_S, PORT, AVATAR_BYTES, SERVERS)
 const { spawn, execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -15,8 +15,11 @@ const USERS = Number(process.env.USERS) || 300;
 const ROOMS = Number(process.env.ROOMS) || 30;
 const DURATION_S = Number(process.env.DURATION_S) || 20;
 const PORT = Number(process.env.PORT) || 3199;
+const SERVERS = Number(process.env.SERVERS) || 1;
 const AVATAR_BYTES = Number(process.env.AVATAR_BYTES) || 30000;
-const URL = `http://localhost:${PORT}`;
+const PORTS = Array.from({ length: SERVERS }, (_, k) => PORT + k);
+const urlOf = (port) => `http://localhost:${port}`;
+const URL = urlOf(PORTS[0]);
 const ROOT = path.join(__dirname, '..');
 const ctx = H.createContext('load', H.tmpDir('load'));
 const CLK_TCK = Number(execSync('getconf CLK_TCK 2>/dev/null || echo 100').toString().trim()) || 100;
@@ -43,7 +46,7 @@ function countError(e) {
   stats.serverErrors[key] = (stats.serverErrors[key] || 0) + 1;
 }
 
-// CPU (segundos) e RSS (MB) do processo do servidor, lidos de /proc (Linux).
+// CPU (segundos) e RSS (MB) de um processo do servidor, lidos de /proc (Linux).
 function procCpuSeconds(pid) {
   const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
   const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
@@ -55,26 +58,36 @@ function procRssMB(pid) {
 }
 
 async function main() {
-  const server = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
-    env: { ...process.env, PORT: String(PORT), ...ctx.env() },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let serverLog = '';
-  server.stdout.on('data', (d) => (serverLog += d));
-  server.stderr.on('data', (d) => (serverLog += d));
-  for (let k = 0; k < 300; k++) {
-    if (await fetch(`${URL}/health`).then((r) => r.ok).catch(() => false)) break;
-    await sleep(100);
+  if (ctx.backend === 'v1' && SERVERS > 1) throw new Error('a versão anterior guarda o estado em memória: use SERVERS=1');
+  const servers = [];
+  const logs = [];
+  for (const port of PORTS) {
+    const child = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
+      env: { ...process.env, PORT: String(port), ...ctx.env() },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let log = '';
+    child.stdout.on('data', (d) => (log += d));
+    child.stderr.on('data', (d) => (log += d));
+    servers.push(child);
+    logs.push(() => log);
   }
-  const cpu0 = procCpuSeconds(server.pid);
-  let rssPeak = procRssMB(server.pid);
-  const sampler = setInterval(() => { rssPeak = Math.max(rssPeak, procRssMB(server.pid)); }, 1000);
+  for (const port of PORTS) {
+    for (let k = 0; k < 300; k++) {
+      if (await fetch(`${urlOf(port)}/health`).then((r) => r.ok).catch(() => false)) break;
+      await sleep(100);
+    }
+  }
+  const cpu0 = servers.map((s) => procCpuSeconds(s.pid));
+  const sampleRss = () => servers.reduce((acc, s) => acc + procRssMB(s.pid), 0);
+  let rssPeak = sampleRss();
+  const sampler = setInterval(() => { rssPeak = Math.max(rssPeak, sampleRss()); }, 1000);
 
   const users = [];
   const t0 = Date.now();
   for (let i = 0; i < USERS; i++) {
     const user = { id: `u${i}`, name: `User ${i}`, phone: '' };
-    const socket = io(URL, { transports: ['websocket'], reconnection: true, reconnectionDelay: 200, forceNew: true });
+    const socket = io(urlOf(PORTS[i % SERVERS]), { transports: ['websocket'], reconnection: true, reconnectionDelay: 200, forceNew: true });
     const rec = { i, user, socket, roomId: `r${i % ROOMS}`, owner: i < ROOMS, members: 0 };
     socket.on('connect_error', () => stats.connectErrors++);
     socket.on('server-error', countError);
@@ -194,11 +207,12 @@ async function main() {
   const after2 = Object.values(stats.serverErrors).reduce((a, b) => a + b, 0);
 
   clearInterval(sampler);
-  const cpuS = procCpuSeconds(server.pid) - cpu0;
+  const cpuS = servers.reduce((acc, s, k) => acc + procCpuSeconds(s.pid) - cpu0[k], 0);
   const health = await fetch(`${URL}/health`).then((r) => r.json()).catch((e) => ({ error: e.message }));
 
   const report = {
     versao: ctx.backend,
+    servidores: SERVERS,
     usuarios: USERS,
     salas: ROOMS,
     avatarBytes: AVATAR_BYTES,
@@ -234,9 +248,10 @@ async function main() {
   console.log(JSON.stringify(report, null, 2));
 
   users.forEach((u) => u.socket.close());
-  server.kill('SIGTERM');
+  servers.forEach((s) => s.kill('SIGTERM'));
   await sleep(500);
-  if (/Error|TypeError/.test(serverLog)) console.log('LOG DO SERVIDOR COM ERROS:\n' + serverLog.slice(0, 4000));
+  const erros = logs.map((f) => f()).filter((l) => /Error|TypeError/.test(l));
+  if (erros.length) console.log('LOG DO SERVIDOR COM ERROS:\n' + erros.join('\n---\n').slice(0, 4000));
   await ctx.cleanup();
   process.exit(0);
 }
