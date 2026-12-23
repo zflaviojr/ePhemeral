@@ -55,19 +55,24 @@ function countError(e) {
 
 // CPU (segundos) e RSS (MB) de um processo do servidor, lidos de /proc (Linux).
 function procCpuSeconds(pid) {
-  const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
-  const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-  return (Number(f[11]) + Number(f[12])) / CLK_TCK; // utime + stime
+  try {
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+    const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+    return (Number(f[11]) + Number(f[12])) / CLK_TCK; // utime + stime
+  } catch (_) { return 0; } // processo já encerrado (registrado em saidasDeServidor)
 }
 function procRssMB(pid) {
-  const line = fs.readFileSync(`/proc/${pid}/status`, 'utf8').split('\n').find((l) => l.startsWith('VmRSS:'));
-  return line ? Number(line.split(/\s+/)[1]) / 1024 : NaN;
+  try {
+    const line = fs.readFileSync(`/proc/${pid}/status`, 'utf8').split('\n').find((l) => l.startsWith('VmRSS:'));
+    return line ? Number(line.split(/\s+/)[1]) / 1024 : 0;
+  } catch (_) { return 0; }
 }
 
 async function main() {
   if (ctx.backend === 'v1' && SERVERS > 1) throw new Error('a versão anterior guarda o estado em memória: use SERVERS=1');
   const servers = [];
   const logs = [];
+  const saidas = []; // processos do servidor que encerraram durante o teste (com o fim do log)
   for (const port of PORTS) {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
       env: { ...process.env, PORT: String(port), ...ctx.env() },
@@ -76,6 +81,7 @@ async function main() {
     let log = '';
     child.stdout.on('data', (d) => (log += d));
     child.stderr.on('data', (d) => (log += d));
+    child.on('exit', (code, signal) => { if (!child.killed) saidas.push({ porta: port, codigo: code, sinal: signal, fimDoLog: log.slice(-1500) }); });
     servers.push(child);
     logs.push(() => log);
   }
@@ -260,6 +266,7 @@ async function main() {
     errosDeValidacaoNaSonda: after2 - before2,
     errosDoServidor: stats.serverErrors,
     erroConexao: stats.connectErrors,
+    saidasDeServidor: saidas,
     health,
   };
   console.log(JSON.stringify(report, null, 2));
