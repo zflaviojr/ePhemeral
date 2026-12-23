@@ -177,6 +177,8 @@ async function main() {
 
   // Tráfego: cada usuário envia uma mensagem por segundo na sala e um DM a cada 3 s.
   const trafficEnd = Date.now() + DURATION_S * 1000;
+  const cpuPreparo = servers.reduce((acc, s, k) => acc + procCpuSeconds(s.pid) - cpu0[k], 0);
+  const cpuT0 = servers.reduce((acc, s) => acc + procCpuSeconds(s.pid), 0);
   const senders = users.map(async (u) => {
     let n = 0;
     while (Date.now() < trafficEnd) {
@@ -202,6 +204,7 @@ async function main() {
   const before = stats.received;
   for (const u of reconnecting) u.socket.io.engine.close();
   await Promise.all(senders);
+  const cpuTrafego = servers.reduce((acc, s) => acc + procCpuSeconds(s.pid), 0) - cpuT0;
   await sleep(1500);
   const reconnectedOk = reconnecting.filter((u) => u.socket.connected).length;
 
@@ -248,6 +251,9 @@ async function main() {
     bytesRecebidosTotalMBEst: +((stats.bytesAll * USERS / SAMPLE) / 1048576).toFixed(1),
     bytesTopEventosMBEst: Object.fromEntries(Object.entries(stats.bytesByEvent).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k, +((v * USERS / SAMPLE) / 1048576).toFixed(2)])),
     cpuServidorS: +cpuS.toFixed(1),
+    cpuPreparoS: +cpuPreparo.toFixed(1),
+    cpuTrafegoS: +cpuTrafego.toFixed(1),
+    cpuTrafegoUsPorEntrega: Math.round((cpuTrafego * 1e6) / Math.max(1, stats.received + stats.dmReceived)),
     rssPicoMB: +rssPeak.toFixed(1),
     reconexoesOk: `${reconnectedOk}/${reconnecting.length}`,
     recebidasDuranteReconexao: stats.received - before,
