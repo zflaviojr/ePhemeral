@@ -232,8 +232,8 @@
   .trail div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:24px 20px}
   .trail b{display:block;font:800 12.5px Nunito,sans-serif;color:var(--accent-light);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
   .trail span{font-size:17px;color:#EDE8FA;font-weight:700}
-  .trail div:nth-child(3){opacity:.62}
-  .trail div:nth-child(4){opacity:.32;border-style:dashed}
+  .trail div:nth-child(3){--o:.62}
+  .trail div:nth-child(4){--o:.32;border-style:dashed}
 
   /* CTA */
   .cta{text-align:center;padding:116px 0;background:radial-gradient(760px 320px at 50% 0%,#E4DAF4,transparent 70%),var(--bg)}
@@ -364,7 +364,7 @@
 
   /* ---------- Revelação ao entrar na tela (surgir, sem deslocamento depois) ---------- */
   .js .rv{opacity:0;transform:translate3d(0,36px,0);transition:opacity .9s cubic-bezier(.2,.7,.2,1) var(--d,0s), transform .9s cubic-bezier(.2,.7,.2,1) var(--d,0s)}
-  .js .rv.in{opacity:1;transform:none}
+  .js .rv.in{opacity:var(--o,1);transform:none}
   @media (max-width:768px){.js .rv{transform:translate3d(0,20px,0);transition-duration:.7s,.7s}}
 
   @media (prefers-reduced-motion:reduce){
