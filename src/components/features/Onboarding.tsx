@@ -4,6 +4,9 @@ import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { Camera, Image as ImageIcon, Check } from 'lucide-react';
 import { compressImage } from '../../utils/compressImage';
+import { PhotoEditor } from '../base/PhotoEditor';
+
+type PhotoField = 'avatar' | 'banner';
 
 // Foto de perfil oculta por enquanto (fase de testes). O código fica aqui: basta voltar para true.
 const SHOW_AVATAR_UPLOAD = true;
@@ -18,6 +21,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
   const setUser = useEphemeralStore((state) => state.setUser);
   const [step, setStep] = useState<'phone' | 'profile'>('phone');
+  // Foto escolhida, aberta no ajuste de posição/zoom antes de ser aplicada ao perfil.
+  const [editing, setEditing] = useState<{ field: PhotoField; src: string } | null>(null);
   const [formData, setFormData] = useState({
     phone: '',
     name: '',
@@ -47,6 +52,20 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
 
   return (
     <div className="onboarding-container">
+      {editing && (
+        <PhotoEditor
+          src={editing.src}
+          shape={editing.field === 'avatar' ? 'circle' : 'rect'}
+          title={editing.field === 'avatar' ? 'Foto de perfil' : 'Banner'}
+          outMaxW={editing.field === 'avatar' ? 300 : 800}
+          onApply={(dataUrl) => {
+            setFormData((prev) => ({ ...prev, [editing.field]: dataUrl }));
+            setEditing(null);
+          }}
+          onCancel={() => setEditing(null)}
+          onReplace={() => document.getElementById(`${editing.field}-input`)?.click()}
+        />
+      )}
       <div className="brand-section">
         <h1>{t('common.app_name')}</h1>
         <p className="subtitle">{t('auth.subtitle')}</p>
@@ -121,8 +140,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
                    onChange={(e) => {
                      const file = e.target.files?.[0];
                      if (file) {
-                       // Comprimido: foto crua pode passar do limite do servidor e sumir nas salas
-                       compressImage(file, 300).then((avatar) => setFormData((prev) => ({...prev, avatar})));
+                       // Abre o ajuste (arrastar e zoom). A foto final é recortada e comprimida ao aplicar.
+                       compressImage(file, 800, 0.9).then((src) => setEditing({ field: 'avatar', src }));
                      }
                    }}
                  />
@@ -144,7 +163,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
                    onChange={(e) => {
                      const file = e.target.files?.[0];
                      if (file) {
-                       compressImage(file, 800).then((banner) => setFormData((prev) => ({...prev, banner})));
+                       compressImage(file, 800, 0.9).then((src) => setEditing({ field: 'banner', src }));
                      }
                    }}
                  />
@@ -185,7 +204,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
         .step-content p { color: var(--pv-sub); font-size: 0.9rem; margin-top: -10px; }
 
         .form-group { display: flex; flex-direction: column; gap: 8px; }
-        .form-group label { font-size: 0.9rem; font-weight: 700; color: var(--pv-accent); margin-left: 5px; }
+        .form-group label { font-size: 0.9rem; font-weight: 700; color: #000000; margin-left: 5px; }
         /* Opções de checkbox não são rótulos de campo: mesmo texto da Edição de Perfil. */
         .onboarding-card.ph-theme .social-field-row { font-size: 0.85rem; font-weight: 400; color: var(--pv-sub); margin-left: 0; }
         .onboarding-card.ph-theme .social-field-row input { accent-color: var(--pv-accent); }

@@ -13,12 +13,17 @@ export const photoPosCss = (pos?: PhotoPos | null): string => {
   return `${p.x * 100}% ${p.y * 100}%`;
 };
 
+export const MIN_PHOTO_ZOOM = 1;
+export const MAX_PHOTO_ZOOM = 3;
+
 interface ImagePositionerProps {
   src: string;
   value: PhotoPos;
   onChange: (value: PhotoPos) => void;
   shape: 'circle' | 'rect';
+  zoom?: number;   // 1 = preenche o quadro; maior amplia a foto
   size?: number;   // lado do círculo (shape circle), em px
+  width?: number;  // largura do retângulo (shape rect), em px; padrão 100%
   height?: number; // altura do retângulo (shape rect), em px
   className?: string;
 }
@@ -26,7 +31,7 @@ interface ImagePositionerProps {
 // Mostra a foto recortada no formato final (círculo ou retângulo arredondado) e
 // permite arrastar para escolher a parte visível. No círculo, a área fora dele fica escurecida.
 export const ImagePositioner: React.FC<ImagePositionerProps> = ({
-  src, value, onChange, shape, size = 200, height = 150, className = '',
+  src, value, onChange, shape, zoom = 1, size = 200, width, height = 150, className = '',
 }) => {
   const frameRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
@@ -50,8 +55,9 @@ export const ImagePositioner: React.FC<ImagePositionerProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  // Tamanho da imagem renderizada com background-size: cover (preenche o quadro).
-  const scale = natural && frameW && frameH ? Math.max(frameW / natural.w, frameH / natural.h) : 0;
+  // Tamanho da imagem renderizada: preenche o quadro (cover) e depois aplica o zoom.
+  const baseScale = natural && frameW && frameH ? Math.max(frameW / natural.w, frameH / natural.h) : 0;
+  const scale = baseScale * zoom;
   const imgW = natural ? natural.w * scale : 0;
   const imgH = natural ? natural.h * scale : 0;
   const rangeX = frameW - imgW; // <= 0
@@ -89,10 +95,11 @@ export const ImagePositioner: React.FC<ImagePositionerProps> = ({
       ref={frameRef}
       className={`ip-frame ip-${shape} ${className}`}
       style={{
-        width: isCircle ? size : '100%',
+        width: isCircle ? size : (width ?? '100%'),
         height: isCircle ? size : height,
         backgroundImage: `url(${src})`,
-        backgroundSize: 'cover',
+        backgroundSize: natural ? `${imgW}px ${imgH}px` : 'cover',
+        backgroundRepeat: 'no-repeat',
         backgroundPosition: photoPosCss(value),
       }}
       onPointerDown={onPointerDown}
@@ -116,3 +123,41 @@ export const ImagePositioner: React.FC<ImagePositionerProps> = ({
     </div>
   );
 };
+
+// Gera a foto já recortada e ampliada como o usuário ajustou no painel, para salvar
+// como imagem comum (as telas de perfil mostram essa imagem sem precisar de posição extra).
+// frameW/frameH: tamanho do quadro de ajuste em px; outMaxW: largura da imagem final.
+export const cropPhoto = (
+  src: string,
+  pos: PhotoPos,
+  zoom: number,
+  frameW: number,
+  frameH: number,
+  outMaxW: number,
+): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const base = Math.max(frameW / img.naturalWidth, frameH / img.naturalHeight);
+      const s = base * zoom;
+      const rangeX = frameW - img.naturalWidth * s;
+      const rangeY = frameH - img.naturalHeight * s;
+      const sx = (-pos.x * rangeX) / s;
+      const sy = (-pos.y * rangeY) / s;
+      const sw = frameW / s;
+      const sh = frameH / s;
+
+      // Não amplia além da resolução da foto original: usa a largura do recorte em pixels da fonte.
+      const outW = Math.max(1, Math.min(outMaxW, Math.round(sw)));
+      const outH = Math.round(outW * (frameH / frameW));
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return reject(new Error('canvas indisponível'));
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('imagem inválida'));
+    img.src = src;
+  });

@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { Button, Card } from '../base/Base';
 import { ArrowLeft, Camera, Trash2 } from 'lucide-react';
-import { ImagePositioner, DEFAULT_PHOTO_POS, photoPosCss } from '../base/ImagePositioner';
-import type { PhotoPos } from '../base/ImagePositioner';
+import { DEFAULT_PHOTO_POS, photoPosCss } from '../base/ImagePositioner';
+import { PhotoEditor } from '../base/PhotoEditor';
 
 interface EditProfileProps {
   onViewChange: (view: 'settings') => void;
@@ -12,11 +12,10 @@ interface EditProfileProps {
 
 type PhotoField = 'avatar' | 'banner';
 
-// Foto escolhida (ou já salva) aberta no ajuste de posicionamento, antes de ser aplicada ao perfil.
+// Foto escolhida (ou já salva) aberta no ajuste, antes de ser aplicada ao perfil.
 interface PhotoEditing {
   field: PhotoField;
   src: string;
-  pos: PhotoPos;
 }
 
 export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
@@ -36,7 +35,7 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
   });
   const [editing, setEditing] = useState<PhotoEditing | null>(null);
 
-  const posKeyOf = (field: PhotoField): 'avatarPos' | 'bannerPos' => (field === 'avatar' ? 'avatarPos' : 'bannerPos');
+  const posKeyOf = (field: PhotoField) => (field === 'avatar' ? 'avatarPos' : 'bannerPos') as 'avatarPos' | 'bannerPos';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,16 +52,17 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
   const openPhotoEditor = (field: PhotoField) => {
     const src = formData[field];
     if (src) {
-      setEditing({ field, src, pos: formData[posKeyOf(field)] });
+      setEditing({ field, src });
     } else {
       document.getElementById(`edit-${field}`)?.click();
     }
   };
 
-  const applyPhotoEditing = () => {
+  // A foto já vem recortada do ajuste; por isso a posição volta ao centro.
+  const applyPhotoEditing = (dataUrl: string) => {
     if (!editing) return;
-    const { field, src, pos } = editing;
-    setFormData(prev => ({ ...prev, [field]: src, [posKeyOf(field)]: pos }));
+    const { field } = editing;
+    setFormData(prev => ({ ...prev, [field]: dataUrl, [posKeyOf(field)]: DEFAULT_PHOTO_POS }));
     setEditing(null);
   };
 
@@ -74,8 +74,9 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
       reader.onload = (event) => {
         const img = new Image();
         img.onload = () => {
+          // Mantém resolução suficiente para o zoom; o recorte final é menor.
           const canvas = document.createElement('canvas');
-          const MAX_WIDTH = field === 'banner' ? 800 : 300;
+          const MAX_WIDTH = 800;
           let width = img.width;
           let height = img.height;
 
@@ -89,9 +90,8 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
           const ctx = canvas.getContext('2d');
           ctx?.drawImage(img, 0, 0, width, height);
 
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.7); // Compressing to JPEG 70% quality
-          // Foto nova abre no ajuste, começando centralizada. Só vai ao perfil ao clicar em Aplicar.
-          setEditing({ field, src: dataUrl, pos: DEFAULT_PHOTO_POS });
+          // Foto nova abre no ajuste. Só vai ao perfil ao clicar em Aplicar.
+          setEditing({ field, src: canvas.toDataURL('image/jpeg', 0.9) });
         };
         img.src = event.target?.result as string;
       };
@@ -188,37 +188,15 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
       </form>
 
       {editing && (
-        <div className="photo-editor-overlay" role="dialog" aria-modal="true" aria-label="Ajustar foto">
-          <div className="photo-editor-card">
-            <h3 className="photo-editor-title">{editing.field === 'avatar' ? 'Foto de perfil' : 'Banner'}</h3>
-            <p className="photo-editor-hint">Arraste a foto para escolher a parte que aparece.</p>
-            <div className="photo-editor-stage">
-              <ImagePositioner
-                shape={editing.field === 'avatar' ? 'circle' : 'rect'}
-                size={240}
-                height={180}
-                src={editing.src}
-                value={editing.pos}
-                onChange={(pos) => setEditing(prev => (prev ? { ...prev, pos } : prev))}
-              />
-            </div>
-            <div className="photo-editor-actions">
-              <button
-                type="button"
-                className="photo-editor-secondary"
-                onClick={() => document.getElementById(`edit-${editing.field}`)?.click()}
-              >
-                Trocar imagem
-              </button>
-              <button type="button" className="photo-editor-secondary" onClick={() => setEditing(null)}>
-                Cancelar
-              </button>
-              <button type="button" className="photo-editor-primary" onClick={applyPhotoEditing}>
-                Aplicar
-              </button>
-            </div>
-          </div>
-        </div>
+        <PhotoEditor
+          src={editing.src}
+          shape={editing.field === 'avatar' ? 'circle' : 'rect'}
+          title={editing.field === 'avatar' ? 'Foto de perfil' : 'Banner'}
+          outMaxW={editing.field === 'avatar' ? 300 : 800}
+          onApply={applyPhotoEditing}
+          onCancel={() => setEditing(null)}
+          onReplace={() => document.getElementById(`edit-${editing.field}`)?.click()}
+        />
       )}
 
       <style>{`
@@ -260,18 +238,6 @@ export const EditProfile: React.FC<EditProfileProps> = ({ onViewChange }) => {
         .form-group { display: flex; flex-direction: column; gap: 8px; }
         .input-base { border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-md); outline: none; font-size: 1rem; color: var(--text-main); background: white; -webkit-tap-highlight-color: transparent; }
         textarea.input-base { min-height: 100px; resize: none; }
-
-        /* Ajuste de posição da foto (aparece só ao escolher ou editar a foto). */
-        .photo-editor-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(20, 12, 35, .55); display: flex; align-items: center; justify-content: center; padding: 20px; }
-        .photo-editor-card { width: 100%; max-width: 340px; background: var(--pv-card, #fff); color: var(--pv-text, #333); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; align-items: center; box-shadow: 0 12px 40px rgba(0,0,0,.25); font-family: 'Nunito', sans-serif; }
-        .photo-editor-title { margin: 0; font-family: 'Quicksand', sans-serif; font-size: 1.05rem; font-weight: 800; color: var(--pv-accent, #7C5CBF); }
-        .photo-editor-hint { margin: 0; font-size: .8rem; text-align: center; color: var(--pv-sub, #777); }
-        .photo-editor-stage { width: 100%; display: flex; justify-content: center; }
-        .photo-editor-stage .ip-frame.ip-rect { width: 100%; }
-        .photo-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; }
-        .photo-editor-secondary, .photo-editor-primary { border: none; border-radius: 999px; padding: 9px 14px; font-family: 'Nunito', sans-serif; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        .photo-editor-secondary { background: var(--pv-input-bg, #f1ecfb); color: var(--pv-accent, #7C5CBF); }
-        .photo-editor-primary { background: var(--pv-accent, #7C5CBF); color: #fff; }
       `}</style>
     </div>
   );
