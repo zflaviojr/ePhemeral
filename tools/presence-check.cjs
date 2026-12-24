@@ -13,6 +13,8 @@
 //  9. troca de foto em A chega à lista de participantes em B
 // 10. exclusão em B fecha a sala para quem está em A
 // 11. encerramento ordenado (SIGTERM) deixa o usuário em carência; volta em B sem nova entrada
+// 12. inatividade entre processos: quem fica parado sai da sala nos dois; quem manda eventos segue
+// 13. processo travado (SIGSTOP) além do prazo de falta de sinal: ao voltar, restabelece a presença dos sockets
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -48,12 +50,12 @@ const servers = { A: null, B: null };
 const logFiles = [];
 const clients = [];
 
-function startServer(label, port) {
+function startServer(label, port, extraEnv = {}) {
   const logFile = path.join(ctx.dir, `server-${label}.log`);
   logFiles.push(logFile);
   const out = fs.openSync(logFile, 'a');
   return spawn(process.execPath, [path.join(ROOT, 'server.cjs')], {
-    env: { ...process.env, PORT: String(port), ...ctx.env(FAST_ENV) },
+    env: { ...process.env, PORT: String(port), ...ctx.env({ ...FAST_ENV, ...extraEnv }) },
     stdio: ['ignore', out, out],
   });
 }
@@ -63,6 +65,14 @@ function exited(child) {
     if (child.exitCode !== null || child.signalCode !== null) return resolve();
     child.once('exit', () => resolve());
   });
+}
+
+// Encerra um processo que este teste subiu (SIGTERM) e espera ele sair.
+async function stopServer(child) {
+  if (child && child.exitCode === null && child.signalCode === null) {
+    child.kill('SIGTERM');
+    await exited(child);
+  }
 }
 
 async function waitHealth(url) {
@@ -302,12 +312,61 @@ async function main() {
 
     servers.A = startServer('A2', PORT_A);
     await waitHealth(URL_A);
+
+    // 12) Inatividade entre processos. Os dois reiniciam com INACTIVITY_MS de 8 s (bem acima do lote de atividade,
+    //     de 1 s; em produção são 10 min).
+    await stopServer(servers.A);
+    await stopServer(servers.B);
+    servers.A = startServer('A3', PORT_A, { INACTIVITY_MS: '8000' });
+    servers.B = startServer('B3', PORT_B, { INACTIVITY_MS: '8000' });
+    await waitHealth(URL_A);
+    await waitHealth(URL_B);
+    const act = await connect(URL_B, { id: 'act-p', name: 'Ativa' });
+    const ina = await connect(URL_A, { id: 'ina-p', name: 'Ina' });
+    await makeRoom(act, 'pr-idle', 'fixed', 'Ativa');
+    const sAct = watchRoom(act, 'pr-idle');
+    act.emit('join-room', { roomId: 'pr-idle' });
+    ina.emit('join-room', { roomId: 'pr-idle' });
+    await H.until(() => sAct.participants.length === 2, 4000, 100);
+    const keepAlive = setInterval(() => act.emit('activity'), 1000); // qualquer evento conta como atividade
+    const dropped = await H.until(() => !has(sAct, 'ina-p'), 30000, 500);
+    clearInterval(keepAlive);
+    check('parado em A sai da sala vista em B (inatividade entre processos)', !!dropped, `(B: ${names(sAct.participants)})`);
+    check('quem continua mandando eventos em B segue na sala', has(sAct, 'act-p'));
+    check('a saída por inatividade aparece uma vez na sala', countSys(sAct, 'Ina saiu por inatividade') === 1, `(${countSys(sAct, 'Ina saiu por inatividade')})`);
+
+    // 13) Processo travado (SIGSTOP) por mais que PRESENCE_DEAD_MS: o outro o dá como caído. Ao voltar, o processo
+    //     restabelece a presença dos próprios sockets. A carência aqui é de 15 s: a verificação final passa do prazo
+    //     em que a carência original venceria, então só fica na sala quem foi restabelecido de fato.
+    await stopServer(servers.A);
+    await stopServer(servers.B);
+    servers.A = startServer('A4', PORT_A, { DISCONNECT_GRACE_MS: '15000' });
+    servers.B = startServer('B4', PORT_B, { DISCONNECT_GRACE_MS: '15000' });
+    await waitHealth(URL_A);
+    await waitHealth(URL_B);
+    const lia = await connect(URL_A, { id: 'lia-p', name: 'Lia' });
+    const bia = await connect(URL_B, { id: 'bia-p', name: 'Bia' });
+    await makeRoom(lia, 'pr-stall', 'fixed', 'Lia');
+    const sLia = watchRoom(lia, 'pr-stall');
+    lia.emit('join-room', { roomId: 'pr-stall' });
+    bia.emit('join-room', { roomId: 'pr-stall' });
+    await H.until(() => sLia.participants.length === 2, 4000, 100);
+    servers.B.kill('SIGSTOP');
+    await H.sleep(8000);
+    servers.B.kill('SIGCONT');
+    await H.sleep(16000);
+    check('processo travado e retomado: os dois seguem na sala vista em A, além do prazo da carência', has(sLia, 'lia-p') && has(sLia, 'bia-p'), `(A: ${names(sLia.participants)})`);
+    check('a volta do processo travado não escreve mensagem de saída', countSys(sLia, 'Bia saiu da sala') === 0 && countSys(sLia, 'Bia saiu por inatividade') === 0);
+
     const hEnd = await health(URL_B);
     check('processo B continua saudável no fim (banco e Redis)', hEnd.db === true && hEnd.redis === true);
   } finally {
     for (const s of clients) s.close();
     for (const child of Object.values(servers)) {
-      if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+      if (child && child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGCONT'); // um processo parado não sai com SIGTERM antes de retomar
+        child.kill('SIGTERM');
+      }
     }
     await H.sleep(800);
     if (results.some((ok) => !ok)) {
