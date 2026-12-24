@@ -117,9 +117,12 @@ async function cleanRedis(schema) {
   await c.connect();
   let removed = 0;
   for (const pattern of [`pres:${schema}:*`, `socket.io-${schema}*`]) {
-    for await (const key of c.scanIterator({ MATCH: pattern, COUNT: 500 })) {
-      await c.del(key);
-      removed++;
+    for await (const batch of c.scanIterator({ MATCH: pattern, COUNT: 500 })) {
+      // Conforme a versão do cliente, cada volta traz uma chave ou um lote de chaves (que pode vir vazio).
+      const keys = Array.isArray(batch) ? batch : [batch];
+      if (keys.length === 0) continue;
+      await c.del(keys);
+      removed += keys.length;
     }
   }
   await c.quit();
