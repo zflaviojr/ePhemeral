@@ -51,7 +51,7 @@ async function main() {
     connectionStateRecovery: { maxDisconnectionDuration: cfg.CONNECTION_RECOVERY_MS, skipMiddlewares: true },
     adapter: createAdapter(redisClient, cfg.PG_SCHEMA ? { streamName: `socket.io-${cfg.PG_SCHEMA}` } : {}),
   });
-  realtime.attach(io);
+  realtime.attach(io, redisClient);
   queues.startWorkers();
   await resumeJobs();
 
@@ -74,6 +74,7 @@ async function main() {
     const force = setTimeout(() => process.exit(1), 10 * 1000);
     force.unref();
     try {
+      await realtime.shutdown(); // tira os sockets deste processo da presença (carência começa já)
       await new Promise((resolve) => io.close(() => resolve()));
       await queues.closeQueues();
       await redisClient.quit().catch(() => {});
