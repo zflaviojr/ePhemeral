@@ -13,13 +13,10 @@ interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
 }
 
-const SYSTEM_MSG_VISIBLE_MS = 10 * 1000;
+// Mensagens de sistema da sala ("entrou na sala", "saiu da sala" e aviso de mensagem privada) duram o mesmo
+// que as mensagens dos usuários: 10 min, igual ao prazo de gravação no servidor (MESSAGE_TTL_MS).
+const SYSTEM_MSG_VISIBLE_MS = 10 * 60 * 1000;
 
-// Aviso de mensagem privada recebida: fica na tela mais tempo que as outras mensagens de sistema.
-const PRIVATE_MSG_NOTICE_VISIBLE_MS = 15 * 1000;
-const PRIVATE_MSG_NOTICE_PREFIX = 'Você recebeu uma nova mensagem privada';
-
-// Mensagem de sistema ("entrou na sala", "saiu da sala"): some 10 s depois de chegar.
 const SYSTEM_MSG_FADE_MS = 800;
 
 // Mensagem de sistema: esmaece e recolhe nos últimos 0,8 s, depois sai da lista.
@@ -263,7 +260,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
             </div>
             {messages.map((msg) => {
               if (msg.senderId === 'system') {
-                return <SystemMessage key={msg.id} text={msg.text} timestamp={msg.timestamp} visibleMs={msg.text.startsWith(PRIVATE_MSG_NOTICE_PREFIX) ? PRIVATE_MSG_NOTICE_VISIBLE_MS : SYSTEM_MSG_VISIBLE_MS} />;
+                return <SystemMessage key={msg.id} text={msg.text} timestamp={msg.timestamp} />;
               }
 
               const age = Date.now() - msg.timestamp;

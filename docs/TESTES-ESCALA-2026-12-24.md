@@ -1,0 +1,101 @@
+# Testes de carga, estresse e uso em escala (24/12/2026)
+
+Branch `grande-mudanca-arq-redis-bullmq-db-v1`. Os testes rodaram na VPS (4 vCPU, 8 GB), com o cliente de teste na mesma máquina e a produção no ar o tempo todo (`/health` conferido antes e depois de cada rodada). Só o banco `ephemeral_test` e o Redis db 1 foram usados. Nenhum teste tocou o banco ou o Redis de produção. Os resultados brutos (JSON) ficam em `/opt/ephemeral-bench/results/` na VPS.
+
+## Versões comparadas
+
+- **Original**: o que está em produção hoje (commit `3e18c76`, presença no Redis).
+- **Primeira correção**: grava a privada como pendente antes de conferir quem está online, e marca como entregue depois de emitir. Gerou duplicatas e perdas sob carga. Descartada.
+- **Final (candidata)**: envio igual ao original. Quando a pessoa volta, uma varredura cinco segundos depois entrega as privadas que ficaram pendentes. Não publicada.
+
+## 1. Funcional e integração
+
+| Teste | Original | Final |
+|---|---|---|
+| Bateria (9 suítes) | 9 de 9 | 9 de 9 |
+| Expiração das mensagens de sistema (10 min) | 6 de 6 | 6 de 6 |
+
+Salas com um processo, 60 s (o caminho de sala é o mesmo nas três versões):
+
+- 150 usuários (50 fixos): 157.950 de 157.950 entregas, 0 duplicatas, 0 fora de ordem, 550 de 550 privadas. Latência da sala p50/p95/p99: 115/628/985 ms. Falhou só o p95 das privadas (1,0 s, limite de 1 s, por 2 ms). 16 de 17.
+- 300 usuários (90 fixos): 143.730 de 143.730 entregas, 0 duplicatas, 218 de 218 privadas, 0 erros do servidor. p95: sala 4,9 s, entrada 13,6 s, privada 9,0 s. CPU de 49 s em 60 s. 14 de 17.
+
+## 2. Mensagens de sistema por 10 minutos
+
+O servidor já guardava essas mensagens por 10 min (`MESSAGE_TTL_MS`). A tela, porém, escondia "entrou", "saiu" e o aviso de privada em 10 s e 15 s. Agora as três ficam 10 min, como as mensagens dos usuários, com desaparecimento suave de 0,8 s (`src/components/features/ChatRoom.tsx`). Não está em produção: depende de build e publicação do front.
+
+## 3. Privadas com 300 usuários: rodadas realistas
+
+Cerca de 250 privadas por segundo, 60 s, 30% dos destinatários offline por 40 s, espera final de 60 s. Três rodadas por versão para a original e a final.
+
+| Versão | Offline perdidas | Online perdidas | Duplicatas | p50 online (ms) | p95 online (ms) | p99 online (ms) |
+|---|---|---|---|---|---|---|
+| Original | 1 de 2.584, 3 de 2.794, 5 de 2.389 (9 de 7.767) | 11, 50, 28 | 0, 0, 0 | 100, 206, 98 | 728, 2.421, 2.559 | 1.173, 3.749, 3.934 |
+| Primeira correção (1 rodada) | 0 de 3.129 | 11 | 7 | 118 | 1.213 | 1.713 |
+| Final | 0 de 2.770, 0 de 2.958, 0 de 2.953 (0 de 8.681) | 49, 13, 9 | 0, 0, 0 | 161, 55, 53 | 3.410, 465, 558 | 4.289, 842, 1.829 |
+
+Leitura: a versão final eliminou as perdas de privada offline nesse cenário (9 perdidas em 7.767 na original, 0 em 8.681 na final) e não teve duplicatas. As perdas online (9 a 49 por rodada) aparecem nas três versões: são mensagens enviadas no instante em que o destinatário caiu, e o servidor as marcou como entregues sem que chegassem. Um máximo de cerca de 42 s apareceu em rodadas das três versões. Não investiguei a origem desse máximo.
+
+## 4. Privadas com 300 usuários: rodadas saturadas
+
+Cerca de 1.700 privadas por segundo, 60 s, espera final de 120 s. Acima da capacidade de um processo, por isso serve para achar o limite, não para medir o uso normal.
+
+| Versão | Online perdidas (de) | Offline perdidas (de) | Duplicatas | Erros internos | Eco ausente | p50 (s) | p95 (s) |
+|---|---|---|---|---|---|---|---|
+| Original (2 rodadas) | 84 (63.348), 103 (54.699) | 114 (14.303), 266 (16.107) | 0, 0 | 0, 0 | 0, 0 | 30,5 e 20,8 | 91,5 e 27,5 |
+| Primeira correção (1 rodada) | 5.466 (61.252) | 819 (14.242) | 48 | 0 | 6.271 | 71,1 | 126,4 |
+| Final (2 rodadas) | 117 (55.736), 79 (77.169) | 6 (11.940), 560 (16.806) | 0, 0 | 45, 0 | 45, 0 | 52,0 e 4,4 | 70,1 e 6,3 |
+
+Leitura:
+
+- A primeira correção piorou claramente sob saturação: quase 9% das privadas online não chegaram e apareceram 48 duplicatas. Não deve ser publicada.
+- A versão final ficou perto da original nas perdas online (79 a 117, contra 84 e 103).
+- As perdas offline no saturado não foram resolvidas pela versão final. O máximo de pendentes por destinatário chegou a 190 e 245, e o servidor entrega no máximo 100 por reconexão. O resto espera a próxima conexão e expira em 10 min. Provavelmente é isso que causa a maior parte das perdas offline nesse cenário.
+- Na rodada final com 45 erros internos, o número de eco ausente bate exatamente com o de erros: a mensagem não foi gravada, então o remetente não recebeu o eco. Foi a única rodada com erro desse tipo, e não sei ainda se é a espera pelo banco sob carga ou algo da versão final.
+
+## 5. Cargas de sala: 1000 e 2000 usuários
+
+Tráfego de 30 s, uma mensagem de sala por usuário por segundo, uma privada a cada três mensagens, espera final de 30 s. Na métrica de uso, só contam mensagens de usuário (texto `t:`), sem os avisos de entrada e saída.
+
+| Caso | Versão | Rodada | Mensagens de uso entregues | p50 (ms) | p95 (ms) | p99 (ms) | CPU do servidor (s) | Erros internos |
+|---|---|---|---|---|---|---|---|---|
+| 1000 usuários, 2 processos | Original | A | 100% | 397 | 2.416 | 2.855 | 56,0 | 0 |
+| 1000 usuários, 2 processos | Original | B | 100% | 1.116 | 2.704 | 3.225 | 65,2 | 0 |
+| 1000 usuários, 2 processos | Primeira correção | A | 100% | 9.852 | 14.488 | 15.114 | 85,3 | 0 |
+| 1000 usuários, 2 processos | Primeira correção | B | 100% | 908 | 3.591 | 4.696 | 66,7 | 0 |
+| 1000 usuários, 2 processos | Final | A | 100% | 5.493 | 7.225 | 7.931 | 65,9 | 0 |
+| 1000 usuários, 2 processos | Final | B | 100% | 308 | 979 | 1.164 | 61,7 | 0 |
+| 1000 usuários, 1 processo | Final | A | 99,1% | 11.138 | 22.513 | 23.612 | 60,3 | 260 |
+| 2000 usuários, 2 processos | Final | A | 100% | 18.928 | 24.762 | 25.665 | 105,0 | 0 |
+| 2000 usuários, 2 processos | Primeira correção | A (sem espera final) | 48,3% na janela | 13.891 | 20.626 | 22.844 | 65,3 | 1.614 |
+
+Leitura:
+
+- Com 1000 usuários e dois processos, todas as mensagens de uso chegaram dentro da espera final, nas três versões, mas a latência varia muito de uma rodada para outra. A mediana foi de 0,3 s em algumas rodadas e chegou a 5 a 10 s em outras, com o mesmo código. Com duas rodadas por versão, não há diferença confiável de latência entre original e final.
+- Com 1000 usuários e um processo, 99,1% das mensagens chegaram. Os 0,9% que faltaram são os 260 envios recusados pelo banco, cada um deixaria de chegar aos 10 membros da sala. O timeout ao conectar no pool de conexões é a causa dos erros.
+- Com 2000 usuários e dois processos, todas as mensagens chegaram na espera final, mas a latência mediana foi de 19 s. Com esse atraso, o nível já não serve para um chat.
+
+## 6. Atraso do consumidor do stream (1000 usuários, 2 processos)
+
+O adaptador do socket.io guarda as mensagens em um stream do Redis, com retenção de cerca de 10.000 entradas (uns 8 s com a taxa destes testes). Se um processo ficar mais que isso para trás, perde mensagens sem erro. Foram medidas três rodadas da versão final, com registro do atraso de cada lote. O atraso máximo por lote ficou entre 0,8 e 1,3 s, nenhum lote passou de 5 s, e a entrega de mensagens de uso foi de 100% nas três. As rodadas lentas (mediana de 5 a 10 s) não se repetiram com a medição ligada, então a hipótese de perda silenciosa por esse limite não foi confirmada. Fica como risco a tratar.
+
+## 7. Problemas conhecidos, sem correção
+
+- **Encerramento sob carga**: ao desligar com muitos sockets, o servidor pode registrar `ClientClosedError` ou erro de pool encerrado e sair com código 1. Só aparece no encerramento dos testes. A causa é a ordem de desligamento em `server.cjs`.
+- **Privada e queda no meio do envio**: sem confirmação do cliente, a mensagem pode se perder se o destinatário cair logo depois da emissão. Veja a seção 3.
+- **Pendentes acima de 100**: o destinatário recebe no máximo 100 privadas pendentes por reconexão. As demais esperam a próxima conexão e expiram em 10 min. Veja a seção 4.
+- **Conexões do banco**: pool de 40 conexões por processo e timeout de 5 s. Sob carga, a espera por conexão vira erro interno no envio.
+- **Verificação de presença**: cada privada consulta a presença por uma ida ao Redis, mesmo com um processo. Candidata a otimização junto com a confirmação do cliente.
+
+## 8. Decisões pendentes
+
+1. Publicar a mudança das mensagens de sistema para 10 minutos. Recomendo, depois do build do front.
+2. Publicar a versão final das privadas. Recomendo esperar a correção do limite de 100 pendentes e a decisão sobre confirmação do cliente, porque sob saturação a perda offline ainda existe.
+3. Definir limites de capacidade por processo (conexões do banco, timeout) e uma contenção de carga acima de cerca de 1000 usuários por processo.
+4. Corrigir a ordem de desligamento para eliminar o erro fatal no encerramento sob carga.
+
+## 9. Limites deste teste
+
+- Uma única VPS, com cliente, servidor e produção dividindo 4 vCPU. Os números são piores que os de um servidor dedicado e não incluem a latência real entre as regiões do Brasil.
+- Os cenários de privadas (250 a 1.700 por segundo com 300 usuários) são de estresse, bem acima do uso típico. Mostram limites, não a experiência normal.
+- A variação entre rodadas do mesmo código é grande. Com duas ou três rodadas por versão, as diferenças de latência entre original e final não são conclusivas.

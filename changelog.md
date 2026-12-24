@@ -2,6 +2,15 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-24] - Testes de carga e privadas na volta (grande-mudanca-arq-redis-bullmq-db-v1)
+- **Testes de escala** (`tools/load-test.cjs`, `tools/usage-check.cjs`): cargas de 300, 1000 e 2000 usuários, salas de 150 e 300, privadas realistas e saturadas, comparando a versão original, a primeira correção e a versão final. Resultados e limites em `docs/TESTES-ESCALA-2026-12-24.md`.
+- **Espera final e métrica de uso**: `ESPERA_FINAL_S` conta as entregas que chegam depois da janela curta, para separar atraso de perda. A entrega passa a contar só mensagens de uso; avisos de entrada e saída não entram mais na conta.
+- **Privadas na volta** (`lib/realtime.cjs`, candidata, não publicada): quando a pessoa volta, uma varredura cinco segundos depois entrega as privadas que ficaram pendentes, inclusive as gravadas enquanto a conferência de presença ainda a via offline. Não há escrita extra no envio. A primeira correção, que gravava antes da conferência e marcava como entregue depois, foi descartada: gerou duplicatas e mais perdas sob carga.
+- **Pendências**: privadas acima de 100 pendentes por reconexão esperam a próxima conexão; erro fatal no encerramento sob carga; privada perdida quando o destinatário cai no meio do envio, sem confirmação do cliente.
+
+## [2026-12-24] - Mensagens de sistema por 10 min (grande-mudanca-arq-redis-bullmq-db-v1)
+- **Mensagens de sistema (`ChatRoom.tsx`)**: "entrou na sala", "saiu da sala" e o aviso de mensagem privada ficam 10 min na tela, como as mensagens dos usuários. Antes sumiam em 10 s (entrar e sair, desde 19/12) e em 15 s (aviso de privada, desde 23/12). O servidor já gravava essas mensagens com `MESSAGE_TTL_MS` (10 min), então nada mudou no servidor para isso.
+
 ## [2026-12-23] - Presença no Redis (grande-mudanca-arq-redis-bullmq-db-v1)
 - **Presença entre processos** (`lib/presence.cjs`): participantes, contagens por sala (com quantas abas), carência de reconexão (`DISCONNECT_GRACE_MS`, 2 min), inatividade (`INACTIVITY_MS`, 10 min) e remoção de sala efêmera vazia ficam no Redis e valem para todos os processos. Operações com mais de uma chave são scripts Lua atômicos.
 - **Processo sem sinal de vida**: um processo sem sinal por mais de `PRESENCE_DEAD_MS` (30 s) é dado como caído, e seus sockets entram em carência. Quando ele volta, restabelece a presença dos próprios sockets (testado com SIGSTOP).

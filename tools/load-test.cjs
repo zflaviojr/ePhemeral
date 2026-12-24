@@ -17,6 +17,12 @@ const DURATION_S = Number(process.env.DURATION_S) || 20;
 const PORT = Number(process.env.PORT) || 3199;
 const SERVERS = Number(process.env.SERVERS) || 1;
 const AVATAR_BYTES = Number(process.env.AVATAR_BYTES) || 30000;
+// Ritmo de uso: uma mensagem de sala a cada MSG_EVERY_MS por usuário (padrão 1 s) e uma privada a cada DM_EVERY mensagens.
+const MSG_EVERY_MS = Number(process.env.MSG_EVERY_MS) || 1000;
+const DM_EVERY = Number(process.env.DM_EVERY) || 3;
+// Espera final (padrão 0): conta as entregas que chegam depois da janela curta do fim do tráfego, para separar
+// mensagem atrasada de mensagem perdida. Para quando a contagem fica parada por 2 s ou quando o tempo acaba.
+const ESPERA_FINAL_S = Number(process.env.ESPERA_FINAL_S) || 0;
 // Bytes são medidos em uma amostra de clientes (serializar tudo custa CPU do próprio gerador); o total é estimado por USERS/SAMPLE.
 const SAMPLE = Math.min(USERS, Number(process.env.SAMPLE) || 100);
 const PORTS = Array.from({ length: SERVERS }, (_, k) => PORT + k);
@@ -43,7 +49,7 @@ const PNG_HEAD = Buffer.from(H.PNG_1PX.split(',')[1], 'base64');
 const AVATAR = 'data:image/png;base64,' + Buffer.concat([PNG_HEAD, crypto.randomBytes(Math.max(0, AVATAR_BYTES - PNG_HEAD.length))]).toString('base64');
 
 const stats = {
-  sent: 0, received: 0, expectedApprox: 0, bytesReceived: 0, sampledMsgs: 0, bytesAll: 0, bytesByEvent: {}, avatarOk: 0,
+  sent: 0, received: 0, receivedMsgs: 0, expectedApprox: 0, bytesReceived: 0, sampledMsgs: 0, bytesAll: 0, bytesByEvent: {}, avatarOk: 0,
   latencies: [], dmSent: 0, dmReceived: 0, dmLatencies: [],
   serverErrors: {}, connectErrors: 0,
 };
@@ -117,6 +123,7 @@ async function main() {
       stats.received++;
       if (sampled) { stats.bytesReceived += JSON.stringify(msg).length; stats.sampledMsgs++; }
       if (typeof msg.text === 'string' && msg.text.startsWith('t:')) {
+        stats.receivedMsgs++; // só mensagens de uso: avisos de entrada e saída também chegam como new-message
         stats.latencies.push(Date.now() - Number(msg.text.slice(2)));
       }
     });
@@ -188,7 +195,7 @@ async function main() {
   const senders = users.map(async (u) => {
     let n = 0;
     while (Date.now() < trafficEnd) {
-      await sleep(900 + Math.random() * 200);
+      await sleep(MSG_EVERY_MS * (0.9 + Math.random() * 0.2));
       if (!u.socket.connected) continue;
       u.socket.emit('send-message', {
         roomId: u.roomId,
@@ -196,7 +203,7 @@ async function main() {
       });
       stats.sent++;
       stats.expectedApprox += u.members;
-      if (n % 3 === 0) {
+      if (n % DM_EVERY === 0) {
         const target = users[(u.i + 7) % USERS];
         u.socket.emit('send-direct-message', { id: `d-${u.i}-${n}`, recipientId: target.user.id, senderName: u.user.name, text: `t:${Date.now()}`, type: 'text', timestamp: Date.now() });
         stats.dmSent++;
@@ -224,6 +231,15 @@ async function main() {
   for (let k = 0; k < 120; k++) probe.socket.emit('send-message', { roomId: probe.roomId, message: { text: `rajada ${k}`, type: 'text' } });
   await sleep(800);
   const after2 = Object.values(stats.serverErrors).reduce((a, b) => a + b, 0);
+  const entregaJanelaPct = +(100 * stats.received / Math.max(1, stats.expectedApprox)).toFixed(1);
+  const esperaFim = Date.now() + ESPERA_FINAL_S * 1000;
+  let ultimoRecebido = -1;
+  let paradoMs = 0;
+  while (Date.now() < esperaFim && paradoMs < 2000) {
+    await sleep(500);
+    if (stats.received === ultimoRecebido) paradoMs += 500;
+    else { paradoMs = 0; ultimoRecebido = stats.received; }
+  }
 
   clearInterval(sampler);
   const cpuS = servers.reduce((acc, s, k) => acc + procCpuSeconds(s.pid) - cpu0[k], 0);
@@ -240,6 +256,10 @@ async function main() {
     mensagensEnviadas: stats.sent,
     mensagensRecebidas: stats.received,
     entregaEsperadaAprox: stats.expectedApprox,
+    esperaFinalS: ESPERA_FINAL_S,
+    mensagensDeUsoRecebidas: stats.receivedMsgs,
+    entregaPctUso: +(100 * stats.receivedMsgs / Math.max(1, stats.expectedApprox)).toFixed(1),
+    entregaPctJanela: entregaJanelaPct,
     entregaPct: +(100 * stats.received / Math.max(1, stats.expectedApprox)).toFixed(1),
     latenciaMsP50: pct(stats.latencies, 50),
     latenciaMsP95: pct(stats.latencies, 95),
