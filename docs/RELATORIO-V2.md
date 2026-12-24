@@ -159,7 +159,7 @@ Com pool de 20, as conexões ficam ocupadas enquanto o commit espera o disco, e 
    - uma sala efêmera pode ser removida por um processo que não vê os membros que estão no outro;
    - a carência de reconexão só vale no mesmo processo.
    A produção roda com um processo, então isso não afeta o ambiente atual. Os testes de dois processos não verificam presença. A rodada de carga de dois processos mede transporte e persistência, não presença.
-2. **Porta 3101 exposta.** `HOST` padrão é `0.0.0.0`, e o firewall (ufw) está inativo. O nginx é o ponto de entrada, então o recomendado é `HOST=127.0.0.1` em `/etc/ephemeral.env`. Ainda não foi aplicado.
+2. **Porta 3101 exposta (resolvida em produção).** `HOST` padrão é `0.0.0.0`, e o firewall (ufw) está inativo. Em 23/12, às 22:08 (Brasília), `HOST=127.0.0.1` foi colocado em `/etc/ephemeral.env` e o serviço foi reiniciado. A porta 3101 deixou de responder pelo endereço público. Site, socket.io e o webhook do Mercado Pago continuam pelo nginx, e isso foi verificado depois da mudança. O código mantém o padrão `0.0.0.0`, então outra instalação precisa definir `HOST=127.0.0.1`.
 3. **Ambiente de medição compartilhado.** Os números variam (seção 4).
 4. **Entradas não confirmadas.** A rodada válida de dois processos teve 998 de 1000 entradas confirmadas. Não investiguei os dois casos.
 5. **Durabilidade.** `synchronous_commit` está ligado. Desligá-lo reduziria o p95 para cerca de 227 ms com 300 usuários, mas uma queda poderia perder as últimas mensagens. Não foi adotado.
@@ -171,10 +171,9 @@ Com pool de 20, as conexões ficam ocupadas enquanto o commit espera o disco, e 
 ## 8. Próximos passos sugeridos
 
 1. **Presença no Redis** (pré-requisito para mais de um processo). Depois, repetir a carga com dois processos e incluir testes de participantes, de contagem e de remoção de sala vazia entre processos.
-2. **`HOST=127.0.0.1`** em `/etc/ephemeral.env`, com reinício. Depende de aprovação.
-3. **Investigar as duas entradas não confirmadas** da rodada de dois processos.
-4. **Decidir sobre `synchronous_commit`**: durabilidade ou latência.
-5. **Acompanhar** o journal, o `/health` e o tamanho do banco nas primeiras semanas.
+2. **Investigar as duas entradas não confirmadas** da rodada de dois processos.
+3. **Decidir sobre `synchronous_commit`**: durabilidade ou latência.
+4. **Acompanhar** o journal, o `/health` e o tamanho do banco nas primeiras semanas.
 
 ---
 

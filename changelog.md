@@ -13,6 +13,7 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Correções desta etapa**: inicialização de dois processos ao mesmo tempo (`CREATE SCHEMA` dentro do advisory lock, 56a263a). A carga com dois processos agora é válida (1000 conectados, nenhuma saída de processo).
 - **Testes**: suítes da v2 (`v2-check` 13/13, `init-race-check` sem falhas) e as suítes funcionais corrigidas: v2 135 OK / 0 FAIL, versão anterior 134 OK / 1 FAIL. A suíte original tinha 34 expectativas desatualizadas (96 OK / 34 FAIL).
 - **Produção**: serviço `ephemeral-backend` com PostgreSQL e Redis locais, nginx com `/media/` nas duas portas e processo único. Parada de cerca de 1 min 40 s (23/12/2026, 20:29 a 20:31, horário de Brasília).
+- **Porta 3101 restrita (23/12/2026, 22:08, horário de Brasília)**: `HOST=127.0.0.1` em `/etc/ephemeral.env` e reinício do serviço. A porta deixou de responder pelo endereço público; site, socket.io e webhook seguem pelo nginx.
 - **Limitação conhecida**: presença (participantes, contagens e saída de sala vazia) ainda é por processo. Por isso a produção roda com um processo. Ver `ephemeral.md`, seção 7.
 
 ## [2026-12-22] - Pix automático via Mercado Pago (psp-pagseguro)

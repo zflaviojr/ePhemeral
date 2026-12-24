@@ -185,7 +185,7 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 - **Pool do PostgreSQL**: `PG_POOL_MAX` = 40 por processo. Com N processos, N × `PG_POOL_MAX` deve ficar abaixo de `max_connections` (100 por padrão). Com pool de 20, a fila de envio cresce sob carga (p50 3,4 s com 300 usuários); com 40, 29 ms. Pool de 60 piorou o p95 (787 ms).
 - **Durabilidade**: `synchronous_commit` fica ligado (padrão). Desligar daria cerca de 2x menos latência, mas pode perder as últimas mensagens em caso de queda. Não foi adotado.
 - **Mensagens**: validade de 10 min (`expires_at`). A poda apaga as expiradas. Mensagens sem mídia são um único INSERT em autocommit; com mídia, uma transação.
-- **Porta 3101**: `HOST` padrão `0.0.0.0`, então a porta responde em todas as interfaces. Como o nginx é o ponto de entrada, recomenda-se `HOST=127.0.0.1` em `/etc/ephemeral.env` (ainda não aplicado).
+- **Porta 3101**: `HOST` padrão `0.0.0.0`, então a porta responde em todas as interfaces. Em produção, `HOST=127.0.0.1` está em `/etc/ephemeral.env` desde 23/12 (o nginx é o ponto de entrada). Em outra máquina, defina o mesmo valor ou bloqueie a porta no firewall.
 - **Inicialização**: o schema é criado sob advisory lock, incluindo o `CREATE SCHEMA` (corrigido em 56a263a: dois processos subindo juntos colidiam).
 - **Verificação de integridade**: `tools/init-race-check.cjs` e `tools/v2-check.cjs` cobrem a inicialização concorrente e os dois processos. Eles não cobrem presença entre processos (ver acima).
 - **High-Concurrency Testing**: a carga com dois processos mede transporte e persistência; a presença entre processos ainda não é verificada por teste.
