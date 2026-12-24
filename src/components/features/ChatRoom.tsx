@@ -8,6 +8,7 @@ import { SideTab } from '../base/SideTab';
 import { ProfilePreview } from './ProfilePreview';
 import { DirectChat } from './DirectChat';
 import { LikeButton } from './LikeButton';
+import { isWithinRoomRange } from '../../utils/geo';
 
 interface ChatRoomProps {
   onViewChange: (view: 'discovery') => void;
@@ -187,6 +188,36 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
     setActiveRoom(null);
     onViewChange('discovery');
   };
+
+  // Verificação de alcance: ao sair do raio da sala, a pessoa sai dela sozinha.
+  // Roda a cada nova leitura de localização e também a cada 15 s.
+  useEffect(() => {
+    if (!activeRoom || !user) return;
+    const roomId = activeRoom.id;
+    const userId = user.id;
+    const checkRange = () => {
+      const state = useEphemeralStore.getState();
+      const loc = state.location;
+      const room = state.activeRoom;
+      if (!loc || loc.approx || !room || room.id !== roomId) return;
+      if (room.lat == null || room.lng == null) return; // sala sem coordenadas: nada a verificar
+      const radius = room.radius || (room.type === 'fixed' ? 50 : 100);
+      if (isWithinRoomRange(loc, room.lat, room.lng, radius)) return;
+      state.setNotice('Você saiu da sala por estar fora do alcance dela.');
+      state.leaveRoom(roomId, userId);
+      state.setActiveRoom(null);
+      onViewChange('discovery');
+    };
+    checkRange();
+    const unsubscribe = useEphemeralStore.subscribe((s, prev) => {
+      if (s.location !== prev.location) checkRange();
+    });
+    const intervalId = window.setInterval(checkRange, 15000);
+    return () => {
+      unsubscribe();
+      window.clearInterval(intervalId);
+    };
+  }, [activeRoom?.id, user?.id, onViewChange]);
 
   // Mobile Keyboard fix: Force scroll to top on blur without affecting layout
   const handleBlur = () => {

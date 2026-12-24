@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow';
 import { useEffect, useState } from 'react';
 import { useEphemeralStore } from './hooks/useEphemeralStore';
+import { useLocationWatch } from './hooks/useLocationWatch';
 import { Onboarding } from './components/features/Onboarding';
 import { Discovery } from './components/features/Discovery';
 import { ChatRoom } from './components/features/ChatRoom';
@@ -87,6 +88,9 @@ function App() {
       setCurrentView('discovery');
     }
   }, [user]);
+
+  // Localização observada enquanto o usuário estiver logado (descoberta e dentro das salas).
+  useLocationWatch(!!user);
 
   // Função para renderizar a view atual
   const renderView = () => {

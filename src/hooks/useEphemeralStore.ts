@@ -111,6 +111,9 @@ interface EphemeralState {
 
   // Actions
   setNotice: (notice: string | null) => void;
+  locationError: string | null;
+  setLocationError: (error: string | null) => void;
+  retryLocation: () => void;
   setLeavePromptOpen: (open: boolean) => void;
   touchRoomActivity: () => void;
   initSocket: () => void;
@@ -249,10 +252,13 @@ export const useEphemeralStore = create<EphemeralState>()(
       socket: null,
       verifyingRoomId: null,
       notice: null,
+      locationError: null,
+      retryLocation: () => {},
       leavePromptOpen: false,
       lastRoomActivityAt: Date.now(),
 
       setNotice: (notice) => set({ notice }),
+      setLocationError: (locationError) => set({ locationError }),
       setLeavePromptOpen: (open) => set({ leavePromptOpen: open }),
 
       // Qualquer toque/rolagem na área do app conta como atividade. Avisa o servidor no máximo a cada 30 s.
