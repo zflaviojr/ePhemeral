@@ -2,6 +2,16 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-23] - Presença no Redis (grande-mudanca-arq-redis-bullmq-db-v1)
+- **Presença entre processos** (`lib/presence.cjs`): participantes, contagens por sala (com quantas abas), carência de reconexão (`DISCONNECT_GRACE_MS`, 2 min), inatividade (`INACTIVITY_MS`, 10 min) e remoção de sala efêmera vazia ficam no Redis e valem para todos os processos. Operações com mais de uma chave são scripts Lua atômicos.
+- **Processo sem sinal de vida**: um processo sem sinal por mais de `PRESENCE_DEAD_MS` (30 s) é dado como caído, e seus sockets entram em carência. Quando ele volta, restabelece a presença dos próprios sockets (testado com SIGSTOP).
+- **Atividade em lote**: o registro de atividade fica em memória e vai ao Redis a cada `ACTIVITY_FLUSH_MS` (1 s). A versão intermediária gravava no máximo uma vez a cada 15 s por usuário, e a `lancamento-check` falhava de forma determinística com ela.
+- **Variáveis novas**, todas com padrão: `DISCONNECT_GRACE_MS`, `GRACE_TICK_MS`, `PRESENCE_HEARTBEAT_MS`, `PRESENCE_REAP_MS`, `PRESENCE_DEAD_MS`, `SWEEP_INTERVAL_MS` e `ACTIVITY_FLUSH_MS`.
+- **Testes**: `tools/presence-check.cjs` (dois processos, 30 verificações). Bateria da v2 na bancada: 9 suítes sem falhas. No código anterior, a `presence-check` faz 22 de 30, e as 8 falhas são as verificações entre processos.
+- **Desempenho (mesmo dia, mesma bancada)**: com dois processos e 1000 usuários, a mediana do p95 foi de 1,9 s para 0,6 s, em três rodadas por versão. Com um processo e 300 usuários, sem piora (mediana de 978 ms para 208 ms, com muita variação). Com um processo e 1000 usuários, acima da capacidade, sem diferença significativa. No perfil de CPU, a presença ficou entre 0,4% e 0,5% do tempo do servidor. A coleta de lixo subiu cerca de 1 ponto percentual, e a causa não foi identificada. Detalhes em `docs/RELATORIO-V2.md`, seção 4.1.
+- **Pendência**: um erro apareceu no log de uma rodada de carga com a presença nova (um processo, 1000 usuários) e não se repetiu em sete rodadas com log completo. A causa não foi identificada.
+- **Produção**: publicada em 23/12/2026, às 23:18 (Brasília), commit `3e18c76`, com um processo. Backup em `/root/backups/presenca-redis-20261224-031811`. No desligamento, dois usuários entraram em carência de 120 s para voltar às salas e não voltaram a tempo. Verificado depois: `/health` com banco e Redis ok, sem erros no journal e conexão de leitura pelo HTTPS. Para voltar: `git reset --hard 4c2a8c8` e reinício do serviço.
+
 ## [2026-12-23] - Migração v2: PostgreSQL, Redis e BullMQ (grande-mudanca-arq-redis-bullmq-db-v1)
 - **Persistência**: salas, mensagens, perfis, imagens, cobranças, verificações e comprovantes saem dos arquivos JSON e da memória e vão para PostgreSQL 16 (`lib/db.cjs`). Os arquivos antigos são importados com `tools/migrate-json-to-pg.cjs` (idempotente, com `--dry-run`).
 - **Tempo real entre processos**: adapter do socket.io sobre Redis (`@socket.io/redis-streams-adapter`) e `connectionStateRecovery` de 2 min. A mensagem é gravada antes de ser transmitida.
@@ -14,7 +24,7 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Testes**: suítes da v2 (`v2-check` 13/13, `init-race-check` sem falhas) e as suítes funcionais corrigidas: v2 135 OK / 0 FAIL, versão anterior 134 OK / 1 FAIL. A suíte original tinha 34 expectativas desatualizadas (96 OK / 34 FAIL).
 - **Produção**: serviço `ephemeral-backend` com PostgreSQL e Redis locais, nginx com `/media/` nas duas portas e processo único. Parada de cerca de 1 min 40 s (23/12/2026, 20:29 a 20:31, horário de Brasília).
 - **Porta 3101 restrita (23/12/2026, 22:08, horário de Brasília)**: `HOST=127.0.0.1` em `/etc/ephemeral.env` e reinício do serviço. A porta deixou de responder pelo endereço público; site, socket.io e webhook seguem pelo nginx.
-- **Limitação conhecida**: presença (participantes, contagens e saída de sala vazia) ainda é por processo. Por isso a produção roda com um processo. Ver `ephemeral.md`, seção 7.
+- **Presença**: nesta etapa ainda era por processo. A presença no Redis, publicada depois, resolveu isso (entrada acima).
 
 ## [2026-12-22] - Pix automático via Mercado Pago (psp-pagseguro)
 - **Provedor Mercado Pago (`server.cjs`)**: `PIX_PROVIDER=mercadopago` cria a cobrança Pix pela API de Orders (`POST /v1/orders`, `processing_mode: automatic`), com o valor da sala. O copia e cola vem da API. A cobrança é criada uma vez por sala (chave de idempotência = txid).

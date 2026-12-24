@@ -27,7 +27,7 @@
 - **Redis 7**: adapter do socket.io e base das filas.
 - **Filas (BullMQ `^6.9.1`)**: `verify` (OCR da verificação), `report` (e-mail, com novas tentativas), `mp` (confirmações de pagamento do Mercado Pago).
 - **Imagens**: avatar, banner, foto de sala e mídia de chat ficam no banco e são entregues por URL (`/media/...?v=`), com cache imutável e ETag. Mensagens e listas levam só a URL.
-- **Presença** (salas, participantes, contagens e saída de sala vazia): em memória de cada processo. Com um processo (produção) está correta; com mais de um, ver "Arquitetura v2" em 7.
+- **Presença** (salas, participantes, contagens, carência de reconexão, inatividade e saída de sala vazia): no Redis (`lib/presence.cjs`), então vale para todos os processos. Operações que mexem em mais de uma chave rodam em Lua, de forma atômica.
 - **Room limits per user**: 2 ephemeral rooms, 10 fixed rooms under 1 year, 1000 fixed rooms of 1 year (enforced on the server by `createdById`).
 
 ### Dev & Linting
@@ -40,9 +40,10 @@
 | File / Path | Purpose |
 | :--- | :--- |
 | `server.cjs` | Entrada do backend (porta `3101`). Inicializa PostgreSQL, Redis, o adapter do socket.io, as filas e as rotas; poda as salas expiradas ao subir; encerra com segurança. |
-| `lib/config.cjs` | Variáveis de ambiente e constantes: `DATABASE_URL`, `REDIS_URL`, `PG_POOL_MAX` (40), `PORT` (3101), `HOST` (`0.0.0.0`), `PG_SCHEMA` (só para testes), limites, Pix e verificação. |
+| `lib/config.cjs` | Variáveis de ambiente e constantes: `DATABASE_URL`, `REDIS_URL`, `PG_POOL_MAX` (40), `PORT` (3101), `HOST` (`0.0.0.0`), `PG_SCHEMA` (só para testes), carência e varredura da presença (`DISCONNECT_GRACE_MS`, `SWEEP_INTERVAL_MS`, `GRACE_TICK_MS`, `ACTIVITY_FLUSH_MS`, `PRESENCE_HEARTBEAT_MS`, `PRESENCE_REAP_MS`, `PRESENCE_DEAD_MS`), limites, Pix e verificação. |
 | `lib/db.cjs` | Acesso ao PostgreSQL: schema e consultas de salas, mensagens, perfis, imagens, cobranças, verificações e comprovantes. Transação só quando há mais de uma escrita. |
 | `lib/realtime.cjs` | Eventos do socket.io: entrar e sair de sala, mensagens (gravadas antes de transmitir), presença, descoberta por área, mensagens diretas, verificação e poda. |
+| `lib/presence.cjs` | Presença das salas no Redis, para todos os processos: membros e abas, carência de reconexão, inatividade e processos sem sinal de vida. Operações que mexem em mais de uma chave são scripts Lua atômicos. |
 | `lib/geo.cjs` | Células geográficas (passo de `0,05°`): a lista de salas vai só às células vizinhas do usuário. |
 | `lib/wire.cjs` | Formato dos dados enviados aos clientes e validação de entrada. |
 | `lib/media.cjs` | Imagens: tipo validado pelo conteúdo (JPEG, PNG, WEBP), chave de versão (`imageKey`) e limites. |
@@ -106,6 +107,7 @@
 Os testes ficam em `tools/`. Cada execução usa um schema próprio (`PG_SCHEMA`) e um banco de teste (`TEST_DATABASE_URL`, com nome `ephemeral_test`). Nunca rode os testes contra a base de produção.
 - **Baterias funcionais (v2)**: `integration-check`, `lancamento-check`, `limits-check`, `pix-check`, `pricing-check`, `verification-check` e `mp-check`. Exemplo: `BACKEND=v2 TEST_DATABASE_URL=... TEST_REDIS_URL=... node tools/integration-check.cjs`.
 - **`v2-check`**: dois processos sobre o mesmo banco e Redis, recuperação de conexão, mídia por URL e áreas de descoberta.
+- **`presence-check`**: dois processos com a presença no Redis: participantes e contagens, saída, sala efêmera, abas, carência, inatividade, processo travado (SIGSTOP) e morto (SIGKILL), DMs, exclusão e encerramento com SIGTERM. Usa tempos curtos por ambiente (`DISCONNECT_GRACE_MS`, `PRESENCE_DEAD_MS` etc.) e cria um schema próprio. 30 verificações.
 - **`init-race-check`**: dois processos iniciando ao mesmo tempo sobre um schema novo (regressão da falha corrigida em 56a263a). Use `ROUNDS` para o número de rodadas.
 - **`load-test.cjs`**: carga com `USERS`, `ROOMS`, `DURATION_S`, `SERVERS` e `PG_POOL_MAX`. Resultados e método em `docs/RELATORIO-V2.md`.
 - **`migrate-json-to-pg.cjs`**: `node tools/migrate-json-to-pg.cjs <pasta> [--dry-run]`.
@@ -178,14 +180,17 @@ Because **GitHub Pages** only serves static files (HTML/CSS/JS) and cannot run `
 - **Inatividade**: quem fica 10 min sem interação numa sala é removido dela (`INACTIVITY_MS`, só para testes). Testes: `node tools/lancamento-check.cjs`.
 - **Tempo e preço das salas fixas**: tabela `PRICING` em `server.cjs` (1 h, 12 h, 24 h, 30 dias, 1 ano; normal e promocional, promoção até `PROMO_VALID_UNTIL`). A cobrança Pix usa o valor do tempo escolhido e fica gravada na sala (`charge`). O comprovante precisa ter o mesmo valor e não pode ser reutilizado.
 - **Inatividade na sala**: 10 minutos sem atividade removem o usuário da sala (`INACTIVITY_MS`). O cliente envia `activity` a cada minuto no máximo.
-- **Desempenho**: medições e comparação v1 × v2 em `docs/RELATORIO-V2.md`. Com um processo, a v2 sustenta cerca de 300 usuários (300 msg/s) com p95 parecido ao da v1, mas satura um núcleo com 1000 remetentes. Com dois processos (1000 usuários) o p95 foi de 176 ms. Manter `PG_POOL_MAX` em 40 (ver abaixo).
+- **Desempenho**: medições e comparação v1 × v2 em `docs/RELATORIO-V2.md`. Com um processo, a v2 sustenta cerca de 300 usuários (300 msg/s) com p95 parecido ao da v1, mas satura um núcleo com 1000 remetentes. Com dois processos (1000 usuários), uma rodada deu p95 de 176 ms, que não se repetiu. Com a presença no Redis, três rodadas deram entre 446 e 694 ms, e a versão anterior deu entre 897 e 2.456 ms na mesma bancada (`docs/RELATORIO-V2.md`, seção 4.1). Manter `PG_POOL_MAX` em 40 (ver abaixo).
 
 ### Arquitetura v2: limitações e próximos passos
-- **Presença em memória por processo**: salas, participantes, contagens, carência de reconexão e a saída de sala vazia usam o estado de cada processo. Com mais de um processo, a lista de participantes fica incompleta e uma sala efêmera pode ser removida por um processo que não vê os membros do outro. Por isso a produção roda com um processo. Mover a presença para o Redis é o próximo passo para escalar horizontalmente (ainda não feito).
+- **Presença no Redis** (`lib/presence.cjs`): participantes, contagens, carência de reconexão, inatividade e a saída de sala vazia valem para todos os processos. Limites conhecidos:
+  - quem fecha uma aba numa sala, tendo outra aba conectada fora dela, continua listado na sala até sair por inatividade (10 min). Isso já era assim com a presença em memória;
+  - um processo sem sinal de vida por mais de `PRESENCE_DEAD_MS` (30 s) é dado como caído pelos outros, e os sockets dele entram em carência. Quando ele volta, restabelece a presença dos próprios sockets sozinho (testado com SIGSTOP).
+  - a atividade do usuário é gravada no Redis em lote (`ACTIVITY_FLUSH_MS`, 1 s). Por isso a inatividade, em qualquer processo, pode demorar até esse lote a refletir um evento recente.
 - **Pool do PostgreSQL**: `PG_POOL_MAX` = 40 por processo. Com N processos, N × `PG_POOL_MAX` deve ficar abaixo de `max_connections` (100 por padrão). Com pool de 20, a fila de envio cresce sob carga (p50 3,4 s com 300 usuários); com 40, 29 ms. Pool de 60 piorou o p95 (787 ms).
 - **Durabilidade**: `synchronous_commit` fica ligado (padrão). Desligar daria cerca de 2x menos latência, mas pode perder as últimas mensagens em caso de queda. Não foi adotado.
 - **Mensagens**: validade de 10 min (`expires_at`). A poda apaga as expiradas. Mensagens sem mídia são um único INSERT em autocommit; com mídia, uma transação.
 - **Porta 3101**: `HOST` padrão `0.0.0.0`, então a porta responde em todas as interfaces. Em produção, `HOST=127.0.0.1` está em `/etc/ephemeral.env` desde 23/12 (o nginx é o ponto de entrada). Em outra máquina, defina o mesmo valor ou bloqueie a porta no firewall.
 - **Inicialização**: o schema é criado sob advisory lock, incluindo o `CREATE SCHEMA` (corrigido em 56a263a: dois processos subindo juntos colidiam).
-- **Verificação de integridade**: `tools/init-race-check.cjs` e `tools/v2-check.cjs` cobrem a inicialização concorrente e os dois processos. Eles não cobrem presença entre processos (ver acima).
-- **High-Concurrency Testing**: a carga com dois processos mede transporte e persistência; a presença entre processos ainda não é verificada por teste.
+- **Verificação de integridade**: `tools/init-race-check.cjs`, `tools/v2-check.cjs` e `tools/presence-check.cjs` cobrem a inicialização concorrente, os dois processos e a presença entre eles.
+- **High-Concurrency Testing**: a carga com dois processos mede transporte, persistência e entrega; ela não verifica a presença (isso é o `presence-check`).
