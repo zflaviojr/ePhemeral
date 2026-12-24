@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { ArrowLeft, Send, Image as ImageIcon, Info, X } from 'lucide-react';
 import { LikeButton } from './LikeButton';
+import { ProfilePreview } from './ProfilePreview';
 
 interface DirectChatProps {
   onBack: () => void;
@@ -16,6 +17,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [viewerImage, setViewerImage] = useState<string | null>(null);
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(true);
+  const [previewUser, setPreviewUser] = useState<any | null>(null);
   
   const scrollRef = useRef<HTMLDivElement>(null);
   // Ref próprio de cada instância: a DM pode estar montada duas vezes (cópia oculta em App/ChatRoom
@@ -87,10 +89,12 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
         <div className="direct-header-info">
           <div 
             className="direct-header-avatar"
+            onClick={() => setPreviewUser(activeDirectChat)}
             style={{ 
               backgroundImage: activeDirectChat.avatar ? `url(${activeDirectChat.avatar})` : 'none',
               backgroundColor: activeDirectChat.avatar ? 'transparent' : 'white',
               backgroundSize: 'cover',
+              cursor: 'pointer',
               backgroundPosition: `${(activeDirectChat.avatarPos?.x ?? 0.5) * 100}% ${(activeDirectChat.avatarPos?.y ?? 0.5) * 100}%`
             } as any}
           >
@@ -184,6 +188,14 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
           </button>
         </footer>
       </div>
+
+      {previewUser && (
+        <ProfilePreview
+          user={previewUser}
+          onClose={() => setPreviewUser(null)}
+          onStartChat={() => setPreviewUser(null)}
+        />
+      )}
 
     </div>
   );
