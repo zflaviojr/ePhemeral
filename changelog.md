@@ -2,6 +2,19 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-23] - Migração v2: PostgreSQL, Redis e BullMQ (grande-mudanca-arq-redis-bullmq-db-v1)
+- **Persistência**: salas, mensagens, perfis, imagens, cobranças, verificações e comprovantes saem dos arquivos JSON e da memória e vão para PostgreSQL 16 (`lib/db.cjs`). Os arquivos antigos são importados com `tools/migrate-json-to-pg.cjs` (idempotente, com `--dry-run`).
+- **Tempo real entre processos**: adapter do socket.io sobre Redis (`@socket.io/redis-streams-adapter`) e `connectionStateRecovery` de 2 min. A mensagem é gravada antes de ser transmitida.
+- **Filas BullMQ** (no mesmo Redis): `verify` (OCR), `report` (e-mail, com novas tentativas) e `mp` (confirmações do Mercado Pago).
+- **Imagens por URL**: avatar, banner, foto de sala e mídia de chat em `/media/...?v=`, com cache imutável e ETag. Mensagens e listas levam só a URL. No cliente, `src/utils/imageKey.ts` decide quando a foto mudou.
+- **Descoberta por área**: o cliente assina as células em volta do usuário (`subscribe-area`) e o servidor manda só essas células. Com 1000 usuários, o envio da lista de salas caiu de cerca de 72 MB para 15 MB em 25 s.
+- **Mercado Pago**: a chave de idempotência passou a ser o SHA-256 de sala, data de criação e valor.
+- **Pool do PostgreSQL**: `PG_POOL_MAX` padrão 40 (com 20, a fila de envio crescia sob carga).
+- **Correções desta etapa**: inicialização de dois processos ao mesmo tempo (`CREATE SCHEMA` dentro do advisory lock, 56a263a). A carga com dois processos agora é válida (1000 conectados, nenhuma saída de processo).
+- **Testes**: suítes da v2 (`v2-check` 13/13, `init-race-check` sem falhas) e as suítes funcionais corrigidas: v2 135 OK / 0 FAIL, versão anterior 134 OK / 1 FAIL. A suíte original tinha 34 expectativas desatualizadas (96 OK / 34 FAIL).
+- **Produção**: serviço `ephemeral-backend` com PostgreSQL e Redis locais, nginx com `/media/` nas duas portas e processo único. Parada de cerca de 1 min 40 s (23/12/2026, 20:29 a 20:31, horário de Brasília).
+- **Limitação conhecida**: presença (participantes, contagens e saída de sala vazia) ainda é por processo. Por isso a produção roda com um processo. Ver `ephemeral.md`, seção 7.
+
 ## [2026-12-22] - Pix automático via Mercado Pago (psp-pagseguro)
 - **Provedor Mercado Pago (`server.cjs`)**: `PIX_PROVIDER=mercadopago` cria a cobrança Pix pela API de Orders (`POST /v1/orders`, `processing_mode: automatic`), com o valor da sala. O copia e cola vem da API. A cobrança é criada uma vez por sala (chave de idempotência = txid).
 - **Confirmação automática**: webhook `POST /webhooks/mercadopago` (tópico Order; valida `x-signature` com `MP_WEBHOOK_SECRET`; sem segredo, só consulta a API) e consulta `GET /v1/orders/:id` no polling `get-pix-status`. Só confirma order `processed`, com valor igual ao da cobrança e da sala certa.
