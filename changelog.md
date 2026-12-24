@@ -7,7 +7,8 @@ All notable changes to **ePhemeral** are documented in this file, based on repos
 - **Sem repetição** (`lib/db.cjs`): `markDMsDelivered` só marca como entregue as mensagens que ainda estavam pendentes e devolve essas ids; só elas são enviadas. Duas entregas simultâneas, ou dois processos, não repetem a mesma mensagem.
 - **Teste de volume** (`tools/dm-fila-check.cjs`): 250 privadas pendentes. A versão anterior entregava 200 e deixava 50 para a próxima volta; a corrigida entrega as 250 de uma vez, sem repetição, e a fila fica vazia.
 - **Testes**: nas saturadas, 0 de 60.371 privadas offline perdidas (versão anterior: 566 de 28.746), inclusive com 2 processos e sem duplicatas. Nas realistas, 0 de 5.966. A perda online ficou em cerca de 0,1%, como antes. Detalhes na seção 10 de `docs/TESTES-ESCALA-2026-12-24.md`.
-- **Configuração** (`lib/config.cjs`): `MAX_PENDING_DM_PER_USER` passa a ser o tamanho de cada lote. Ainda não publicado em produção.
+- **Configuração** (`lib/config.cjs`): `MAX_PENDING_DM_PER_USER` passa a ser o tamanho de cada lote.
+- **Produção**: publicada em 24/12/2026, às 13:22 (Brasília), commit `b2f3d4e`, com um processo, junto com o front das mensagens de sistema de 10 min (já em `c929d15`). Sem migração de banco. O front anterior ficou em `/root/backups/dist-antes-3e18c76-20261224172141`. Verificado depois: `/health` com banco e Redis ok, sem FATAL no journal, site na 8080 servindo o bundle novo e socket.io respondendo. Para voltar: no checkout `/opt/ephemeral`, `git checkout 3e18c76` e `./build.sh`.
 
 ## [2026-12-24] - Testes de carga e privadas na volta (grande-mudanca-arq-redis-bullmq-db-v1)
 - **Testes de escala** (`tools/load-test.cjs`, `tools/usage-check.cjs`): cargas de 300, 1000 e 2000 usuários, salas de 150 e 300, privadas realistas e saturadas, comparando a versão original, a primeira correção e a versão final. Resultados e limites em `docs/TESTES-ESCALA-2026-12-24.md`.

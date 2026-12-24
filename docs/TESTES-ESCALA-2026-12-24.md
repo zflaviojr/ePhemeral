@@ -6,7 +6,10 @@ Branch `grande-mudanca-arq-redis-bullmq-db-v1`. Os testes rodaram na VPS (4 vCPU
 
 - **Original**: o que está em produção hoje (commit `3e18c76`, presença no Redis).
 - **Primeira correção**: grava a privada como pendente antes de conferir quem está online, e marca como entregue depois de emitir. Gerou duplicatas e perdas sob carga. Descartada.
-- **Final (candidata)**: envio igual ao original. Quando a pessoa volta, uma varredura cinco segundos depois entrega as privadas que ficaram pendentes. Não publicada.
+- **Final (candidata, `c929d15`)**: envio igual ao original. Quando a pessoa volta, uma varredura cinco segundos depois entrega as privadas que ficaram pendentes. Não publicada.
+- **Corrigida (`b2f3d4e`, publicada em 24/12)**: na volta, as privadas pendentes saem em lotes de 100 até a fila esvaziar, sem repetir nenhuma (seção 10). Em produção desde as 13:22 de Brasília (seção 11).
+
+As seções 1 a 6 medem a candidata, antes da correção da seção 10. Os números da corrigida estão nas seções 10 e 11.
 
 ## 1. Funcional e integração
 
@@ -22,7 +25,7 @@ Salas com um processo, 60 s (o caminho de sala é o mesmo nas três versões):
 
 ## 2. Mensagens de sistema por 10 minutos
 
-O servidor já guardava essas mensagens por 10 min (`MESSAGE_TTL_MS`). A tela, porém, escondia "entrou", "saiu" e o aviso de privada em 10 s e 15 s. Agora as três ficam 10 min, como as mensagens dos usuários, com desaparecimento suave de 0,8 s (`src/components/features/ChatRoom.tsx`). Não está em produção: depende de build e publicação do front.
+O servidor já guardava essas mensagens por 10 min (`MESSAGE_TTL_MS`). A tela, porém, escondia "entrou", "saiu" e o aviso de privada em 10 s e 15 s. Agora as três ficam 10 min, como as mensagens dos usuários, com desaparecimento suave de 0,8 s (`src/components/features/ChatRoom.tsx`). Publicada em produção em 24/12/2026, às 13:22 (Brasília), junto com a correção das privadas (seção 11).
 
 ## 3. Privadas com 300 usuários: rodadas realistas
 
@@ -89,10 +92,9 @@ O adaptador do socket.io guarda as mensagens em um stream do Redis, com retenç�
 
 ## 8. Decisões pendentes
 
-1. Publicar a mudança das mensagens de sistema para 10 minutos. Recomendo, depois do build do front.
-2. Publicar a correção das privadas (seção 10). Recomendo publicar depois da aprovação, porque a perda offline caiu para zero nos testes e não houve duplicatas. A confirmação do cliente continua em aberto, porque a perda online, de cerca de 0,1%, não mudou.
-3. Definir limites de capacidade por processo (conexões do banco, timeout) e uma contenção de carga acima de cerca de 1000 usuários por processo.
-4. Corrigir a ordem de desligamento para eliminar o erro fatal no encerramento sob carga.
+1. Confirmação do cliente para privadas. Sem ela, a perda online de cerca de 0,1% sob saturação continua. A perda offline já ficou em zero com a correção da seção 10.
+2. Definir limites de capacidade por processo (conexões do banco, timeout) e uma contenção de carga acima de cerca de 1000 usuários por processo.
+3. Corrigir a ordem de desligamento para eliminar o erro fatal no encerramento sob carga.
 
 ## 9. Limites deste teste
 
@@ -143,4 +145,14 @@ A perda offline ficou em zero nas duas rodadas corrigidas (0 de 5.966). A perda 
 
 **Métrica de tempo.** `tempoAteChegarNaVolta` no relatório mede do envio até a chegada, para quem estava offline. Inclui o tempo offline, então não mostra o atraso depois da volta. Para isso serve o teste de volume.
 
-**Ficou em aberto.** Confirmação do cliente para privadas, limite de conexões do banco (pool de 40 por processo) e ordem de desligamento sob carga. A publicação em produção depende de aprovação e ainda não foi feita.
+**Ficou em aberto.** Confirmação do cliente para privadas, limite de conexões do banco (pool de 40 por processo) e ordem de desligamento sob carga.
+
+## 11. Publicação em produção (mesmo dia)
+
+Em 24/12/2026, às 13:22 (Brasília), a VPS passou do commit `3e18c76` para o `b2f3d4e`. O checkout de `/opt/ephemeral` avançou por fast-forward e o `build.sh` rodou na sequência normal: `npm ci`, build do front, unidade systemd e nginx (iguais ao que o script escreve), reinício do `ephemeral-backend`. Não há migração de banco: a mudança no banco é só o `UPDATE` de `markDMsDelivered`, sem alterar o esquema.
+
+- **Antes**: `/health` com banco e Redis ok, 1 socket, sem FATAL na última hora. Os arquivos de lib têm md5 iguais aos testados na bancada (`realtime.cjs`, `db.cjs`, `config.cjs`).
+- **Depois**: serviço e nginx ativos. O site na porta 8080 responde 200 e serve o bundle novo (`index-CodIGaDS.js`; antes, `index-d0-sBSX8.js`). `/health` com banco e Redis ok, socket.io respondendo, e nenhum FATAL nem linha de erro no journal desde o reinício.
+- **Não testado em produção**: o fluxo funcional. Para não gravar dados de teste no banco de produção, a conferência foi só de saúde e de bundle. A tela de 10 minutos foi conferida pelo código e pelo build, não pelo navegador.
+- **Arquivos**: backup do front anterior em `/root/backups/dist-antes-3e18c76-20261224172141`; log do deploy em `/root/deploy-b2f3d4e-20261224172200.log`.
+- **Para voltar**: no checkout `/opt/ephemeral`, `git checkout 3e18c76` e rodar `./build.sh`.
