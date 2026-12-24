@@ -83,14 +83,14 @@ O adaptador do socket.io guarda as mensagens em um stream do Redis, com retenç�
 
 - **Encerramento sob carga**: ao desligar com muitos sockets, o servidor pode registrar `ClientClosedError` ou erro de pool encerrado e sair com código 1. Só aparece no encerramento dos testes. A causa é a ordem de desligamento em `server.cjs`.
 - **Privada e queda no meio do envio**: sem confirmação do cliente, a mensagem pode se perder se o destinatário cair logo depois da emissão. Veja a seção 3.
-- **Pendentes acima de 100**: o destinatário recebe no máximo 100 privadas pendentes por reconexão. As demais esperam a próxima conexão e expiram em 10 min. Veja a seção 4.
+- **Pendentes acima de 100**: corrigido na seção 10. Antes, a entrega parava em 100 por gatilho (a volta e a varredura de 5 s).
 - **Conexões do banco**: pool de 40 conexões por processo e timeout de 5 s. Sob carga, a espera por conexão vira erro interno no envio.
 - **Verificação de presença**: cada privada consulta a presença por uma ida ao Redis, mesmo com um processo. Candidata a otimização junto com a confirmação do cliente.
 
 ## 8. Decisões pendentes
 
 1. Publicar a mudança das mensagens de sistema para 10 minutos. Recomendo, depois do build do front.
-2. Publicar a versão final das privadas. Recomendo esperar a correção do limite de 100 pendentes e a decisão sobre confirmação do cliente, porque sob saturação a perda offline ainda existe.
+2. Publicar a correção das privadas (seção 10). Recomendo publicar depois da aprovação, porque a perda offline caiu para zero nos testes e não houve duplicatas. A confirmação do cliente continua em aberto, porque a perda online, de cerca de 0,1%, não mudou.
 3. Definir limites de capacidade por processo (conexões do banco, timeout) e uma contenção de carga acima de cerca de 1000 usuários por processo.
 4. Corrigir a ordem de desligamento para eliminar o erro fatal no encerramento sob carga.
 
@@ -99,3 +99,48 @@ O adaptador do socket.io guarda as mensagens em um stream do Redis, com retenç�
 - Uma única VPS, com cliente, servidor e produção dividindo 4 vCPU. Os números são piores que os de um servidor dedicado e não incluem a latência real entre as regiões do Brasil.
 - Os cenários de privadas (250 a 1.700 por segundo com 300 usuários) são de estresse, bem acima do uso típico. Mostram limites, não a experiência normal.
 - A variação entre rodadas do mesmo código é grande. Com duas ou três rodadas por versão, as diferenças de latência entre original e final não são conclusivas.
+
+## 10. Correção da fila de privadas pendentes (mesmo dia)
+
+**Causa.** Na volta, a pessoa recebia no máximo 100 privadas pendentes por gatilho. Havia dois gatilhos: a volta e a varredura de 5 s que roda depois dela. Quem voltava com mais de 200 pendentes perdia o resto, a menos que reconectasse de novo. As mensagens expiram 10 min depois do envio.
+
+**Teste de volume** (`tools/dm-fila-check.cjs`): 250 privadas pendentes para uma pessoa offline, enviadas por 10 remetentes.
+
+| Versão | Recebidas na volta | Quando chegam | Repetidas | Fila depois da volta |
+|---|---|---|---|---|
+| Candidata anterior | 200 de 250 | 100 em 0 s e 100 em 5 s | 0 | 50 esperando a próxima volta |
+| Corrigida | 250 de 250 | 250 em 0 s | 0 | vazia |
+
+**Correção** (`lib/realtime.cjs`, `lib/db.cjs`). A entrega repete em lotes de 100 até a fila esvaziar. Antes de cada lote, confere se a pessoa segue online. Cada lote é marcado como entregue por um `UPDATE` que devolve só as mensagens que ele mesmo marcou (`AND delivered = FALSE RETURNING id`), e só essas são enviadas. Assim, duas entregas simultâneas (volta e varredura, ou dois processos) não mandam a mesma mensagem duas vezes.
+
+**Bateria funcional** (cópia da VPS, 10 suítes, incluindo o teste de volume): 9 passaram na primeira rodada. A `integration-check` falhou num único teste de 200 ms (envio para sala em que a pessoa não está), que o código alterado não toca. Rodada isolada: 3 de 3 passaram. A causa exata da falha isolada não foi identificada.
+
+**Saturadas** (300 usuários, cerca de 1.700 privadas por segundo, 60 s, espera final de 120 s):
+
+| Versão | Rodada | Online perdidas (de) | Offline perdidas (de) | Duplicatas | Erros internos | p50 online (s) | p95 online (s) | CPU (s) | Fila máxima por pessoa |
+|---|---|---|---|---|---|---|---|---|---|
+| Corrigida | 1 | 75 (75.482) | 0 (14.439) | 0 | 0 | 20,1 | 27,4 | 61,0 | 237 |
+| Corrigida | 2 | 66 (72.176) | 0 (17.973) | 0 | 0 | 7,7 | 12,7 | 64,9 | 236 |
+| Corrigida | 3 | 86 (57.856) | 0 (14.011) | 0 | 0 | 32,7 | 51,9 | 63,0 | 191 |
+| Corrigida, 2 processos | 1 | 72 (61.767) | 0 (13.948) | 0 | 0 | 19,7 | 31,2 | 99,4 | 208 |
+| Candidata anterior | 1 e 2 | 117 (55.736) e 79 (77.169) | 6 (11.940) e 560 (16.806) | 0 | 45 e 0 | 52,0 e 4,4 | 70,1 e 6,3 | 60,3 | 190 e 245 |
+| Original | 1 e 2 | 84 (63.348) e 103 (54.699) | 114 (14.303) e 266 (16.107) | 0 | 0 | 30,5 e 20,8 | 91,5 e 27,5 | 62,4 e 61,3 | 214 e 189 |
+
+Totais: a versão corrigida perdeu 0 de 60.371 privadas offline e 299 de 267.281 online (0,11%). A candidata anterior perdeu 566 de 28.746 offline (1,97%) e 196 de 132.905 online (0,15%). A original perdeu 380 de 30.410 offline (1,25%) e 187 de 118.047 online (0,16%).
+
+**Realistas** (300 usuários, cerca de 250 privadas por segundo, 60 s, espera final de 60 s):
+
+| Versão | Rodada | Online perdidas (de) | Offline perdidas (de) | p50 online (ms) | p95 online (ms) |
+|---|---|---|---|---|---|
+| Corrigida | 1 | 17 (11.014) | 0 (2.854) | 114 | 1.507 |
+| Corrigida | 2 | 15 (10.908) | 0 (3.112) | 35 | 731 |
+| Candidata anterior | 1, 2 e 3 | 49 (11.690), 13 (11.333) e 9 (11.421) | 0 (2.770), 0 (2.958) e 0 (2.953) | 161, 55 e 53 | 3.410, 465 e 558 |
+| Original | 1, 2 e 3 | 11 (12.772), 50 (11.399) e 28 (13.229) | 1 (2.584), 3 (2.794) e 5 (2.389) | 100, 206 e 98 | 728, 2.421 e 2.559 |
+
+A perda offline ficou em zero nas duas rodadas corrigidas (0 de 5.966). A perda online ficou entre 0,1% e 0,15%, como nas outras versões. A latência varia muito de uma rodada para outra, com ou sem a correção.
+
+**Rajada.** O teste de rajada envia 40 mensagens aceitas de um socket para um destinatário online e conta quantas chegam em 3 s. Ficou entre 9 e 40 nas saturadas e entre 36 e 40 nas realistas. Pelo que o teste mede, não é perda: cada socket processa uma mensagem por vez, e cada inserção espera o banco, então parte chega depois dos 3 s. Não medi isso separadamente.
+
+**Métrica de tempo.** `tempoAteChegarNaVolta` no relatório mede do envio até a chegada, para quem estava offline. Inclui o tempo offline, então não mostra o atraso depois da volta. Para isso serve o teste de volume.
+
+**Ficou em aberto.** Confirmação do cliente para privadas, limite de conexões do banco (pool de 40 por processo) e ordem de desligamento sob carga. A publicação em produção depende de aprovação e ainda não foi feita.

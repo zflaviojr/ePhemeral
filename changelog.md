@@ -2,6 +2,13 @@
 
 All notable changes to **ePhemeral** are documented in this file, based on repository history.
 
+## [2026-12-24] - Fila de privadas pendentes entregue por inteiro (grande-mudanca-arq-redis-bullmq-db-v1)
+- **Entrega na volta** (`lib/realtime.cjs`): as privadas pendentes saem em lotes de 100 até a fila esvaziar. Antes, cada gatilho (a volta e a varredura de 5 s) parava em 100, e quem voltava com mais de 200 pendentes perdia o resto. Antes de cada lote, confere se a pessoa segue online.
+- **Sem repetição** (`lib/db.cjs`): `markDMsDelivered` só marca como entregue as mensagens que ainda estavam pendentes e devolve essas ids; só elas são enviadas. Duas entregas simultâneas, ou dois processos, não repetem a mesma mensagem.
+- **Teste de volume** (`tools/dm-fila-check.cjs`): 250 privadas pendentes. A versão anterior entregava 200 e deixava 50 para a próxima volta; a corrigida entrega as 250 de uma vez, sem repetição, e a fila fica vazia.
+- **Testes**: nas saturadas, 0 de 60.371 privadas offline perdidas (versão anterior: 566 de 28.746), inclusive com 2 processos e sem duplicatas. Nas realistas, 0 de 5.966. A perda online ficou em cerca de 0,1%, como antes. Detalhes na seção 10 de `docs/TESTES-ESCALA-2026-12-24.md`.
+- **Configuração** (`lib/config.cjs`): `MAX_PENDING_DM_PER_USER` passa a ser o tamanho de cada lote. Ainda não publicado em produção.
+
 ## [2026-12-24] - Testes de carga e privadas na volta (grande-mudanca-arq-redis-bullmq-db-v1)
 - **Testes de escala** (`tools/load-test.cjs`, `tools/usage-check.cjs`): cargas de 300, 1000 e 2000 usuários, salas de 150 e 300, privadas realistas e saturadas, comparando a versão original, a primeira correção e a versão final. Resultados e limites em `docs/TESTES-ESCALA-2026-12-24.md`.
 - **Espera final e métrica de uso**: `ESPERA_FINAL_S` conta as entregas que chegam depois da janela curta, para separar atraso de perda. A entrega passa a contar só mensagens de uso; avisos de entrada e saída não entram mais na conta.
