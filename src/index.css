@@ -401,3 +401,14 @@ body {
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pv-page-bg: #1a1226; } }
 :root[data-theme="dark"] { --pv-page-bg: #1a1226; }
 html, body, #root { background-color: var(--pv-page-bg) !important; min-height: 100%; }
+
+/* Editar e apagar a própria mensagem (até 1 min após o envio) */
+.msg-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 2px; padding-right: 4px; }
+.msg-own .msg-actions { justify-content: flex-end; }
+.msg-action-btn { background: none; border: none; color: rgba(255,255,255,0.9); font: inherit; font-size: 0.7rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; cursor: pointer; opacity: 0.85; }
+.msg-action-btn:hover { opacity: 1; text-decoration: underline; }
+.msg-action-btn:disabled { opacity: 0.4; cursor: default; text-decoration: none; }
+.msg-edit-box { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; min-width: 220px; max-width: 100%; }
+.msg-edit-box textarea { width: 100%; border-radius: 12px; border: 1px solid rgba(0,0,0,0.15); padding: 8px 10px; font: inherit; font-size: 0.9rem; resize: vertical; min-height: 44px; background: white; color: #333; box-sizing: border-box; }
+.msg-edit-row { display: flex; gap: 8px; justify-content: flex-end; }
+.msg-edited { font-style: italic; }

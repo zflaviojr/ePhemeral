@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEphemeralStore } from '../../hooks/useEphemeralStore';
 import { ArrowLeft, Send, Image as ImageIcon, Info, X } from 'lucide-react';
 import { LikeButton } from './LikeButton';
+import { OwnMessageActions } from './OwnMessageActions';
 import { ProfilePreview } from './ProfilePreview';
 
 interface DirectChatProps {
@@ -11,7 +12,7 @@ interface DirectChatProps {
 
 export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   const { t } = useTranslation();
-  const { activeDirectChat, directMessages, addDirectMessage, user, toggleDirectLike } = useEphemeralStore();
+  const { activeDirectChat, directMessages, addDirectMessage, user, toggleDirectLike, editDirectMessage, deleteDirectMessage } = useEphemeralStore();
   const [inputText, setInputText] = useState('');
   const [isLeaving, setIsLeaving] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
@@ -138,8 +139,20 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
                       </div>
                     )}
                     {msg.text && <div className="msg-text">{msg.text}</div>}
-                    <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                    <div className="msg-time">
+                      {msg.editedAt && <span className="msg-edited">editada · </span>}
+                      {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
                   </div>
+                  {isOwn && activeDirectChat && (
+                    <OwnMessageActions
+                      text={msg.text}
+                      timestamp={msg.timestamp}
+                      canEdit={msg.type === 'text'}
+                      onSave={(text) => editDirectMessage(msg.id, text, activeDirectChat.id)}
+                      onDelete={() => deleteDirectMessage(msg.id, activeDirectChat.id)}
+                    />
+                  )}
                   <div className="msg-like-row">
                     <LikeButton
                       liked={!!user && !!msg.likes?.includes(user.id)}

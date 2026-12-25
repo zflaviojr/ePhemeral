@@ -8,6 +8,7 @@ import { SideTab } from '../base/SideTab';
 import { ProfilePreview } from './ProfilePreview';
 import { DirectChat } from './DirectChat';
 import { LikeButton } from './LikeButton';
+import { OwnMessageActions } from './OwnMessageActions';
 import { isWithinRoomRange } from '../../utils/geo';
 
 interface ChatRoomProps {
@@ -49,7 +50,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   const { t } = useTranslation();
   // Assina só os campos usados aqui: sem isso, a sala (montada mesmo oculta)
   // re-renderiza a cada atualização de descoberta, contatos ou limpeza de mensagens.
-  const { activeRoom, messages, addMessage, user, setActiveRoom, leaveRoom, toggleMessageLike, activeDirectChat, setActiveDirectChat, leavePromptOpen, setLeavePromptOpen } = useEphemeralStore(useShallow(s => ({
+  const { activeRoom, messages, addMessage, user, setActiveRoom, leaveRoom, toggleMessageLike, editMessage, deleteMessage, activeDirectChat, setActiveDirectChat, leavePromptOpen, setLeavePromptOpen } = useEphemeralStore(useShallow(s => ({
     activeRoom: s.activeRoom,
     messages: s.messages,
     addMessage: s.addMessage,
@@ -57,6 +58,8 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
     setActiveRoom: s.setActiveRoom,
     leaveRoom: s.leaveRoom,
     toggleMessageLike: s.toggleMessageLike,
+    editMessage: s.editMessage,
+    deleteMessage: s.deleteMessage,
     activeDirectChat: s.activeDirectChat,
     setActiveDirectChat: s.setActiveDirectChat,
     leavePromptOpen: s.leavePromptOpen,
@@ -328,8 +331,20 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                         </div>
                       )}
                       {msg.text && <div className="msg-text">{msg.text}</div>}
-                      <div className="msg-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                      <div className="msg-time">
+                        {msg.editedAt && <span className="msg-edited">editada · </span>}
+                        {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
                     </div>
+                    {isOwn && (
+                      <OwnMessageActions
+                        text={msg.text}
+                        timestamp={msg.timestamp}
+                        canEdit={msg.type === 'text'}
+                        onSave={(text) => editMessage(msg.id, text)}
+                        onDelete={() => deleteMessage(msg.id)}
+                      />
+                    )}
                     <div className="msg-like-row">
                       <LikeButton
                         liked={!!user && !!msg.likes?.includes(user.id)}

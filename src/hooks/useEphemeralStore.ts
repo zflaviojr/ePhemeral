@@ -33,6 +33,7 @@ interface Message {
   senderAvatar?: string;
   senderAvatarPos?: { x: number; y: number };
   likes?: string[];
+  editedAt?: number;
 }
 
 interface Room {
@@ -127,6 +128,10 @@ interface EphemeralState {
   addDirectMessage: (msg: Omit<DirectMessage, 'timestamp'>) => void;
   toggleMessageLike: (messageId: string) => void;
   toggleDirectLike: (messageId: string, otherUserId: string) => void;
+  editMessage: (messageId: string, text: string) => void;
+  deleteMessage: (messageId: string) => void;
+  editDirectMessage: (messageId: string, text: string, otherUserId: string) => void;
+  deleteDirectMessage: (messageId: string, otherUserId: string) => void;
   pruneMessages: () => void;
   setRooms: (rooms: Room[]) => void;
   addContact: (user: User) => void;
@@ -186,6 +191,10 @@ const SERVER_ERROR_TEXT: Record<string, string> = {
   limit_ephemeral: 'Você já tem 2 salas efêmeras. Apague uma ou aguarde ela expirar para criar outra.',
   limit_fixed_short: 'Você já tem 10 salas fixas de duração menor que 1 ano. Apague uma para criar outra.',
   limit_fixed_yearly: 'Você já atingiu o limite de 1000 salas fixas de 1 ano.',
+  edit_window_closed: 'Só dá para editar ou apagar a mensagem até 1 minuto após enviá-la.',
+  message_not_found: 'Essa mensagem não existe mais.',
+  media_not_editable: 'Fotos não podem ser editadas. Você pode apagá-las.',
+  invalid_text: 'A mensagem não pode ficar vazia.',
 };
 
 // Descoberta por célula: o servidor envia, para cada célula em volta do usuário, a lista das salas dela.
@@ -411,6 +420,38 @@ export const useEphemeralStore = create<EphemeralState>()(
           });
         });
         socket.on('room-history', (history) => set({ messages: history }));
+        // Edição e exclusão feitas pelo próprio usuário (em outra aba ou pelo servidor, após confirmação).
+        socket.on('message-edited', ({ roomId, messageId, text, editedAt }) => {
+          set(state => {
+            if (state.activeRoom?.id !== roomId) return state;
+            return { messages: state.messages.map(m => (m.id === messageId ? { ...m, text, editedAt } : m)) };
+          });
+        });
+        socket.on('message-deleted', ({ roomId, messageId }) => {
+          set(state => {
+            if (state.activeRoom?.id !== roomId) return state;
+            return { messages: state.messages.filter(m => m.id !== messageId) };
+          });
+        });
+        socket.on('direct-message-edited', ({ messageId, text, editedAt }) => {
+          set(state => {
+            const next: Record<string, DirectMessage[]> = {};
+            for (const [chatId, list] of Object.entries(state.directMessages)) {
+              next[chatId] = list.map(m => (m.id === messageId ? { ...m, text, editedAt } : m));
+            }
+            return { directMessages: next };
+          });
+        });
+        socket.on('direct-message-deleted', ({ messageId }) => {
+          set(state => {
+            const next: Record<string, DirectMessage[]> = {};
+            for (const [chatId, list] of Object.entries(state.directMessages)) {
+              const kept = list.filter(m => m.id !== messageId);
+              if (kept.length > 0) next[chatId] = kept;
+            }
+            return { directMessages: next };
+          });
+        });
         socket.on('message-liked', ({ roomId, messageId, likes }) => {
           set(state => {
             if (state.activeRoom?.id !== roomId) return state;
@@ -519,6 +560,47 @@ export const useEphemeralStore = create<EphemeralState>()(
         if (socket) {
           socket.emit('toggle-direct-like', { messageId, otherUserId, liked });
         }
+      },
+
+      // Editar e apagar: a tela muda na hora (optimistic) e o servidor confirma para todos na sala ou na privada.
+      editMessage: (messageId, text) => {
+        const { socket, activeRoom } = get();
+        const clean = text.trim();
+        if (!socket || !activeRoom || !clean) return;
+        set(state => ({ messages: state.messages.map(m => (m.id === messageId ? { ...m, text: clean, editedAt: Date.now() } : m)) }));
+        socket.emit('edit-message', { roomId: activeRoom.id, messageId, text: clean });
+      },
+
+      deleteMessage: (messageId) => {
+        const { socket, activeRoom } = get();
+        if (!socket || !activeRoom) return;
+        set(state => ({ messages: state.messages.filter(m => m.id !== messageId) }));
+        socket.emit('delete-message', { roomId: activeRoom.id, messageId });
+      },
+
+      editDirectMessage: (messageId, text, otherUserId) => {
+        const { socket } = get();
+        const clean = text.trim();
+        if (!socket || !clean) return;
+        set(state => ({
+          directMessages: {
+            ...state.directMessages,
+            [otherUserId]: (state.directMessages[otherUserId] || []).map(m => (m.id === messageId ? { ...m, text: clean, editedAt: Date.now() } : m)),
+          },
+        }));
+        socket.emit('edit-direct-message', { messageId, text: clean });
+      },
+
+      deleteDirectMessage: (messageId, otherUserId) => {
+        const { socket } = get();
+        if (!socket) return;
+        set(state => ({
+          directMessages: {
+            ...state.directMessages,
+            [otherUserId]: (state.directMessages[otherUserId] || []).filter(m => m.id !== messageId),
+          },
+        }));
+        socket.emit('delete-direct-message', { messageId });
       },
 
       pruneMessages: () => {
