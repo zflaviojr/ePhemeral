@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Pencil, Trash2, X } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 
 // Mesmo prazo do servidor (lib/config.cjs EDIT_WINDOW_MS): 1 minuto após o envio.
 export const EDIT_WINDOW_MS = 60 * 1000;
@@ -9,10 +9,9 @@ const MOVE_CANCEL_PX = 10;   // mexer mais que isso cancela o segurar
 
 interface OwnMessageActionsProps {
   enabled: boolean;          // false para mensagens de outras pessoas: só repassa os filhos
-  text: string;
   timestamp: number;
   canEdit: boolean;          // false para fotos: só dá para apagar
-  onSave: (text: string) => void;
+  onEdit: () => void;
   onDelete: () => void;
   children: React.ReactNode; // o balão da mensagem
 }
@@ -20,10 +19,8 @@ interface OwnMessageActionsProps {
 // Envolve o balão de uma mensagem própria. Nada fica visível o tempo todo: segurar a mensagem
 // ou puxá-la para a esquerda abre um menu flutuante com Editar e Apagar.
 // Só funciona durante 1 minuto após o envio. O servidor confere o mesmo prazo.
-export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, text, timestamp, canEdit, onSave, onDelete, children }) => {
+export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, timestamp, canEdit, onEdit, onDelete, children }) => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(text);
   const wrapRef = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const timer = useRef<number | null>(null);
@@ -64,7 +61,7 @@ export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, t
   if (!enabled) return <>{children}</>;
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (editing || e.button > 0 || !inWindow()) return;
+    if (e.button > 0 || !inWindow()) return;
     start.current = { x: e.clientX, y: e.clientY };
     clearTimer();
     timer.current = window.setTimeout(() => {
@@ -98,44 +95,6 @@ export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, t
     start.current = null;
   };
 
-  if (editing) {
-    const save = () => {
-      const clean = draft.trim();
-      if (clean && clean !== text) onSave(clean);
-      setEditing(false);
-    };
-    return (
-      <div className="own-msg-gesture">
-        {children}
-        <div className="msg-edit-box">
-          <textarea
-            value={draft}
-            maxLength={2000}
-            rows={2}
-            autoFocus
-            aria-label="Editar mensagem"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                save();
-              }
-              if (e.key === 'Escape') setEditing(false);
-            }}
-          />
-          <div className="msg-edit-row">
-            <button type="button" className="msg-action-btn" onClick={() => setEditing(false)} aria-label="Cancelar edição">
-              <X size={14} /> Cancelar
-            </button>
-            <button type="button" className="msg-action-btn" onClick={save} disabled={!draft.trim()} aria-label="Salvar edição">
-              <Check size={14} /> Salvar
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div
       ref={wrapRef}
@@ -156,9 +115,8 @@ export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, t
               role="menuitem"
               className="msg-menu-item"
               onClick={() => {
-                setDraft(text);
-                setEditing(true);
                 setMenuOpen(false);
+                onEdit();
               }}
             >
               <Pencil size={15} /> Editar

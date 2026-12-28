@@ -66,6 +66,8 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
     setLeavePromptOpen: s.setLeavePromptOpen,
   })));
   const [inputText, setInputText] = useState('');
+  const [editingMsg, setEditingMsg] = useState<{ id: string; text: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [showMembers, setShowMembers] = useState(true);
   const showLeaveConfirm = leavePromptOpen;
   const setShowLeaveConfirm = setLeavePromptOpen;
@@ -146,6 +148,15 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   }, [messages]);
 
   const handleSend = () => {
+    if (editingMsg) {
+      const clean = inputText.trim();
+      if (clean && clean !== editingMsg.text) {
+        editMessage(editingMsg.id, clean);
+      }
+      setEditingMsg(null);
+      setInputText('');
+      return;
+    }
     if ((inputText.trim() || pendingImage) && user) {
       const tempId = 'temp-' + Math.random().toString(36).substr(2, 9);
       const newMsg = {
@@ -326,10 +337,14 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                     {!isOwn && <div className="msg-sender" style={{ cursor: 'pointer' }} onClick={() => setPreviewUser(activeRoom?.participants?.find((p: any) => p.id === msg.senderId) ?? { id: msg.senderId, name: msg.senderName, avatar: msg.senderAvatar })}>{msg.senderName}</div>}
                     <OwnMessageActions
                       enabled={isOwn}
-                      text={msg.text}
                       timestamp={msg.timestamp}
                       canEdit={msg.type === 'text'}
-                      onSave={(text) => editMessage(msg.id, text)}
+                      onEdit={() => {
+                        setEditingMsg({ id: msg.id, text: msg.text });
+                        setInputText(msg.text);
+                        setPendingImage(null);
+                        inputRef.current?.focus();
+                      }}
                       onDelete={() => deleteMessage(msg.id)}
                     >
                     <div className="msg-bubble shadow-sm">
@@ -382,12 +397,19 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
             <ImageIcon size={24} />
           </button>
           <input 
+            ref={inputRef}
             type="text" 
             className="chat-input-pill"
             placeholder={t('chat.placeholder')}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && editingMsg) {
+                setEditingMsg(null);
+                setInputText('');
+              }
+            }}
             onBlur={handleBlur}
           />
           <button className="send-action-btn" onClick={handleSend} disabled={!inputText.trim() && !pendingImage}>

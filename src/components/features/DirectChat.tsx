@@ -14,6 +14,8 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   const { t } = useTranslation();
   const { activeDirectChat, directMessages, addDirectMessage, user, toggleDirectLike, editDirectMessage, deleteDirectMessage } = useEphemeralStore();
   const [inputText, setInputText] = useState('');
+  const [editingMsg, setEditingMsg] = useState<{ id: string; text: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [isLeaving, setIsLeaving] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [viewerImage, setViewerImage] = useState<string | null>(null);
@@ -41,6 +43,15 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
   };
 
   const handleSend = () => {
+    if (editingMsg && activeDirectChat) {
+      const clean = inputText.trim();
+      if (clean && clean !== editingMsg.text) {
+        editDirectMessage(editingMsg.id, clean, activeDirectChat.id);
+      }
+      setEditingMsg(null);
+      setInputText('');
+      return;
+    }
     if ((inputText.trim() || pendingImage) && user && activeDirectChat) {
       const tempId = 'temp-' + Math.random().toString(36).substr(2, 9);
       const newMsg = {
@@ -134,10 +145,14 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
                 <div className={`msg-wrapper ${isOwn ? 'msg-own' : ''} ${isDissolving ? 'msg-dissolve' : ''}`}>
                   <OwnMessageActions
                     enabled={isOwn && !!activeDirectChat}
-                    text={msg.text}
                     timestamp={msg.timestamp}
                     canEdit={msg.type === 'text'}
-                    onSave={(text) => activeDirectChat && editDirectMessage(msg.id, text, activeDirectChat.id)}
+                    onEdit={() => {
+                      setEditingMsg({ id: msg.id, text: msg.text });
+                      setInputText(msg.text);
+                      setPendingImage(null);
+                      inputRef.current?.focus();
+                    }}
                     onDelete={() => activeDirectChat && deleteDirectMessage(msg.id, activeDirectChat.id)}
                   >
                   <div className={`msg-bubble shadow-sm`}>
@@ -189,12 +204,19 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
             <ImageIcon size={24} />
           </button>
           <input 
+            ref={inputRef}
             type="text" 
             className="chat-input-pill"
             placeholder={t('chat.placeholder')}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && editingMsg) {
+                setEditingMsg(null);
+                setInputText('');
+              }
+            }}
           />
           <button className="send-action-btn" onClick={handleSend} disabled={!inputText.trim() && !pendingImage}>
             <Send size={24} />
