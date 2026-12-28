@@ -324,6 +324,14 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                   )}
                   <div className={`msg-wrapper ${isOwn ? 'msg-own' : ''} ${isDissolving ? 'msg-dissolve' : ''}`}>
                     {!isOwn && <div className="msg-sender" style={{ cursor: 'pointer' }} onClick={() => setPreviewUser(activeRoom?.participants?.find((p: any) => p.id === msg.senderId) ?? { id: msg.senderId, name: msg.senderName, avatar: msg.senderAvatar })}>{msg.senderName}</div>}
+                    <OwnMessageActions
+                      enabled={isOwn}
+                      text={msg.text}
+                      timestamp={msg.timestamp}
+                      canEdit={msg.type === 'text'}
+                      onSave={(text) => editMessage(msg.id, text)}
+                      onDelete={() => deleteMessage(msg.id)}
+                    >
                     <div className="msg-bubble shadow-sm">
                       {msg.type === 'media' && msg.mediaUrl && (
                         <div className="msg-media">
@@ -336,15 +344,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                         {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </div>
-                    {isOwn && (
-                      <OwnMessageActions
-                        text={msg.text}
-                        timestamp={msg.timestamp}
-                        canEdit={msg.type === 'text'}
-                        onSave={(text) => editMessage(msg.id, text)}
-                        onDelete={() => deleteMessage(msg.id)}
-                      />
-                    )}
+                    </OwnMessageActions>
                     <div className="msg-like-row">
                       <LikeButton
                         liked={!!user && !!msg.likes?.includes(user.id)}

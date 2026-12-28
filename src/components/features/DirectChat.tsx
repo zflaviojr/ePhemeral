@@ -132,6 +132,14 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
             return (
               <div key={msg.id} className={`msg-row ${isOwn ? 'row-own' : ''}`}>
                 <div className={`msg-wrapper ${isOwn ? 'msg-own' : ''} ${isDissolving ? 'msg-dissolve' : ''}`}>
+                  <OwnMessageActions
+                    enabled={isOwn && !!activeDirectChat}
+                    text={msg.text}
+                    timestamp={msg.timestamp}
+                    canEdit={msg.type === 'text'}
+                    onSave={(text) => activeDirectChat && editDirectMessage(msg.id, text, activeDirectChat.id)}
+                    onDelete={() => activeDirectChat && deleteDirectMessage(msg.id, activeDirectChat.id)}
+                  >
                   <div className={`msg-bubble shadow-sm`}>
                     {msg.type === 'media' && msg.mediaUrl && (
                       <div className="msg-media">
@@ -144,15 +152,7 @@ export const DirectChat: React.FC<DirectChatProps> = ({ onBack }) => {
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
                   </div>
-                  {isOwn && activeDirectChat && (
-                    <OwnMessageActions
-                      text={msg.text}
-                      timestamp={msg.timestamp}
-                      canEdit={msg.type === 'text'}
-                      onSave={(text) => editDirectMessage(msg.id, text, activeDirectChat.id)}
-                      onDelete={() => deleteDirectMessage(msg.id, activeDirectChat.id)}
-                    />
-                  )}
+                  </OwnMessageActions>
                   <div className="msg-like-row">
                     <LikeButton
                       liked={!!user && !!msg.likes?.includes(user.id)}
