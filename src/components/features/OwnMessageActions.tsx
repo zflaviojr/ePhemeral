@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Reply, Trash2 } from 'lucide-react';
 
 // Mesmo prazo do servidor (lib/config.cjs EDIT_WINDOW_MS): 1 minuto após o envio.
 export const EDIT_WINDOW_MS = 60 * 1000;
@@ -8,18 +8,19 @@ const SWIPE_PX = 56;         // puxar para a esquerda abre o menu
 const MOVE_CANCEL_PX = 10;   // mexer mais que isso cancela o segurar
 
 interface OwnMessageActionsProps {
-  enabled: boolean;          // false para mensagens de outras pessoas: só repassa os filhos
+  enabled: boolean;          // false para mensagens de outras pessoas: só mostra Responder se onReply existir
   timestamp: number;
   canEdit: boolean;          // false para fotos: só dá para apagar
   onEdit: () => void;
   onDelete: () => void;
+  onReply?: () => void;
   children: React.ReactNode; // o balão da mensagem
 }
 
-// Envolve o balão de uma mensagem própria. Nada fica visível o tempo todo: segurar a mensagem
-// ou puxá-la para a esquerda abre um menu flutuante com Editar e Apagar.
-// Só funciona durante 1 minuto após o envio. O servidor confere o mesmo prazo.
-export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, timestamp, canEdit, onEdit, onDelete, children }) => {
+// Envolve o balão da mensagem. Segurar a mensagem ou puxá-la para a esquerda abre um menu
+// flutuante com Responder (para qualquer mensagem) e Editar/Apagar (para mensagens próprias
+// dentro do prazo de 1 minuto).
+export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, timestamp, canEdit, onEdit, onDelete, onReply, children }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -58,10 +59,12 @@ export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, t
   // Limpa o temporizador ao desmontar.
   useEffect(() => clearTimer, []);
 
-  if (!enabled) return <>{children}</>;
+  if (!enabled && !onReply) return <>{children}</>;
+
+  const canOpenMenu = () => !!onReply || (enabled && inWindow());
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button > 0 || !inWindow()) return;
+    if (e.button > 0 || !canOpenMenu()) return;
     start.current = { x: e.clientX, y: e.clientY };
     clearTimer();
     timer.current = window.setTimeout(() => {
@@ -80,7 +83,7 @@ export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, t
     if (dx < -SWIPE_PX && Math.abs(dy) < MOVE_CANCEL_PX * 3) {
       clearTimer();
       start.current = null;
-      if (inWindow()) setMenuOpen(true);
+      if (canOpenMenu()) setMenuOpen(true);
       return;
     }
     // Movimento grande (rolagem vertical, por exemplo) cancela o segurar.
@@ -109,7 +112,20 @@ export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, t
       {children}
       {menuOpen && (
         <div className="msg-menu" role="menu">
-          {canEdit && (
+          {onReply && (
+            <button
+              type="button"
+              role="menuitem"
+              className="msg-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                onReply();
+              }}
+            >
+              <Reply size={15} /> Responder
+            </button>
+          )}
+          {enabled && inWindow() && canEdit && (
             <button
               type="button"
               role="menuitem"
@@ -122,17 +138,19 @@ export const OwnMessageActions: React.FC<OwnMessageActionsProps> = ({ enabled, t
               <Pencil size={15} /> Editar
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            className="msg-menu-item is-danger"
-            onClick={() => {
-              setMenuOpen(false);
-              onDelete();
-            }}
-          >
-            <Trash2 size={15} /> Apagar
-          </button>
+          {enabled && inWindow() && (
+            <button
+              type="button"
+              role="menuitem"
+              className="msg-menu-item is-danger"
+              onClick={() => {
+                setMenuOpen(false);
+                onDelete();
+              }}
+            >
+              <Trash2 size={15} /> Apagar
+            </button>
+          )}
         </div>
       )}
     </div>

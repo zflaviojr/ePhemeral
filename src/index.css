@@ -419,3 +419,88 @@ html, body, #root { background-color: var(--pv-page-bg) !important; min-height: 
 .msg-menu-item:hover, .msg-menu-item:focus-visible { background: rgba(138, 136, 251, 0.12); outline: none; }
 .msg-menu-item.is-danger { color: #dc2626; }
 .msg-own .msg-edit-box { align-self: flex-end; }
+
+
+/* Reply preview bar above chat input */
+.reply-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  margin: 0 12px 6px;
+  border-radius: 14px;
+  border-left: 3px solid #38bdf8;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.reply-preview-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.reply-preview-sender {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #38bdf8;
+}
+
+.reply-preview-text {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reply-preview-close {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.reply-preview-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Quoted message inside chat bubble */
+.msg-reply-quote {
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border-left: 3px solid #38bdf8;
+  background: rgba(14, 165, 233, 0.14);
+}
+
+.msg-own .msg-reply-quote {
+  border-left-color: #a7f3d0;
+  background: rgba(6, 78, 59, 0.28);
+}
+
+.msg-reply-quote-sender {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #38bdf8;
+  margin-bottom: 2px;
+}
+
+.msg-own .msg-reply-quote-sender {
+  color: #a7f3d0;
+}
+
+.msg-reply-quote-text {
+  font-size: 0.8rem;
+  opacity: 0.88;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

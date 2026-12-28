@@ -34,6 +34,12 @@ interface Message {
   senderAvatarPos?: { x: number; y: number };
   likes?: string[];
   editedAt?: number;
+  replyTo?: {
+    id: string;
+    senderName: string;
+    text: string;
+    type: 'text' | 'media';
+  };
 }
 
 interface Room {

@@ -67,6 +67,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
   })));
   const [inputText, setInputText] = useState('');
   const [editingMsg, setEditingMsg] = useState<{ id: string; text: string } | null>(null);
+  const [replyingTo, setReplyingTo] = useState<{ id: string; senderName: string; text: string; type: 'text' | 'media' } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [showMembers, setShowMembers] = useState(true);
   const showLeaveConfirm = leavePromptOpen;
@@ -168,7 +169,8 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
         text: inputText,
         type: (pendingImage ? 'media' : 'text') as 'media' | 'text',
         mediaUrl: pendingImage || undefined,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        replyTo: replyingTo || undefined
       };
 
       // Optimistic Update: Mostra na tela imediatamente
@@ -179,6 +181,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
       
       setInputText('');
       setPendingImage(null);
+      setReplyingTo(null);
       setIsAutoScrollEnabled(true);
     }
   };
@@ -339,7 +342,18 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                       enabled={isOwn}
                       timestamp={msg.timestamp}
                       canEdit={msg.type === 'text'}
+                      onReply={() => {
+                        setEditingMsg(null);
+                        setReplyingTo({
+                          id: msg.id,
+                          senderName: msg.senderName,
+                          text: msg.type === 'media' && !msg.text ? '📷 Foto' : msg.text,
+                          type: msg.type,
+                        });
+                        inputRef.current?.focus();
+                      }}
                       onEdit={() => {
+                        setReplyingTo(null);
                         setEditingMsg({ id: msg.id, text: msg.text });
                         setInputText(msg.text);
                         setPendingImage(null);
@@ -348,6 +362,12 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
                       onDelete={() => deleteMessage(msg.id)}
                     >
                     <div className="msg-bubble shadow-sm">
+                      {msg.replyTo && (
+                        <div className="msg-reply-quote">
+                          <div className="msg-reply-quote-sender">{msg.replyTo.senderName}</div>
+                          <div className="msg-reply-quote-text">{msg.replyTo.text}</div>
+                        </div>
+                      )}
                       {msg.type === 'media' && msg.mediaUrl && (
                         <div className="msg-media">
                           <img src={msg.mediaUrl} alt="Content" onClick={() => setViewerImage(msg.mediaUrl!)} style={{ cursor: 'zoom-in' }} />
@@ -391,6 +411,23 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
           </div>
         )}
 
+        {replyingTo && (
+          <div className="reply-preview-bar glass-panel">
+            <div className="reply-preview-content">
+              <span className="reply-preview-sender">{replyingTo.senderName}</span>
+              <span className="reply-preview-text">{replyingTo.text}</span>
+            </div>
+            <button
+              type="button"
+              className="reply-preview-close"
+              onClick={() => setReplyingTo(null)}
+              aria-label="Cancelar resposta"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
         <footer className="chat-footer-full glass-panel">
           <input type="file" id="chat-file" hidden accept="image/*" onChange={handleFileChange} />
           <button className="footer-action" onClick={() => document.getElementById('chat-file')?.click()}>
@@ -405,9 +442,13 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({ onViewChange }) => {
             onChange={(e) => setInputText(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && handleSend()}
             onKeyDown={(e) => {
-              if (e.key === 'Escape' && editingMsg) {
-                setEditingMsg(null);
-                setInputText('');
+              if (e.key === 'Escape') {
+                if (editingMsg) {
+                  setEditingMsg(null);
+                  setInputText('');
+                } else if (replyingTo) {
+                  setReplyingTo(null);
+                }
               }
             }}
             onBlur={handleBlur}
