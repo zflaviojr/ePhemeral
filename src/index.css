@@ -387,6 +387,7 @@ body {
 .ph-page .ph-page-header .settings-header-spacer { width: 38px; }
 .ph-page .glass-panel, .ph-page .setting-item, .ph-page .form-card, .ph-page .welcome-card { background: var(--pv-card) !important; color: var(--pv-text); border: none !important; box-shadow: 0 4px 20px rgba(124,92,191,.12) !important; border-radius: 22px !important; }
 .ph-page .title-main-color, .ph-page .text-main-color, .ph-page .label-main-color { color: var(--pv-text) !important; }
+.ph-page .label-main-color { font-weight: 400; }
 .ph-page .icon-main-color { color: var(--pv-accent) !important; }
 .ph-page .chevron-muted { color: var(--pv-sub); }
 .ph-page .input-base { background: var(--pv-input-bg); color: var(--pv-text); border: 1px solid var(--pv-accent-light); border-radius: 16px; }
