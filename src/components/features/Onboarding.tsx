@@ -90,7 +90,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
             <h2>{t('auth.creating_profile')}</h2>
             
             <div className="form-group">
-              <label>Nome de Exibição</label>
+              <label className="label-main-color">Nome de Exibição</label>
               <input 
                 className="input-base"
                 type="text" 
@@ -101,7 +101,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
             </div>
 
             <div className="form-group">
-              <label>{t('auth.welcome_msg')}</label>
+              <label className="label-main-color">{t('auth.welcome_msg')}</label>
               <textarea 
                 className="input-base"
                 placeholder="Uma frase para seu perfil"
@@ -111,7 +111,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onViewChange }) => {
             </div>
 
             <div className="form-group">
-              <label>Instagram</label>
+              <label className="label-main-color">Instagram</label>
               <input
                 className="input-base"
                 type="text"
